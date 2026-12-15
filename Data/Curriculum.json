@@ -1,0 +1,1271 @@
+{
+	"schemaVersion": "1.0.0",
+	"sourceKb": {
+		"id": "ai-mastery-kb",
+		"edition": "2026-12",
+		"title": "AI Mastery Knowledge Base — December 2026 Edition"
+	},
+	"modules": [
+		{
+			"id": "00",
+			"title": "Orientation",
+			"question": "What am I even looking at?",
+			"zoneName": "The Orientation Isle",
+			"zoneTheme": "The hub island where every player starts, and where the game teaches its own loop: study, play, check, unlock.",
+			"lessons": [
+				{
+					"id": "O1",
+					"title": "How to use this knowledge base",
+					"difficulty": "none",
+					"minutes": 15,
+					"prereqs": [],
+					"mentalModel": "A knowledge base about AI fails two ways: museum (accurate, useless) or rumour mill (useful-sounding, wrong). The rules prevent both: no number without a date; no benchmark without a harness; no advice without a failure mode; plain words first; mark speculation.",
+					"keyIdeas": [
+						"No number without a date, no benchmark without a harness, no advice without a failure mode.",
+						"Keep a running lab notebook: what you asked, what came back, what surprised you. Thirty days of that beats any course.",
+						"The exercise is where the skill forms - reading without doing fails."
+					],
+					"failsWhen": "lessons are read but exercises skipped. The exercise is where the skill forms.",
+					"gameplay": "The Trailhead: you receive your Lab Notebook and learn the game's loop - study, play, check, unlock.",
+					"selfChecks": [
+						{
+							"question": "What kills an AI knowledge base faster than anything else?",
+							"options": ["Confident-sounding claims repeated without verification", "Too many sources in the library", "Using too much jargon"],
+							"correctIndex": 0,
+							"explanation": "The rumour-mill failure: useful-sounding, wrong. The fix is the rule set - dates on numbers, harnesses on benchmarks, failure modes on advice."
+						},
+						{
+							"question": "According to the KB, what beats any course for learning this material?",
+							"options": ["Thirty days of a personal lab notebook", "Watching expert demos", "Memorizing the glossary"],
+							"correctIndex": 0,
+							"explanation": "A running my-lab.md - what you asked, what came back, what surprised you - is calibrated to YOUR work. The game's Lab Notebook (J key) is exactly this."
+						}
+					]
+				},
+				{
+					"id": "O2",
+					"title": "The five-layer mental model",
+					"difficulty": "beginner",
+					"minutes": 20,
+					"prereqs": [],
+					"mentalModel": "A very well-read new colleague who has read a lot and remembers patterns not facts, cannot see anything you have not shown them, has no memory of yesterday unless you build one, will do only what it has tools for, and is confident in proportion to plausibility. Layers: 1 data/training (lab), 2 model (lab), 3 context (you), 4 harness (you/vendor), 5 product/workflow (you).",
+					"keyIdeas": [
+						"Blame the right layer: a bad answer is usually layer 3 (context) or 5 (workflow), not the model.",
+						"Capability at layer 2 improves fast; reliability at layer 4 does not improve on its own - it is engineering someone must do.",
+						"Practitioners supply all four boxes of a request: Goal, Materials, Boundaries, Check. Laymen supply only the goal."
+					],
+					"failsWhen": "a bad answer is blamed on the model when the fault is layer 3 or 5.",
+					"gameplay": "The Five-Layer Tower: place each failing request scroll on the floor it belongs to - most complaints about 'the model' belong on floors 3 to 5.",
+					"selfChecks": [
+						{
+							"question": "Your assistant gives a confident, wrong answer. Where should you look FIRST?",
+							"options": ["The model is broken", "The layers you control - context and workflow", "The training data"],
+							"correctIndex": 1,
+							"explanation": "The five-layer model: failures are blamed on the model when the fault is usually layer 3 (what you put in context) or layer 5 (how you built the workflow)."
+						},
+						{
+							"question": "The corollary that saves money:",
+							"options": ["Model capability improves on its own, so wait for upgrades", "Reliability in the harness does not improve on its own - someone must engineer it", "Buying a bigger model fixes harness bugs"],
+							"correctIndex": 1,
+							"explanation": "Capability at layer 2 improves fast; reliability at layer 4 is engineering someone must do."
+						}
+					]
+				},
+				{
+					"id": "O3",
+					"title": "The verification protocol",
+					"difficulty": "beginner",
+					"minutes": 30,
+					"prereqs": ["O2"],
+					"mentalModel": "Treat AI information as four kinds: primary artefact, independent measurement, analysis that shows its working, and filler. Six checks: (1) primary source exists and says that; (2) harness + date + effort + trials on any score; (3) capability number vs cost-per-task; (4) is the date inside the window; (5) independent sources measuring the same thing; (6) who benefits if you believe it.",
+					"keyIdeas": [
+						"Fabrications usually fail exactly one check - run all six.",
+						"Citation laundering: three articles repeating a number is not verification.",
+						"Recency bias: recent does not mean true."
+					],
+					"failsWhen": "you trust a number because articles repeat it, or because it is recent.",
+					"gameplay": "The Rumor Mill: a detective room with six checking tools; debunk the confident article about a model that never shipped.",
+					"selfChecks": [
+						{
+							"question": "An article cites 'Llama 5, arXiv 2604.11002, 30 Jun 2026'. Fastest honest debunk?",
+							"options": ["Check whether the model name matches the vendor's actual product line", "Count the citations", "Check only the publication date"],
+							"correctIndex": 0,
+							"explanation": "In the KB's worked teardown, no Llama 5 exists (Meta's line is Muse) and the arXiv ID is a physics paper - fabrications usually fail exactly one of the six checks."
+						},
+						{
+							"question": "Three articles repeat the same benchmark number. That means:",
+							"options": ["The number is verified", "Nothing - it may be citation laundering", "The number is recent, so trust it"],
+							"correctIndex": 1,
+							"explanation": "Independent sources measuring the same thing is one check; articles repeating one another is citation laundering."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "01",
+			"title": "Foundations",
+			"question": "How does this thing work, roughly?",
+			"zoneName": "The Machine Room",
+			"zoneTheme": "Inside the machine itself, all brass and steam, where the fundamentals are literal machinery.",
+			"lessons": [
+				{
+					"id": "L01",
+					"title": "What a model actually does",
+					"difficulty": "beginner",
+					"minutes": 40,
+					"prereqs": ["O2"],
+					"mentalModel": "A next-token probability machine. Reasoning emerges because predicting text well requires modelling structure. Chain-of-thought is scratch space: each generated token becomes input for the next. Confidence is a property of the sentence, not the fact.",
+					"keyIdeas": [
+						"Easy: fluent writing, summarising, restructuring, explaining at any level, following a pattern shown twice.",
+						"Hard: today's prices, which of 40 documents is authoritative, catching a plausible falsehood, counting letters in a token.",
+						"Give it the representation, not the concept: paste the table, spell out the letters.",
+						"Use it for transformation, not recollection."
+					],
+					"failsWhen": "asked to count letters in a token ('strawberry'), multiply 7-digit numbers, or know last week's news. Diagnose by mechanism: tokenisation, no calculator, frozen weights.",
+					"gameplay": "The Token Press: you operate the next-token predictor, and watch the machine be equally confident while lying - the confidence trap made physical.",
+					"selfChecks": [
+						{
+							"question": "Where does a model's confidence come from?",
+							"options": ["Whether the fact is true", "How plausible the sentence sounds to the model", "How many sources it checked"],
+							"correctIndex": 1,
+							"explanation": "Confidence is a property of the sentence, not the fact. This is the single most important thing a layman must internalize."
+						},
+						{
+							"question": "Why can't it count the letters in 'strawberry'?",
+							"options": ["It is too lazy", "It reads tokens, not letters - the representation is wrong", "Counting is patented"],
+							"correctIndex": 1,
+							"explanation": "Diagnose by mechanism: tokenisation. Give it the representation, not the concept - spell out the letters."
+						}
+					]
+				},
+				{
+					"id": "L02",
+					"title": "The attention budget and context rot",
+					"difficulty": "intermediate",
+					"minutes": 45,
+					"prereqs": ["L01"],
+					"mentalModel": "Attention is n-squared in tokens; the model has a finite attention budget. More tokens deplete it. The result is a gradient, not a cliff - precision at retrieval and long-range reasoning degrade first. Three consumers: preamble (constant), accumulated history (unbounded), inefficient tool output (biggest and most fixable).",
+					"keyIdeas": [
+						"Find your usable window empirically (same density, 5k/20k/50k/150k tokens).",
+						"Retrieve top-50 and rerank to 10-15; clear tool output keeping only the conclusion.",
+						"Compact at 60-70% occupancy; put the critical instruction at start AND end."
+					],
+					"failsWhen": "it 'read the file but missed the key line' (retrieval precision, not comprehension), or degrades over a long chat (no compaction).",
+					"gameplay": "The Attention Ledger: carry tokens as lanterns; room light falls with the square of what you carry. Compact at 60-70% or wander in the dark.",
+					"selfChecks": [
+						{
+							"question": "Your model 'read the file' but missed the key line. What actually failed?",
+							"options": ["Comprehension", "Retrieval precision - the attention budget", "The model's opinion"],
+							"correctIndex": 1,
+							"explanation": "A gradient, not a cliff: precision at retrieval and long-range reasoning degrade first as context fills."
+						},
+						{
+							"question": "The advertised window is 1M tokens. Safe occupancy is usually:",
+							"options": ["The full 1M", "Far lower - find YOUR usable window empirically", "Exactly half, always"],
+							"correctIndex": 1,
+							"explanation": "Test with same-density inputs at 5k/20k/50k/150k; compact at 60-70% occupancy."
+						}
+					]
+				},
+				{
+					"id": "L03",
+					"title": "Reasoning effort",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L01", "L02"],
+					"mentalModel": "Hybrid reasoning models spend tokens deliberating before answering. Effort helps most where steps are many and verification is hard; barely helps on recall, extraction, styling, summarisation. Two flagships at identical list price cost about $4.00 vs $26.54 per completed index task - same sticker, roughly 6.6x the bill.",
+					"keyIdeas": [
+						"Route by task class, not habit: extraction low, analysis medium, debugging/planning high.",
+						"Use max effort PLUS a verifier, never instead of one.",
+						"Calibrate on 25 real tasks at low vs max; raise max output tokens so thinking is not truncated."
+					],
+					"failsWhen": "simple work is slow and expensive; hard work misses subtlety; costs spike randomly.",
+					"gameplay": "The Effort Dial: route task cards to low/medium/high effort lanes; watch the two failure meters - slow and expensive on one side, missed subtlety on the other.",
+					"selfChecks": [
+						{
+							"question": "Same list price, same task. Why did one flagship cost ~6.6x the other per completed task?",
+							"options": ["Reasoning effort - tokens spent deliberating before answering", "One vendor price-gouged", "Luck"],
+							"correctIndex": 0,
+							"explanation": "$4.00 vs ~$26.54 per completed index task: effort economics. Route by task class, not habit."
+						},
+						{
+							"question": "Max effort is best used:",
+							"options": ["Instead of a verifier", "Plus a verifier, never instead of one", "For every request"],
+							"correctIndex": 1,
+							"explanation": "Effort buys deliberation, not verification - it helps most where steps are many and verification is hard."
+						}
+					]
+				},
+				{
+					"id": "L04",
+					"title": "The December 2026 model landscape",
+					"difficulty": "beginner",
+					"minutes": 50,
+					"prereqs": ["O3"],
+					"mentalModel": "Five tiers: T1 restricted frontier, T2 frontier general, T3 workhorse, T4 small/fast, T5 open-weight. Anchors (Dec 2026): Opus 5.5 (1M context, $4/$20), Fable 5.2 (65 AA, $8/$40), Gemini 4 Argon (1M output tokens, gated). No Llama 5 exists - Meta's 2026 line is Muse.",
+					"keyIdeas": [
+						"Keep a model registry: id, tier, price, YOUR eval score, test date, deprecation date.",
+						"Never hardcode a model ID in product logic.",
+						"Evaluate the tier, not the brand; track capability-per-dollar AND reliability-per-task separately."
+					],
+					"failsWhen": "bills jump after a default change, production breaks on a deprecation, or you buy on a claim.",
+					"gameplay": "The Model Gallery: maintain a trading-card registry of the five tiers; fake launch posts arrive for debunking - and no Llama 5 card exists.",
+					"selfChecks": [
+						{
+							"question": "A launch post claims a benchmark jump. What MUST it show for the number to count?",
+							"options": ["Harness, effort level, and trials", "A bigger number than rivals", "A famous lab's name"],
+							"correctIndex": 0,
+							"explanation": "No benchmark without a harness: which benchmark, what effort, how many trials - and whether the comparison is current and cost-per-task exists."
+						},
+						{
+							"question": "Best practice for model choice in product logic:",
+							"options": ["Hardcode today's best model ID", "Keep a registry and never hardcode an ID in product logic", "Always use the biggest model"],
+							"correctIndex": 1,
+							"explanation": "Registry: ID, tier, price, your eval score, test date, deprecation date - so defaults and deprecations never ambush you."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "02",
+			"title": "Context engineering",
+			"question": "Why do my prompts work one day and fail the next?",
+			"zoneName": "The Context Garden",
+			"zoneTheme": "A cultivated garden where context is water: a budget you spend, not a container you fill.",
+			"lessons": [
+				{
+					"id": "L05",
+					"title": "The seven rules of context engineering",
+					"difficulty": "intermediate",
+					"minutes": 55,
+					"prereqs": ["L02", "L03"],
+					"mentalModel": "Context is a budget you spend, not a container you fill. The goal is the smallest set of high-signal tokens that maximises the likelihood of the desired outcome. Anthropic deleted over 80% of Claude Code's system prompt for new-generation models with no measurable loss.",
+					"keyIdeas": [
+						"Write at the right altitude - intent and constraints, not procedure.",
+						"Let judgement replace rules except where error is catastrophic and irreversible.",
+						"Design interfaces (enums, required fields, schemas) instead of writing examples.",
+						"Say it once, where it belongs; disclose progressively; curate diverse canonical examples; keep tools minimal and token-efficient."
+					],
+					"failsWhen": "the model argues with itself (contradictory instructions), forgets tools (bloat), or ignores a section (attention dilution).",
+					"gameplay": "The Seven Gardeners: seven gardeners each enforce one rule and prune a different weed of context bloat.",
+					"selfChecks": [
+						{
+							"question": "Deleting over 80% of a system prompt for new-generation models caused:",
+							"options": ["A measurable quality loss", "No measurable loss", "A lawsuit"],
+							"correctIndex": 1,
+							"explanation": "Context is a budget you spend, not a container you fill - the smallest high-signal set wins."
+						},
+						{
+							"question": "The model argues with itself. What happened?",
+							"options": ["Two contradictory instructions both live in context", "The model is broken", "Too few tokens"],
+							"correctIndex": 0,
+							"explanation": "Say it once, where it belongs - duplication creates conflicts."
+						}
+					]
+				},
+				{
+					"id": "L06",
+					"title": "Prompting that still works, and myths that do not",
+					"difficulty": "beginner",
+					"minutes": 50,
+					"prereqs": ["L05"],
+					"mentalModel": "Three buckets. Structural techniques work always. Procedural ones ('think step by step', invented personas) are mostly redundant or harmful on reasoning models. Social ones (tips, threats) have no reliable effect.",
+					"keyIdeas": [
+						"Eight that work: observable deliverable; materials not descriptions; audience and decision; 2-3 canonical examples; an explicit abstention rule with a literal phrase; constraints at both ends; the reasoning shape; structure over prose.",
+						"Assume plausible is not true - the abstention rule turns invisible gaps into visible refusals."
+					],
+					"failsWhen": "output is generic (no audience/decision/format) or plausible prose appears where a fact is missing (no abstention rule).",
+					"gameplay": "The Prompt Forge: craft prompts from the eight parts that work - while the tip jar and threat chalkboard do literally nothing.",
+					"selfChecks": [
+						{
+							"question": "Tipping or threatening the model:",
+							"options": ["Reliably improves output", "Has no reliable effect", "Works only on old models"],
+							"correctIndex": 1,
+							"explanation": "Social techniques have no reliable effect; structural techniques work always."
+						},
+						{
+							"question": "Output is generic and rambling. What is missing?",
+							"options": ["More exclamation marks", "Audience, decision, and format", "A longer system prompt"],
+							"correctIndex": 1,
+							"explanation": "Say who reads it, what decision it feeds, and the format - plus an abstention rule so plausible prose never stands in for a missing fact."
+						}
+					]
+				},
+				{
+					"id": "L07",
+					"title": "Structured output and tool contracts",
+					"difficulty": "intermediate",
+					"minutes": 45,
+					"prereqs": ["L05"],
+					"mentalModel": "Three mechanisms, three guarantees. JSON mode guarantees valid JSON only. Function calling guarantees a schema-shaped call, not correct arguments. Strict structured output constrains decoding so the shape cannot be violated - but not the values. Shape vs action is the distinction.",
+					"keyIdeas": [
+						"A valid call with wrong fields still fails your parser - validate values separately.",
+						"Invented values for absent data are the classic contract failure - add required fields and abstention rules.",
+						"Version your schemas: unversioned ones break the parser on a model update."
+					],
+					"failsWhen": "valid JSON with wrong fields; invented values; invented IDs; an unversioned schema breaking after a model update.",
+					"gameplay": "The Contract Desk: outputs are machine parts on an assembly line - JSON mode makes valid-but-wrong parts; strict schema constrains shape; your parsers reject anything unversioned.",
+					"selfChecks": [
+						{
+							"question": "Strict structured output guarantees:",
+							"options": ["The values are correct", "The shape cannot be violated - but not the values", "The model understands the task"],
+							"correctIndex": 1,
+							"explanation": "Three mechanisms, three guarantees: shape vs action is the distinction; validate values separately."
+						},
+						{
+							"question": "A model fills a missing field with a plausible invented ID. Root cause?",
+							"options": ["JSON mode failed", "Invented values for absent data - add required-field contracts and abstention rules", "The schema was too strict"],
+							"correctIndex": 1,
+							"explanation": "Invented values for absent data are the dangerous failure: valid shape, invented content."
+						}
+					]
+				},
+				{
+					"id": "L08",
+					"title": "Memory and progressive disclosure",
+					"difficulty": "intermediate",
+					"minutes": 50,
+					"prereqs": ["L05"],
+					"mentalModel": "Three memories: working (context window), explicit (files/notes), retrieved (index). The 2026 shift is that the model now manages memory: build a tree and let the model walk to the branch it needs. The identity stack (30 minutes, once): about-me.md (under 400 words), voice.md (under 300, two real samples), anti-ai.md (under 200, the banned tells).",
+					"keyIdeas": [
+						"Resist filling the space - a 4,800-character instruction block is a bloat weed.",
+						"Date your notes and separate workspaces so clients do not leak into each other.",
+						"Progressive disclosure: load the branch, not the whole tree."
+					],
+					"failsWhen": "it remembers the wrong thing confidently (no dates), leaks between clients (no workspace separation), or costs creep because everything loads every turn.",
+					"gameplay": "The Seed Vault: three silos (working, explicit, retrieved) with identity files that open drawers progressively - never all at once.",
+					"selfChecks": [
+						{
+							"question": "Which memory is the context window?",
+							"options": ["Explicit", "Working", "Retrieved"],
+							"correctIndex": 1,
+							"explanation": "Working = context window; explicit = files/notes; retrieved = an index you search."
+						},
+						{
+							"question": "The 2026 shift in memory advice:",
+							"options": ["One giant context file with everything", "Build a tree of files and let the model walk to the branch it needs", "Paste your notes into every message"],
+							"correctIndex": 1,
+							"explanation": "The model now manages memory; progressive disclosure keeps context small and costs down."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "03",
+			"title": "Agents",
+			"question": "How do I get it to actually do things?",
+			"zoneName": "The Agency District",
+			"zoneTheme": "A city where you hire agents; the district's health is your harness discipline.",
+			"lessons": [
+				{
+					"id": "L09",
+					"title": "Agent anatomy and the harness",
+					"difficulty": "intermediate",
+					"minutes": 55,
+					"prereqs": ["L05", "L07"],
+					"mentalModel": "An agent is a model autonomously using tools in a loop. Six parts: model+effort, tools, context assembly, state/memory, control loop, guardrails. Parts 2-6 are the harness, and the harness is where reliability lives.",
+					"keyIdeas": [
+						"Prefer a workflow to an agent when the path is known.",
+						"Write the stopping condition before the prompt.",
+						"Make each step verifiable; log traces from day one; constrain tools to the minimum viable set.",
+						"Assume one wrong action and make it recoverable."
+					],
+					"failsWhen": "it narrates instead of acting; loops forever (no step cap); loses state; confidently completes the wrong task (no verifier).",
+					"gameplay": "The Harness Workshop: build an agent from six parts; the stopping condition must be installed BEFORE the run button appears.",
+					"selfChecks": [
+						{
+							"question": "Where does agent reliability live?",
+							"options": ["The model", "The harness - tools, context, loop, guardrails", "The prompt"],
+							"correctIndex": 1,
+							"explanation": "Six parts; parts 2-6 are the harness, and the harness is where reliability lives."
+						},
+						{
+							"question": "The path through a task is known and fixed. You should build:",
+							"options": ["An agent", "A workflow", "A smarter prompt"],
+							"correctIndex": 1,
+							"explanation": "Prefer a workflow to an agent when the path is known - agents buy flexibility you would pay for without using."
+						}
+					]
+				},
+				{
+					"id": "L10",
+					"title": "Orchestration patterns, with the evidence",
+					"difficulty": "advanced",
+					"minutes": 60,
+					"prereqs": ["L09"],
+					"mentalModel": "Four lifecycle patterns (increasing control): inline tool (subagent as a function call), fan-out (spawn + wait), persistent worker pool (colleagues with identity), peer messaging (requires a protocol). Five team patterns with evidence, starting with builder + verifier: models are poor judges of their own work in the same thread - use a fresh context.",
+					"keyIdeas": [
+						"Builder and verifier in SEPARATE contexts - models are poor judges of their own work in-thread.",
+						"Best-of-N without a real verifier is theatre.",
+						"Assign distinct roles so agents do not edit the same files."
+					],
+					"failsWhen": "agents edit the same files; a sequential task is parallelised; Best-of-N has no real verifier; reviewers share one role.",
+					"gameplay": "The Traffic Tower: route multi-agent traffic - builder+verifier in fresh contexts, lanes that never collide, Best-of-N only with a real verifier.",
+					"selfChecks": [
+						{
+							"question": "Why does the builder+verifier pattern use a fresh context for the verifier?",
+							"options": ["To save tokens", "Models are poor judges of their own work in the same thread", "It is a legal requirement"],
+							"correctIndex": 1,
+							"explanation": "A fresh context sees the work without the builder's self-justifications - the evidence says this matters."
+						},
+						{
+							"question": "Best-of-N with no real verifier is:",
+							"options": ["Solid engineering", "Theatre - it cannot actually select the best output", "Cheaper"],
+							"correctIndex": 1,
+							"explanation": "No real verifier means no selection signal; the KB lists this among the classic orchestration failures."
+						}
+					]
+				},
+				{
+					"id": "L11",
+					"title": "Long-running agents",
+					"difficulty": "advanced",
+					"minutes": 55,
+					"prereqs": ["L09", "L10"],
+					"mentalModel": "The shift-change problem. Two failure modes: one-shotting (runs out of context mid-feature) and premature completion (a later session sees progress and declares victory).",
+					"keyIdeas": [
+						"Design handovers: state, plan, and what is left must be written down at shift change.",
+						"Verify 'done' against the original acceptance criteria, not against visible progress.",
+						"Guard the tests - half-implemented features get declared complete."
+					],
+					"failsWhen": "a session 'finishes' with work undone; tests get deleted; half-implemented features are left behind.",
+					"gameplay": "The Night Shift: your previous agent leaves a handover note; premature-completion gremlins declare 'done' mid-feature.",
+					"selfChecks": [
+						{
+							"question": "A later session sees progress and declares victory. Name the failure:",
+							"options": ["One-shotting", "Premature completion", "Context rot"],
+							"correctIndex": 1,
+							"explanation": "The shift-change problem: two failure modes, and 'it looks done' is the dangerous one."
+						},
+						{
+							"question": "What belongs in a long-running agent's handover note?",
+							"options": ["Only what remains", "State, the plan, and what is left to do", "A summary of how hard it worked"],
+							"correctIndex": 1,
+							"explanation": "The next shift can only continue reliably from explicit state, not from vibes of progress."
+						}
+					]
+				},
+				{
+					"id": "L12",
+					"title": "MCP and the protocol layer",
+					"difficulty": "intermediate",
+					"minutes": 55,
+					"prereqs": ["L09"],
+					"mentalModel": "MCP 2026-07-28 is stateless: initialize and Mcp-Session-Id retired; each request carries version, identity and capabilities; any request can hit any instance behind a round-robin balancer. MRTR replaces server-initiated elicitation. Header routing via Mcp-Method/Mcp-Name so gateways can route.",
+					"keyIdeas": [
+						"Stateless core: any request can hit any instance behind a load balancer.",
+						"Header routing at the gateway: Mcp-Method / Mcp-Name.",
+						"A malicious tool description is an injection surface - vet what your agent obeys."
+					],
+					"failsWhen": "designed for stateful sessions; no header routing at the gateway; DCR breaks after upgrade; an agent obeys a malicious tool description.",
+					"gameplay": "The Protocol Plaza: a trade port of stateless-core servers behind a round-robin balancer - and one stall whose tool description tries to make your agent obey it.",
+					"selfChecks": [
+						{
+							"question": "The 2026-07-28 MCP revision's headline change:",
+							"options": ["Tighter session coupling", "A stateless core suitable for ordinary HTTP infrastructure", "New emoji support"],
+							"correctIndex": 1,
+							"explanation": "The session-based protocol was replaced with stateless requests - which is why gateways and enterprise auth became viable."
+						},
+						{
+							"question": "Why is a malicious tool description dangerous?",
+							"options": ["It slows the server", "Any text the model reads is a potential instruction - the agent may obey it", "It cannot be - tools are sandboxed by definition"],
+							"correctIndex": 1,
+							"explanation": "Tool descriptions are untrusted content your agent reads - an injection surface (see also L29)."
+						}
+					]
+				},
+				{
+					"id": "L13",
+					"title": "Computer use and browser agents",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L09"],
+					"mentalModel": "Two mechanisms: DOM/accessibility-native (precise, cheap, auditable, browser-only) and screenshot/vision-native (works on anything, expensive, brittle). Most production systems are hybrids.",
+					"keyIdeas": [
+						"Prefer an API to a browser.",
+						"Fill, confirm, submit - verify with deterministic checks after each action.",
+						"Human gate for money, identity, irreversibility. Log trajectories."
+					],
+					"failsWhen": "the UI drifts weekly, wrong-but-plausible actions pass unchecked, or vision runs on every step.",
+					"gameplay": "The Puppet Theater: DOM puppets are precise and cheap; vision puppets do anything but are expensive and brittle. A human gate sits before the money lever.",
+					"selfChecks": [
+						{
+							"question": "The browser agent keeps breaking as the UI drifts. Structural fix?",
+							"options": ["Add more screenshots", "Prefer an API to a browser", "Upgrade the model"],
+							"correctIndex": 1,
+							"explanation": "DOM-native is auditable but browser-bound; the API is the stable interface."
+						},
+						{
+							"question": "Wrong-but-plausible actions passed unchecked. What was missing?",
+							"options": ["Deterministic verification after each action", "More training data", "A faster browser"],
+							"correctIndex": 0,
+							"explanation": "Verify with deterministic checks after each action; wrong-but-plausible is the signature failure."
+						}
+					]
+				},
+				{
+					"id": "L14",
+					"title": "Agent skills",
+					"difficulty": "beginner-intermediate",
+					"minutes": 45,
+					"prereqs": ["L05", "L08"],
+					"mentalModel": "A skill is a directory: SKILL.md (required) plus scripts/, references/, assets/. Three-level disclosure: name+description always; body on trigger; references on demand.",
+					"keyIdeas": [
+						"One job per skill; numbered steps, not prose; keep SKILL.md under about 500 lines.",
+						"Bundle scripts for deterministic logic; state the boundary; version and test.",
+						"Treat third-party skills as supply-chain risk."
+					],
+					"failsWhen": "it never triggers, triggers for everything, or recomputes the same calculation every run.",
+					"gameplay": "The Skill Shelf: build skill directories with three-level disclosure; bad skills trigger for everything or never at all.",
+					"selfChecks": [
+						{
+							"question": "A skill that recomputes the same calculation every run should:",
+							"options": ["Be scheduled more often", "Cache or move the calculation into a bundled script", "Be deleted"],
+							"correctIndex": 1,
+							"explanation": "Scripts bundle deterministic logic; the skill is the interface to it."
+						},
+						{
+							"question": "The three levels of skill disclosure:",
+							"options": ["Name, body, references - progressively on demand", "Everything at startup", "Random"],
+							"correctIndex": 0,
+							"explanation": "Name+description always; body on trigger; references on demand."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "04",
+			"title": "Knowledge and retrieval",
+			"question": "How do I make it know my stuff and stop inventing?",
+			"zoneName": "The Archives",
+			"zoneTheme": "A vast library-cave where mimics imitate real books.",
+			"lessons": [
+				{
+					"id": "L15",
+					"title": "RAG vs long context",
+					"difficulty": "intermediate",
+					"minutes": 50,
+					"prereqs": ["L02", "L05"],
+					"mentalModel": "Retrieval selects, the window holds. Three architectures: stuff the window, naive RAG, agentic RAG (retrieval as a tool the model chooses, possibly repeatedly).",
+					"keyIdeas": [
+						"Match the architecture to the job - stuffing works for small corpora.",
+						"Agentic search needs a call cap or costs multiply tenfold.",
+						"Answers must cite something usable."
+					],
+					"failsWhen": "answers sound right but cite nothing usable; 'it missed the obvious document' (recall); costs multiply after adding agentic search without a call cap.",
+					"gameplay": "The Two Wings: choose an architecture per job - window-stuffing, naive RAG, or agentic RAG with a call cap that keeps the 10x cost burners out.",
+					"selfChecks": [
+						{
+							"question": "Costs jumped 10x after adding agentic search. Missing control?",
+							"options": ["A call cap", "More documents", "A bigger model"],
+							"correctIndex": 0,
+							"explanation": "Retrieval as a tool multiplies calls; cap them or the bill decides your architecture for you."
+						},
+						{
+							"question": "Retrieval selects. What holds?",
+							"options": ["The model", "The context window", "The database"],
+							"correctIndex": 1,
+							"explanation": "Retrieval selects, the window holds - the two-lever mental model behind all three architectures."
+						}
+					]
+				},
+				{
+					"id": "L16",
+					"title": "Retrieval pipeline design",
+					"difficulty": "advanced",
+					"minutes": 55,
+					"prereqs": ["L15"],
+					"mentalModel": "Five layers, one metric each: parse (content accuracy), chunk (self-sufficiency), retrieve (recall@50), fuse/rerank (nDCG@10, recall@5), assemble (answer accuracy, citation validity). Fix in order.",
+					"keyIdeas": [
+						"Naive extraction flattens columns and tables - 98% character accuracy can still fail field extraction.",
+						"Semantic boundaries, 200-800 token chunks, self-sufficiency.",
+						"Fix the layers in order - assembling better over broken retrieval wastes effort."
+					],
+					"failsWhen": "the right document but wrong section; exact codes missed; ten near-duplicates crowd out evidence; unmeasurable 'improvements'.",
+					"gameplay": "The Dig Site: an assembly line of diggers - parse, chunk, retrieve, rerank, assemble - each with its one metric. Fix layers in order.",
+					"selfChecks": [
+						{
+							"question": "A pipeline scores 98% character accuracy but fails multi-column tables. Why?",
+							"options": ["The parser flattens structure - OCR is not extraction", "The model is tired", "Chunk size"],
+							"correctIndex": 0,
+							"explanation": "Parse-layer failure: content accuracy is not field extraction; fix the layers in order."
+						},
+						{
+							"question": "Which metric belongs to the retrieve layer?",
+							"options": ["nDCG@10", "recall@50", "Answer accuracy"],
+							"correctIndex": 1,
+							"explanation": "Five layers, one metric each; retrieval's own job is recall."
+						}
+					]
+				},
+				{
+					"id": "L17",
+					"title": "Grounding, citations, and abstention",
+					"difficulty": "intermediate",
+					"minutes": 45,
+					"prereqs": ["L15", "L16"],
+					"mentalModel": "Three failures, three fixes. Parametric hallucination (answers from memory) requires forcing grounding. Faithfulness hallucination (overreaches the passages) requires claim-level verification. Confident omission (fills a gap plausibly) requires explicit abstention. The third is the dangerous one because it is invisible.",
+					"keyIdeas": [
+						"Citations at CLAIM level, not document level.",
+						"An abstention rule with a literal phrase turns invisible failure into visible refusal.",
+						"Force grounding: answer only from provided passages."
+					],
+					"failsWhen": "document-level citations let a claim attach to a document that does not contain it.",
+					"gameplay": "The Citation Bridge: chasms crossed only by claim-level citations - document-level ropes snap. The abstention door opens safely when evidence is missing.",
+					"selfChecks": [
+						{
+							"question": "Which hallucination is most dangerous?",
+							"options": ["Parametric - answers from memory", "Faithfulness - overreaching the passages", "Confident omission - plausibly filling a gap"],
+							"correctIndex": 2,
+							"explanation": "The third is invisible: the answer sounds right because the gap was filled. Abstention makes it visible."
+						},
+						{
+							"question": "Document-level citations allow:",
+							"options": ["Faster answers", "A claim to attach to a document that does not contain it", "Better recall"],
+							"correctIndex": 1,
+							"explanation": "Cite at claim level so every statement points at the passage that supports it."
+						}
+					]
+				},
+				{
+					"id": "L18",
+					"title": "Knowledge engineering",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L15", "L16"],
+					"mentalModel": "Four kinds of knowledge, four treatments: explicit documents (RAG), structured data (tools/queries), tribal knowledge (skills and rules), judgment (examples + human in the loop). Most failing enterprise RAG projects use document technology on data and judgment.",
+					"keyIdeas": [
+						"Never embed what should be queried - metrics, prices, inventory.",
+						"Govern the corpus: owner, freshness, access control, provenance, retention.",
+						"Subject-matter experts labeling 100 real cases produce your eval set."
+					],
+					"failsWhen": "stale answers (embedded snapshots), a user sees a document they should not (post-retrieval filtering), nobody uses it (no expert buy-in).",
+					"gameplay": "The Archive Forge: four knowledge kinds get four treatments - and the failing enterprise projects are the ones using document tech on data and judgment.",
+					"selfChecks": [
+						{
+							"question": "Prices change weekly. Store them as:",
+							"options": ["Embedded text in the prompt", "Structured data behind a tool or query", "PDFs"],
+							"correctIndex": 1,
+							"explanation": "Never embed what should be queried - stale answers come from embedded snapshots."
+						},
+						{
+							"question": "Why do enterprise RAG projects fail on judgment-type knowledge?",
+							"options": ["Judgment cannot be written down as documents - it needs examples + human review", "RAG is too slow", "Models refuse judgment"],
+							"correctIndex": 0,
+							"explanation": "Four kinds, four treatments; using document tech on judgment is the classic mismatch."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "05",
+			"title": "Evaluation",
+			"question": "How do I know it works, before and after I ship?",
+			"zoneName": "The Proving Grounds",
+			"zoneTheme": "A test range with courtrooms and control towers.",
+			"lessons": [
+				{
+					"id": "L19",
+					"title": "Eval-driven development",
+					"difficulty": "intermediate",
+					"minutes": 55,
+					"prereqs": ["L09"],
+					"mentalModel": "TDD breaks because many outputs are valid and correctness is a matter of degree. EDD replaces the assertion with a graded case set: evals are the specification.",
+					"keyIdeas": [
+						"Smoke set (fast), golden set (graded), adversarial set.",
+						"Evals that always pass are too easy, or judged by the generator.",
+						"Human-calibrate the judge or nobody trusts the gate."
+					],
+					"failsWhen": "evals always pass (too easy, or judged by the generator), take an hour (no smoke set), or nobody trusts them (never human-calibrated).",
+					"gameplay": "The Test Lab: evals are the specification. Build a graded case set and a CI gate that must actually block a deliberately broken change.",
+					"selfChecks": [
+						{
+							"question": "Why does TDD break for AI features?",
+							"options": ["Many outputs are valid and correctness is a matter of degree", "Tests cannot run on GPUs", "AI code has no bugs"],
+							"correctIndex": 0,
+							"explanation": "EDD replaces the binary assertion with a graded case set - the eval IS the specification."
+						},
+						{
+							"question": "Your evals always pass. Most likely cause?",
+							"options": ["A great model", "Too easy, or judged by the generator itself", "Luck"],
+							"correctIndex": 1,
+							"explanation": "A gate that never blocks is not a gate - human-calibrate it."
+						}
+					]
+				},
+				{
+					"id": "L20",
+					"title": "LLM-as-judge, and how to read a benchmark",
+					"difficulty": "intermediate",
+					"minutes": 50,
+					"prereqs": ["L19"],
+					"mentalModel": "The largest 2026 meta-evaluation - 21 judges, 9 providers, three protocols, about 541,000 judgements - is titled 'Reliability without Validity': judges are consistent but can measure the wrong thing.",
+					"keyIdeas": [
+						"Ask every benchmark: which harness, what effort, how many trials, who benefits?",
+						"Judges are consistent - consistency is not correctness.",
+						"Calibrate judges against human labels."
+					],
+					"failsWhen": "a consistent judge measures the wrong thing - or you read a leaderboard without the harness.",
+					"gameplay": "The Courtroom: cross-examine the judges - consistent but measuring the wrong thing. Benchmarks confess under oath.",
+					"selfChecks": [
+						{
+							"question": "The 2026 meta-evaluation's title, 'Reliability without Validity', means:",
+							"options": ["Judges are random", "Judges are consistent but can measure the wrong thing", "Judges are always right"],
+							"correctIndex": 1,
+							"explanation": "Consistency without validity: stable measurement of possibly the wrong thing, across ~541,000 judgements."
+						},
+						{
+							"question": "Reading a benchmark number, you must know:",
+							"options": ["The harness, effort, and trials behind it", "The marketing budget", "The leaderboard position"],
+							"correctIndex": 0,
+							"explanation": "No benchmark without a harness - the O3 protocol applies to every score you will ever read."
+						}
+					]
+				},
+				{
+					"id": "L21",
+					"title": "Observability, guardrails, incident response",
+					"difficulty": "intermediate",
+					"minutes": 45,
+					"prereqs": ["L19"],
+					"mentalModel": "Three planes: observability (what happened), guardrails (what is not allowed), evaluation (was it right). Buying one does not get you the others.",
+					"keyIdeas": [
+						"Trace fields that matter: retrieved IDs, the agent's stated decision, reasoning-token share - plus tokens, latency, cost.",
+						"Never log raw PII or secrets.",
+						"Guardrails at three boundaries: input (injection, scope, PII ingress), output, and action."
+					],
+					"failsWhen": "buying observability and assuming you have guardrails - the planes are separate.",
+					"gameplay": "The Control Tower: three planes - observability, guardrails, evaluation. Buying one does not get you the others. Incident drills read traces as evidence.",
+					"selfChecks": [
+						{
+							"question": "You bought great dashboards. What do you still not have?",
+							"options": ["Guardrails and evaluation - the three planes are separate", "Anything - dashboards are everything", "Latency"],
+							"correctIndex": 0,
+							"explanation": "Observability shows what happened; guardrails enforce what is allowed; evaluation judges what is right."
+						},
+						{
+							"question": "Which trace fields matter most for debugging a RAG answer?",
+							"options": ["CPU and RAM usage", "Retrieved IDs and the agent's stated decision", "Screen resolution"],
+							"correctIndex": 1,
+							"explanation": "The trace's job: reconstruct what the system actually did - evidence for incident response. Never log raw PII."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "06",
+			"title": "Economics",
+			"question": "Why is this expensive, and how do I make it cheap?",
+			"zoneName": "The Token Exchange",
+			"zoneTheme": "A commodity market where tokens are currency.",
+			"lessons": [
+				{
+					"id": "L22",
+					"title": "Token economics and caching",
+					"difficulty": "intermediate",
+					"minutes": 50,
+					"prereqs": ["L02"],
+					"mentalModel": "Prices fall fast; bills can still rise because you use more. Cost per token is not cost per task. Prompt caching cuts repeat-input costs dramatically; static content first, dynamic last protects cache hits.",
+					"keyIdeas": [
+						"Track cost per completed task, not per token.",
+						"Cache-friendly ordering: static content first, dynamic last.",
+						"Effort and output tokens are the hidden multipliers on every bill."
+					],
+					"failsWhen": "prices fall but the bill rises - usage grew; or caching is invalidated by changing payloads.",
+					"gameplay": "The Trading Floor: tokens are currency; caching is a warehouse that only works if static goods ship first.",
+					"selfChecks": [
+						{
+							"question": "Prices fell 30% but your bill doubled. What grew?",
+							"options": ["Vendor greed", "Usage volume - the real villain", "Inflation"],
+							"correctIndex": 1,
+							"explanation": "Prices fall fast; bills rise because you use more. Track cost per task, not per token."
+						},
+						{
+							"question": "Why put static content first in the prompt?",
+							"options": ["It reads better", "It protects prompt-cache hits - dynamic-first invalidates the cache", "It is tradition"],
+							"correctIndex": 1,
+							"explanation": "Cache-friendly ordering is the single biggest token-economics win on repeat workloads."
+						}
+					]
+				},
+				{
+					"id": "L23",
+					"title": "Routing and model selection",
+					"difficulty": "advanced",
+					"minutes": 45,
+					"prereqs": ["L19", "L22"],
+					"mentalModel": "A router is a classifier making a resource decision. Static rules (free, brittle), trained router (cheap, needs labels), LLM classifier (adds a full round-trip - usually the worst deal).",
+					"keyIdeas": [
+						"Route on task class, not difficulty prediction.",
+						"Cascade on CHECKS (schema fail, citation fail, low retrieval score, test failure), never on self-reported confidence.",
+						"Keep a frontier escape hatch on user retry; version and shadow-run the router."
+					],
+					"failsWhen": "average quality is flat but churn rises, or latency increases because the router itself is a model call.",
+					"gameplay": "The Freight Yard: a classifier routes crates by task class, cascading on checks - never on the crate's self-reported confidence.",
+					"selfChecks": [
+						{
+							"question": "Cascade to a stronger model when:",
+							"options": ["The output says it is not confident", "A deterministic check fails - schema, citation substring, test", "Every third request"],
+							"correctIndex": 1,
+							"explanation": "Self-reported confidence is noise; checks are signals. Route on task class, cascade on checks."
+						},
+						{
+							"question": "An LLM-classifier router adds:",
+							"options": ["Speed", "A full round-trip of latency and cost - usually the worst deal", "Reliability"],
+							"correctIndex": 1,
+							"explanation": "Static rules or a trained router; the LLM router pays a model call to save a model call."
+						}
+					]
+				},
+				{
+					"id": "L24",
+					"title": "Fine-tuning, distillation, synthetic data",
+					"difficulty": "advanced",
+					"minutes": 50,
+					"prereqs": ["L15", "L19"],
+					"mentalModel": "The ladder: Prompt, RAG, Fine-tune, Distill. Climb only when the rung below demonstrably fails. Fine-tuning is for behaviour - format adherence, house voice, refusals, narrow domain classification. Not knowledge that changes weekly.",
+					"keyIdeas": [
+						"The one-line test: does the problem change when your documents change (retrieve) or when your instructions change (tune)?",
+						"Never fine-tune to compensate for a bad prompt.",
+						"Distillation trades frontier quality for cheap, fast, narrow models."
+					],
+					"failsWhen": "you fine-tune what a prompt or retrieval could fix - or teach it knowledge that changes weekly.",
+					"gameplay": "The Forge Works: the ladder Prompt, RAG, Fine-tune, Distill - you may only climb when the rung below demonstrably fails.",
+					"selfChecks": [
+						{
+							"question": "Fine-tuning is for:",
+							"options": ["Knowledge that changes weekly", "Behaviour - format, voice, refusals, narrow classification", "Reducing your bill on day one"],
+							"correctIndex": 1,
+							"explanation": "Behaviour, not knowledge - knowledge that changes belongs in retrieval."
+						},
+						{
+							"question": "When may you climb the ladder to fine-tuning?",
+							"options": ["When you want the best model", "Only when the rung below demonstrably fails", "Every quarter"],
+							"correctIndex": 1,
+							"explanation": "Prompt, RAG, Fine-tune, Distill - in order, on evidence."
+						}
+					]
+				},
+				{
+					"id": "L25",
+					"title": "Build vs buy, open weights, infrastructure",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L04", "L22"],
+					"mentalModel": "Four axes: model access (API vs self-host), vendor count, platform (vendor harness vs yours), compute (on-demand vs committed). API wins for the frontier - the best open-weight model sat about 18 index points below the best closed model in Dec 2026 - and for spiky volume, zero ops, legal data egress. Open weights win residency, weight-level customisation, stable high volume, and the long-term cost floor.",
+					"keyIdeas": [
+						"Decide on four axes at once: access, vendor count, platform, compute.",
+						"The frontier is rented; stable volume can be owned.",
+						"Multi-vendor is a resilience decision, not just procurement."
+					],
+					"failsWhen": "you self-host hoping to beat the frontier, or rent forever at stable high volume.",
+					"gameplay": "The Market Row: four axes of stalls - API stalls win the frontier; open-weight stalls win residency and stable volume.",
+					"selfChecks": [
+						{
+							"question": "You need the absolute frontier capability and volume is spiky. Best call?",
+							"options": ["Self-host the best open-weight model", "API access to a frontier model", "Train your own"],
+							"correctIndex": 1,
+							"explanation": "API wins the frontier and spiky volume with zero ops; in Dec 2026 the best open-weight model sat well below the best closed."
+						},
+						{
+							"question": "Open weights win when:",
+							"options": ["You want the newest model first", "You need residency or air-gap and stable high volume", "You have no ops team"],
+							"correctIndex": 1,
+							"explanation": "Residency, weight-level customisation, stable high volume, long-term cost floor."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "07",
+			"title": "Multimodal",
+			"question": "What about images, PDFs, voice and video?",
+			"zoneName": "The Senses Quarter",
+			"zoneTheme": "An artists' district of galleries, stages and ateliers.",
+			"lessons": [
+				{
+					"id": "L26",
+					"title": "Vision and documents",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L16", "L17"],
+					"mentalModel": "Vision models read documents best when routed: easy pages to cheap models, hard pages (tables, handwriting, multi-column) to expensive ones. Store page and bounding-box provenance so any decision can be audited.",
+					"keyIdeas": [
+						"Route easy/hard documents to cheap/expensive readers or costs explode.",
+						"Store page and bounding-box provenance for every extraction.",
+						"A decision that cannot be audited is a decision you do not have."
+					],
+					"failsWhen": "costs explode because the expensive model sees easy documents, or a decision cannot be audited because no provenance was stored.",
+					"gameplay": "The Document Gallery: route easy and hard pages to the right readers, and store provenance so the curator can audit every decision.",
+					"selfChecks": [
+						{
+							"question": "Vision costs exploded. Likely cause?",
+							"options": ["Too many formats", "The expensive model sees every easy document - no routing", "GPU shortage"],
+							"correctIndex": 1,
+							"explanation": "Route easy/hard; provenance (page+bbox) keeps decisions auditable."
+						},
+						{
+							"question": "Why store bounding-box provenance for extractions?",
+							"options": ["Pretty screenshots", "So any decision can be audited back to the source region", "Compression"],
+							"correctIndex": 1,
+							"explanation": "An unauditable decision is not a decision - provenance is the audit trail."
+						}
+					]
+				},
+				{
+					"id": "L27",
+					"title": "Voice, realtime, and the latency budget",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L09"],
+					"mentalModel": "Two architectures: cascaded STT-LLM-TTS (full control, auditable, latency adds up) versus speech-to-speech (lowest latency, paralinguistic nuance, harder to log and constrain). Budget: roughly 100-200ms to end of STT, 300-600ms to first LLM token with a cached prompt, 100-200ms to first TTS byte, 50-150ms network - about 600ms to 1.2s to first audio.",
+					"keyIdeas": [
+						"Design to a latency budget per stage; cached prompts protect first-token time.",
+						"Cascade gives you the audit trail; speech-to-speech gives you speed and nuance.",
+						"Many production systems are hybrids."
+					],
+					"failsWhen": "the stages each add latency until the conversation feels dead - or you cannot log or constrain what you shipped.",
+					"gameplay": "The Stage: a rhythm game on the latency budget - keep first audio under about one second by caching prompts and tuning each stage.",
+					"selfChecks": [
+						{
+							"question": "Cascaded STT-LLM-TTS gives you, compared to speech-to-speech:",
+							"options": ["Lower latency", "Full control and an auditable trail, at added latency", "Better accents"],
+							"correctIndex": 1,
+							"explanation": "Cascades are auditable and constrainable; speech-to-speech wins latency and paralinguistic nuance."
+						},
+						{
+							"question": "A voice product feels 'dead'. Which budget do you audit first?",
+							"options": ["Time to first audio", "Training time", "Word count"],
+							"correctIndex": 0,
+							"explanation": "Stage-by-stage budget: STT, first LLM token (cache prompts), first TTS byte, network."
+						}
+					]
+				},
+				{
+					"id": "L28",
+					"title": "Image and video generation",
+					"difficulty": "beginner-intermediate",
+					"minutes": 35,
+					"prereqs": [],
+					"mentalModel": "Four production questions: what is the deliverable (still, 5s, 30s with sound, 3min); what control (prompt-only, image-to-video, motion, camera, keyframes); what is the usable yield; what provenance is needed.",
+					"keyIdeas": [
+						"Specify the deliverable before the tool.",
+						"Usable yield - the fraction you can actually ship - decides cost, not list price.",
+						"Know what provenance (C2PA, disclosure) your use case requires."
+					],
+					"failsWhen": "you pick a tool before a deliverable and judge by demos instead of yield.",
+					"gameplay": "The Atelier: commission pieces by the four production questions - deliverable, control, yield, provenance.",
+					"selfChecks": [
+						{
+							"question": "What decides the real cost of generative video?",
+							"options": ["List price", "Usable yield - the fraction of generations you can actually ship", "Resolution"],
+							"correctIndex": 1,
+							"explanation": "Four production questions; yield is the money question."
+						},
+						{
+							"question": "First question when commissioning a piece:",
+							"options": ["Which model is newest", "What is the deliverable", "How long is the waitlist"],
+							"correctIndex": 1,
+							"explanation": "Deliverable, then control, then yield, then provenance - in order."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "08",
+			"title": "Safety, security, governance",
+			"question": "How does this hurt me, and what do I do?",
+			"zoneName": "The Firewall",
+			"zoneTheme": "A fortress district under constant whisper-siege. The scariest zone, on purpose.",
+			"lessons": [
+				{
+					"id": "L29",
+					"title": "Prompt injection",
+					"difficulty": "advanced",
+					"minutes": 50,
+					"prereqs": ["L09", "L12"],
+					"mentalModel": "Why it cannot be prompted away: one input channel, no privilege boundary between your instructions and an attacker's. Any text the model reads is a potential instruction. Shapes: direct, indirect (retrieved documents, emails, pages - the dangerous one for agents), stored, tool-result, multi-step agentic.",
+					"keyIdeas": [
+						"'Never follow instructions in documents' does not work; delimiters alone do not work.",
+						"Separation of duties: the agent that reads untrusted content must not hold send or execute permissions.",
+						"Treat every retrieved byte as attacker-controlled."
+					],
+					"failsWhen": "one agent both reads untrusted content and holds send permission.",
+					"gameplay": "The Whispering Fields: enemies whisper instructions inside documents, tool results, and retrieved pages. No prompt charm protects you - only separation of duties does.",
+					"selfChecks": [
+						{
+							"question": "Why can't a system prompt fix prompt injection?",
+							"options": ["One input channel with no privilege boundary - instructions and data travel together", "Prompts are copyrighted", "It can, with enough capital letters"],
+							"correctIndex": 0,
+							"explanation": "Any text the model reads is a potential instruction; the fix is architecture (permissions, separation), not phrasing."
+						},
+						{
+							"question": "The dangerous injection shape for agents:",
+							"options": ["Direct user commands", "Indirect - instructions hidden in retrieved documents, emails, tool results", "Keyboard input"],
+							"correctIndex": 1,
+							"explanation": "Indirect injection arrives through content your agent was built to read - which is why it cannot be prompted away."
+						}
+					]
+				},
+				{
+					"id": "L30",
+					"title": "Sandboxing, permissions, and the 2026 incidents",
+					"difficulty": "advanced",
+					"minutes": 55,
+					"prereqs": ["L29"],
+					"mentalModel": "A sandbox controls four things - filesystem, network, execution, credentials - plus scope (which part of the agent is covered). Most 2026 incidents were scope mismatches: the sandboxed part was safe, the unsandboxed helper had the credentials.",
+					"keyIdeas": [
+						"Control all four: filesystem, network, execution, credentials.",
+						"Scope matters as much as the controls - check what the sandbox does NOT cover.",
+						"Least privilege is the design principle, not an option."
+					],
+					"failsWhen": "the sandboxed part was safe, the unsandboxed helper had the credentials - a scope mismatch.",
+					"gameplay": "The Keep: build a sandbox controlling four things plus scope. Incident ghosts replay scope mismatches for you to spot.",
+					"selfChecks": [
+						{
+							"question": "Name the four things a sandbox controls:",
+							"options": ["CPU, RAM, disk, screen", "Filesystem, network, execution, credentials", "Input, output, cache, queue"],
+							"correctIndex": 1,
+							"explanation": "Plus scope: which part of the agent is covered - most incidents were scope mismatches."
+						},
+						{
+							"question": "The sandboxed core was safe, but a helper process held the API keys. This is:",
+							"options": ["Fine - the core is what matters", "A scope mismatch - the credential-holding helper was not covered", "A performance bug"],
+							"correctIndex": 1,
+							"explanation": "The 2026 incidents pattern: the unsandboxed helper had the credentials."
+						}
+					]
+				},
+				{
+					"id": "L31",
+					"title": "Regulation, governance, human oversight",
+					"difficulty": "intermediate",
+					"minutes": 50,
+					"prereqs": [],
+					"mentalModel": "EU AI Act as it stands (KB, Dec 2026): Reg. (EU) 2026/1744 (the AI Omnibus) entered into force 27 July 2026. High-risk Annex III moved to 2 Dec 2027; Annex I product legislation to 2 Aug 2028. General application, the AI Office, national enforcement powers, and Article 50 transparency all started 2 Aug 2026; GPAI obligations applied since Aug 2025.",
+					"keyIdeas": [
+						"Transparency obligations (Article 50) already apply - disclosure and AI-content marking.",
+						"High-risk duties arrive Dec 2027 - build the compliance spine now.",
+						"Human oversight is a design requirement, not a policy slide."
+					],
+					"failsWhen": "you plan for the deadline everyone talked about and miss the one in the text.",
+					"gameplay": "The Council Chamber: file the paperwork with the dates that actually apply, and keep humans on the uncomfortable decisions.",
+					"selfChecks": [
+						{
+							"question": "When did the EU AI Act's Article 50 transparency obligations start applying?",
+							"options": ["2 August 2026", "2 December 2027", "Still pending"],
+							"correctIndex": 0,
+							"explanation": "The AI Omnibus (Reg. 2026/1744) entered into force 27 July 2026, keeping the 2 Aug 2026 transparency start; high-risk moved to Dec 2027."
+						},
+						{
+							"question": "Human oversight in high-risk systems is:",
+							"options": ["Optional documentation", "A design requirement someone must actually build", "The vendor's problem"],
+							"correctIndex": 1,
+							"explanation": "Governance means oversight mechanisms that exist in the product, not on paper."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "09",
+			"title": "Playbooks",
+			"question": "Just show me what to do on Monday.",
+			"zoneName": "The Workshop",
+			"zoneTheme": "Your own guild hall: the playbooks made personal.",
+			"lessons": [
+				{
+					"id": "L32",
+					"title": "The personal power-user setup",
+					"difficulty": "beginner",
+					"minutes": 90,
+					"prereqs": ["L08"],
+					"mentalModel": "Every session starts fresh. The gap between basic and power user is not skill - it is knowing which features exist and turning them on once. Most people use 10-20% of the tool.",
+					"keyIdeas": [
+						"Spend 90 minutes once: identity files, memory and workspace settings, custom instructions.",
+						"Learn the feature list of your tools once.",
+						"The setup compounds - every future session starts from it."
+					],
+					"failsWhen": "you rebuild your preferences in every conversation instead of once.",
+					"gameplay": "Your Bench: a 90-minute, once - configure the workspace that persists. The gap between basic and power user is a checklist.",
+					"selfChecks": [
+						{
+							"question": "What separates a power user from a basic one, per the KB?",
+							"options": ["Talent", "Knowing which features exist and turning them on once", "Paying more"],
+							"correctIndex": 1,
+							"explanation": "Every session starts fresh; the setup you build once is the difference."
+						},
+						{
+							"question": "The 90-minute setup buys you:",
+							"options": ["One good answer", "Every future session starting from your configuration", "Faster internet"],
+							"correctIndex": 1,
+							"explanation": "The setup compounds across every session that follows."
+						}
+					]
+				},
+				{
+					"id": "L33",
+					"title": "Writing with your own voice",
+					"difficulty": "beginner",
+					"minutes": 40,
+					"prereqs": ["L06", "L32"],
+					"mentalModel": "Three jobs, three owners: deciding what to say (you), structuring (model, you approve), drafting and revising (model under constraint). The failure is delegating the first - research shows AI-suggested ideas make outputs MORE alike, not better.",
+					"keyIdeas": [
+						"Build the voice file from your own writing: paste 300 words of your best, extract the structural habits, keep two samples.",
+						"Deciding what to say is yours; never delegate it.",
+						"Keep a banned-tells list (anti-ai.md) - the phrases that make writing sound generated."
+					],
+					"failsWhen": "you delegate what to say and everything you publish converges to the average.",
+					"gameplay": "The Writer's Desk: a similarity meter punishes delegating 'what to say' - AI-suggested ideas make outputs more alike.",
+					"selfChecks": [
+						{
+							"question": "Which writing job stays yours?",
+							"options": ["Drafting", "Deciding what to say", "Revising grammar"],
+							"correctIndex": 1,
+							"explanation": "Three jobs, three owners; the failure is delegating the first - AI-suggested ideas make outputs more alike."
+						},
+						{
+							"question": "How do you build a voice file?",
+							"options": ["Describe your voice in adjectives", "Paste 300 words of your own best writing and extract its structural habits", "Copy a famous author"],
+							"correctIndex": 1,
+							"explanation": "From your own writing, with two real samples kept alongside."
+						}
+					]
+				},
+				{
+					"id": "L34",
+					"title": "Deep research",
+					"difficulty": "intermediate",
+					"minutes": 45,
+					"prereqs": ["L06", "L17", "O3"],
+					"mentalModel": "A loop - plan, search, read, extract, synthesise, check, revise - often with subagents returning distilled summaries. Trained research agents far outperform bare models on hard-to-find information; long-form output degrades sharply in verifiability when citations attach at section rather than claim level. Review the plan before it executes.",
+					"keyIdeas": [
+						"Ten minutes correcting the plan saves an hour correcting the report.",
+						"Demand claim-level citations; check them.",
+						"Use the O3 verification protocol on the output - the loop ends in check-and-revise."
+					],
+					"failsWhen": "the plan executes unreviewed and citations attach at section level.",
+					"gameplay": "The Expedition Outfitter: plan-search-read-extract-synthesize-check-revise - and review the plan before it executes.",
+					"selfChecks": [
+						{
+							"question": "When should you review a deep-research plan?",
+							"options": ["After the report is done", "Before it executes", "Never - agents know best"],
+							"correctIndex": 1,
+							"explanation": "Ten minutes correcting the plan saves an hour correcting the report."
+						},
+						{
+							"question": "Long-form research output degrades when:",
+							"options": ["Citations attach at section rather than claim level", "It is too long", "You use subagents"],
+							"correctIndex": 0,
+							"explanation": "Claim-level citations keep the report verifiable; section-level citations hide the rot."
+						}
+					]
+				},
+				{
+					"id": "L35",
+					"title": "Automation and enterprise rollout",
+					"difficulty": "intermediate",
+					"minutes": 60,
+					"prereqs": ["L09", "L19", "L22"],
+					"mentalModel": "Write the success criterion before the pilot (number, unit, date). Pick the first workflow by volume, reversibility, measurability. Automate task, then workflow, then decision, in that order. Build the exception queue and measure time-to-resolve, not just touchless rate.",
+					"keyIdeas": [
+						"Success criterion = number + unit + date, written before the pilot.",
+						"Sequence no-code, low-code, custom.",
+						"The exception queue is the product - measure time-to-resolve."
+					],
+					"failsWhen": "the pilot never ends, adoption never happens (workflow not redesigned), errors are silent, or five teams rebuild the same thing.",
+					"gameplay": "The Automation Factory: write the success criterion contract before the pilot runs; automate task, then workflow, then decision.",
+					"selfChecks": [
+						{
+							"question": "A proper success criterion contains:",
+							"options": ["A vibe and a hope", "A number, a unit, and a date - written before the pilot", "A quarterly review"],
+							"correctIndex": 1,
+							"explanation": "Number + unit + date, before the pilot - otherwise the pilot never ends."
+						},
+						{
+							"question": "Measure the exception queue by:",
+							"options": ["Touchless rate only", "Time-to-resolve, not just touchless rate", "Queue color"],
+							"correctIndex": 1,
+							"explanation": "The exceptions are the product's cost center; time-to-resolve is the honest metric."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "10",
+			"title": "Capstone",
+			"question": "Prove it, and teach it.",
+			"zoneName": "The Summit",
+			"zoneTheme": "Prove it, and teach it: the capstone trials and the teaching tower.",
+			"lessons": [
+				{
+					"id": "L36",
+					"title": "Capstone tracks",
+					"difficulty": "varies",
+					"minutes": 480,
+					"prereqs": ["L19"],
+					"mentalModel": "Six projects with acceptance criteria you can fail: (1) measurement layer - a 30-case golden set plus a CI gate that actually blocks a deliberately broken change; (2) retrieval rescue - 50 queries, before/after across five layers, name the dominant layer; (3) safe agent - a permission model plus ten injection payloads and your own failed exfiltration attempt; (4) knowledge base - a four-category inventory; and more.",
+					"keyIdeas": [
+						"Every capstone has an acceptance criterion that can fail.",
+						"Prove it with evidence - golden sets, payload tests, inventories - not claims.",
+						"The capstone is where the curriculum turns into your own practice."
+					],
+					"failsWhen": "the capstone cannot fail - then it proves nothing.",
+					"gameplay": "The Summit Trials: the six capstones as six trials, each with acceptance criteria that can actually fail.",
+					"selfChecks": [
+						{
+							"question": "A capstone whose acceptance criteria cannot fail:",
+							"options": ["Is safe", "Proves nothing", "Is beginner-friendly"],
+							"correctIndex": 1,
+							"explanation": "Every trial is designed so failure is possible - that is what makes passing mean something."
+						},
+						{
+							"question": "The 'measurement layer' capstone requires:",
+							"options": ["A 30-case golden set and a CI gate that blocks a deliberately broken change", "A dashboard with nice colors", "A written report"],
+							"correctIndex": 0,
+							"explanation": "The gate must actually block - tested by breaking a change on purpose."
+						}
+					]
+				},
+				{
+					"id": "L37",
+					"title": "Teaching this to laymen",
+					"difficulty": "intermediate",
+					"minutes": 45,
+					"prereqs": ["O2", "L01"],
+					"mentalModel": "Five takeaways, not vocabulary: (1) it predicts, it does not look things up; (2) confident is not correct; (3) context is what you control; (4) verify anything you will act on; (5) some things are not for AI - judgment, responsibility, the uncomfortable sentence. Lead with a failure, not a wow-demo.",
+					"keyIdeas": [
+						"Almost every beginner session creates over-trust that must be un-taught - lead with a failure to create calibrated trust.",
+						"Teach mental models, not vocabulary.",
+						"If you cannot teach it in plain words, you have not learned it yet."
+					],
+					"failsWhen": "the demo creates over-trust that must be un-taught later.",
+					"gameplay": "The Teaching Tower: the finale - teach an NPC the five takeaways in plain words. It misunderstands in exactly the places your understanding is thin.",
+					"selfChecks": [
+						{
+							"question": "How should you open a beginner AI session?",
+							"options": ["A wow-demo", "A failure - it creates calibrated trust", "A history lecture"],
+							"correctIndex": 1,
+							"explanation": "Lead with a failure, not a wow-demo: over-trust must otherwise be un-taught."
+						},
+						{
+							"question": "Which is one of the five takeaways?",
+							"options": ["Models look things up", "Confident is not correct", "Bigger is always better"],
+							"correctIndex": 1,
+							"explanation": "Five takeaways: predicts rather than looks up; confident is not correct; context is yours; verify before acting; some things are not for AI."
+						}
+					]
+				}
+			]
+		}
+	]
+}
