@@ -1,0 +1,16 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "Game",
+	"Description": "AILG (AI Learning Game) - a third-person learning adventure that teaches modern AI literacy through gameplay. Curriculum source: AI Mastery Knowledge Base, December 2026 edition.",
+	"Modules": [
+		{
+			"Name": "AILG",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine"
+			]
+		}
+	]
+}
