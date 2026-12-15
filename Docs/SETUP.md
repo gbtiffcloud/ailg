@@ -1,0 +1,105 @@
+# SETUP — from zero to playing AILG
+
+Written for someone brand new to Unreal Engine and C++. Follow it top to bottom. If something fails, check **Troubleshooting** at the end.
+
+## 0. Prerequisites
+
+- **Unreal Engine 5.9** installed via the Epic Games Launcher (already done).
+- **Visual Studio 2022** (Community is free) with the **"Game development with C++"** workload.
+
+### Check the Visual Studio workload (2 minutes)
+
+C++ Unreal projects only compile if VS has the game workload:
+
+1. Open the **Visual Studio Installer** (Windows Start menu → "Visual Studio Installer").
+2. Find Visual Studio 2022 → click **Modify**.
+3. In the **Workloads** tab, make sure **Game development with C++** is checked.
+4. In the right-hand "Installation details" panel, these are the important defaults (leave them on):
+   - Unreal Engine installer (adds IDE support)
+   - C++ profiling tools
+   - Windows 10/11 SDK (any listed version is fine)
+5. Click **Modify** and let it install (several GB, takes a while).
+
+## 1. Get the project
+
+Clone the repo with GitHub Desktop (easiest) or git:
+
+```
+git clone https://github.com/gbtiffcloud/ailg.git
+```
+
+Remember the folder you cloned it into (from now on called `<repo>`).
+
+## 2. Generate the Visual Studio project files
+
+1. Close Visual Studio if it is open.
+2. In File Explorer, right-click `<repo>\AILG.uproject`.
+3. Click **Switch Unreal Engine version...** and pick **5.9** (only needed if it asks).
+4. Right-click `AILG.uproject` again → **Generate Visual Studio project files**.
+
+This creates `AILG.sln` next to the `.uproject`.
+
+## 3. Build the game
+
+1. Double-click `AILG.sln` (opens Visual Studio).
+2. In the toolbar at the top, set the configuration dropdown to **Development Editor** and platform to **Win64**.
+3. Menu → **Build → Build Solution** (Ctrl+Shift+B). First build takes several minutes; later builds are fast.
+4. The Output window ends with something like `1 succeeded` — that means your C++ compiled.
+
+## 4. Open the game in Unreal Editor
+
+1. Back in File Explorer, double-click `AILG.uproject`.
+2. The editor opens (if it asks to rebuild modules, that means step 3 didn't finish — go back and build).
+
+## 5. Make your first level and play
+
+The repo ships with no maps (maps are binary assets, so they live outside git for now). Make the first one:
+
+1. In the editor: **File → New Level → Basic Level**. You get a floor, a sky, and light.
+2. **File → Save Current Level As...** → create folder `Content/Maps` → name it `Hub` → Save.
+3. Make it the startup map: **Edit → Project Settings → Maps & Modes** → set both **Editor Startup Map** and **Game Default Map** to `Hub`.
+4. Press **Play**. You should be a blocky avatar you can drive with WASD, mouse look, Space to jump — and a control hint on screen.
+
+### Place the learning content
+
+1. Click the **Window → Place Actor** panel (usually already on the left).
+2. Search for **Knowledge Fragment**. Drag it onto the floor anywhere.
+3. With it selected, in the **Details** panel find **Lesson Id** and type `O2` (the five-layer mental model lesson).
+4. Search for **Self Check Gate** in Place Actors, drag it in front of the fragment so it blocks a corridor.
+5. Set its **Lesson Id** to `O2` too. Scale its Wall component to fit your space if needed.
+6. Press **Play**:
+   - Walk to the amber orb → prompt appears → press **E** → you just studied O2. The mental model and key ideas appear on screen.
+   - Walk to the red gate → press **E** → it starts the self-check → answer with keys **1/2/3**.
+   - Answer correctly → the wall vanishes, light goes green, Insight is awarded.
+   - Press **J** anytime to see your Lab Notebook. Close and reopen the editor: your progress persisted.
+
+### Handy console commands (press ` in game)
+
+| Command | Effect |
+|---|---|
+| `AILGJournal` | Show your notebook |
+| `AILGCompleteLesson L02` | Force-complete a lesson (testing) |
+| `AILGReset` | Wipe your progress |
+
+## 6. Daily workflow after setup
+
+- Code changes → build (step 3) → the editor hot-reloads most C++ (or it restarts itself).
+- Content changes → edit `Data/Curriculum.json` and restart PIE (the curriculum loads at startup).
+- Commit from GitHub Desktop or git as usual.
+
+## Troubleshooting
+
+**"Generate project files" is missing from the right-click menu**
+Run `<UE install>\Engine\Build\BatchFiles\GenerateProjectFiles.bat -project="<repo>\AILG.uproject"` from a command prompt, or reinstall UE 5.9 via the Epic Launcher with the default options selected.
+
+**Build errors about missing SDK / toolset**
+The Game development workload or its MSVC toolset isn't fully installed. Reopen the VS Installer → Modify → make sure "Game development with C++" and an "MSVC v143" toolset are checked.
+
+**"The project was made with a different version"**
+Right-click `AILG.uproject` → Switch Unreal Engine version → 5.9.
+
+**No text appears on screen when pressing E**
+Check the log: Window → Output Log → filter "AILG". The most common cause is `Data/Curriculum.json` missing at the project root.
+
+**The game runs but movement is weird in PIE**
+In PIE, click in the viewport so it captures your mouse; press Shift+F1 to release it.
