@@ -13,7 +13,8 @@
 #include "World/SelfCheckGate.h"
 
 #include "Engine/Engine.h"
-#include "CollisionQueryParams.h" // FOverlapResult / FCollisionObjectQueryParams (IWYU: no transitive includes in UE5)
+#include "WorldCollision.h"         // FOverlapResult lives here in UE 5.9 (verified against engine source)
+#include "CollisionQueryParams.h"   // FCollisionObjectQueryParams; no transitive includes under UE5 IWYU
 #include "Components/InputComponent.h"
 #include "GameFramework/Character.h"
 #include "InputCoreTypes.h"
