@@ -63,7 +63,7 @@ AAILGCharacter::AAILGCharacter()
 	CameraBoom->bEnableCameraRotationLag = true;
 	CameraBoom->CameraRotationLagSpeed = 14.0f;
 	// Slight pull-back when running fast, so motion reads as speed.
-	CameraBoom->bEnableCameraLagMaxDistance = true;
+	// (CameraLagMaxDistance clamps the lag; there is no separate bool for it.)
 	CameraBoom->CameraLagMaxDistance = 40.0f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));

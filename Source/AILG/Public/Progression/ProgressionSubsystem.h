@@ -104,9 +104,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
 	void ResetProgress();
 
+	/**
+	 * Write the current state to disk now and report whether it worked.
+	 *
+	 * Every state change already autosaves; this exists so a basecamp shrine can
+	 * give the player a deliberate "I am stopping here" moment, and so the caller
+	 * can tell them whether the write actually landed instead of assuming it did.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
+	bool SaveNow();
+
 private:
 	void LoadFromDisk();
-	void SaveToDisk();
+	bool SaveToDisk();
 
 	UPROPERTY()
 	TArray<FString> StudiedLessons;

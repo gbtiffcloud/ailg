@@ -41,13 +41,13 @@ void UProgressionSubsystem::LoadFromDisk()
 	// No save yet (first run) - defaults are fine.
 }
 
-void UProgressionSubsystem::SaveToDisk()
+bool UProgressionSubsystem::SaveToDisk()
 {
 	UAILGSaveGame* Save = Cast<UAILGSaveGame>(
 		UGameplayStatics::CreateSaveGameObject(UAILGSaveGame::StaticClass()));
 	if (!Save)
 	{
-		return;
+		return false;
 	}
 	Save->SchemaVersion = SaveSchemaVersion;
 	Save->StudiedLessons = StudiedLessons;
@@ -55,7 +55,17 @@ void UProgressionSubsystem::SaveToDisk()
 	Save->InsightPoints = InsightPoints;
 	Save->CurrentStreak = CurrentStreak;
 	Save->BestStreak = BestStreak;
-	UGameplayStatics::SaveGameToSlot(Save, SlotName, 0);
+	// Returning the result matters: a basecamp shrine tells the player whether
+	// their progress actually landed, instead of claiming success blindly.
+	return UGameplayStatics::SaveGameToSlot(Save, SlotName, 0);
+}
+
+bool UProgressionSubsystem::SaveNow()
+{
+	const bool bSaved = SaveToDisk();
+	UE_LOG(LogAILG, Log, TEXT("Save requested by shrine: %s"),
+		bSaved ? TEXT("written") : TEXT("FAILED"));
+	return bSaved;
 }
 
 bool UProgressionSubsystem::IsStudied(const FString& LessonId) const
