@@ -39,7 +39,7 @@ APromptInjection (magenta sigil) ── whispers fake instructions; obeying cost
 
 | Class | File | Responsibility |
 |---|---|---|
-| `FAILGModule` | `AILG.h/.cpp` | Module entry + `LogAILG` category |
+| `FAILGModule` | `Public/AILG.h` + `AILG.cpp` | Module entry + `LogAILG` category |
 | `AILGGameModeBase` | `AILGGameModeBase.*` | Pawn/controller defaults; startup curriculum log |
 | `UCurriculumSubsystem` | `Curriculum/*` | Load/validate/serve curriculum; JSON parsing |
 | `UProgressionSubsystem` | `Progression/*` | Studied/completed/Insight; prereq checks; autosave |
