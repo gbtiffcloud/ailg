@@ -13,7 +13,7 @@
 #include "World/SelfCheckGate.h"
 
 #include "Engine/Engine.h"
-#include "WorldCollision.h"         // FOverlapResult lives here in UE 5.9 (verified against engine source)
+#include "Engine/OverlapResult.h"    // FOverlapResult is DEFINED here in UE 5.9 (WorldCollision.h only forward-declares it)
 #include "CollisionQueryParams.h"   // FCollisionObjectQueryParams; no transitive includes under UE5 IWYU
 #include "Components/InputComponent.h"
 #include "GameFramework/Character.h"
