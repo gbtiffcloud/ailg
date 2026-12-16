@@ -19,6 +19,9 @@ import unreal
 MAP_PACKAGE = "/Game/Maps/Temple"
 FORCE_REBUILD = False
 MATERIAL_DIR = "/Game/Materials"
+# Bump when you change a colour below: material() reuses an existing asset by
+# name, so without a version the palette silently stays as it was.
+MATERIAL_VERSION = "v2"
 
 CLASS = {
     "fragment": "/Script/AILG.KnowledgeFragment",
@@ -30,13 +33,13 @@ CLASS = {
 }
 
 # ---- palette (linear) ----------------------------------------------------
-SAND = (0.52, 0.40, 0.25)          # warm lit sandstone
-SAND_DARK = (0.28, 0.21, 0.14)     # shadowed stone
-WET = (0.10, 0.10, 0.095)          # wet rock in the chasm
+SAND = (0.34, 0.26, 0.16)          # warm lit sandstone
+SAND_DARK = (0.13, 0.105, 0.075)     # shadowed stone
+WET = (0.055, 0.055, 0.052)          # wet rock in the chasm
 MOSS = (0.16, 0.24, 0.10)          # vegetation
-GOLD = (0.70, 0.52, 0.20)          # inlay, mechanism accents
+GOLD = (0.52, 0.36, 0.11)          # inlay, mechanism accents
 FLAME = (1.0, 0.38, 0.06)
-SKY = (0.55, 0.72, 0.95)           # exterior vista
+SKY = (0.40, 0.58, 0.85)           # exterior vista
 WATER = (0.03, 0.10, 0.12)
 
 _ED = None
@@ -53,15 +56,33 @@ def log(message):
 def material(name, base, roughness, metallic=0.0, emissive=None, strength=0.0,
              translucent=False, opacity=0.5):
     """Constant-parameter material. translucent=True makes water and mist."""
-    path = "%s/%s" % (MATERIAL_DIR, name)
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        return unreal.EditorAssetLibrary.load_asset(path)
+    path = "%s/%s_%s" % (MATERIAL_DIR, name, MATERIAL_VERSION)
+
+    # Load before creating: does_asset_exist() consults the asset registry, which
+    # can lag behind an object that exists in memory (for example a material
+    # created but not saved). create_asset() then returns None and the whole
+    # build dies mid-level - which is exactly what happened once, leaving 17
+    # actors and a black screenshot.
+    existing = unreal.load_asset(path)
+    if existing:
+        return existing
 
     tools = unreal.AssetToolsHelpers.get_asset_tools()
     mat = tools.create_asset(name, MATERIAL_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    if mat is None:
+        mat = unreal.load_asset(path)
+    if mat is None:
+        log("material %s unavailable - falling back to the engine default" % path)
+        return unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")
+
     lib = unreal.MaterialEditingLibrary
 
     colour = lib.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -520, 0)
+    if colour is None:
+        # Never fail the level build over a material: grey geometry is recoverable,
+        # a half-built map is not.
+        log("could not add expressions to %s - using it unmodified" % path)
+        return mat
     colour.set_editor_property("constant", unreal.LinearColor(base[0], base[1], base[2], 1.0))
     lib.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
@@ -172,7 +193,7 @@ def brazier(actors, loc, flame_mat, scale=1.0):
         actor = spawn(actors, cls, (x, y, z + 60.0 * scale))
         actor.set_editor_property("base_intensity", 2600.0)
         actor.set_editor_property("radius", 1200.0)
-        actor.set_editor_property("b_show_flame", False)
+        actor.set_editor_property("show_flame", False)
         actor.set_actor_label("Brazier")
     else:
         light(actors, (x, y, z + 200.0 * scale), FLAME, 2600.0, 1200.0, "BrazierLight")
@@ -208,7 +229,7 @@ def rubble(actors, centre, count, spread, mat):
             (0.0, (index * 23) % 45, (index * 17) % 45))
 
 
-def shaft(actors, loc, direction, colour=(1.0, 0.86, 0.62), intensity=7.0):
+def shaft(actors, loc, direction, colour=(1.0, 0.86, 0.62), intensity=1.6):
     """A directional light angled to fall through an opening. The god-ray generator."""
     actor = spawn(actors, unreal.DirectionalLight, loc, direction)
     comp = actor.get_component_by_class(unreal.DirectionalLightComponent)
@@ -266,7 +287,7 @@ def build():
 
     exists = unreal.EditorAssetLibrary.does_asset_exist(MAP_PACKAGE)
     if exists and not FORCE_REBUILD:
-        log("%s exists - nothing to do (FORCE_REBUILD = True to rebuild)" % MAP_PACKAGE)
+        log("%s exists - nothing to do (FORCE_REBUILD = False to rebuild)" % MAP_PACKAGE)
         return
     if exists:
         level.load_level(MAP_PACKAGE)
@@ -285,7 +306,7 @@ def build():
     m_flame = material("M_Flame", (0.0, 0.0, 0.0), 0.5, emissive=FLAME, strength=25.0)
     m_water = material("M_Water", WATER, 0.05, metallic=0.3, translucent=True, opacity=0.72)
     m_mist = material("M_Mist", (0.75, 0.80, 0.85), 1.0, translucent=True, opacity=0.22)
-    m_sky = material("M_Sky", (0.0, 0.0, 0.0), 1.0, emissive=SKY, strength=6.0)
+    m_sky = material("M_Sky", (0.0, 0.0, 0.0), 1.0, emissive=SKY, strength=1.8)
 
     # ---- beat 1: start antechamber + basecamp 1 ------------------------
     z0 = 0.0
@@ -298,7 +319,7 @@ def build():
     rubble(actors, (-3100.0, -380.0, 0.0), 9, 260.0, m_sand_dark)
     brazier(actors, (-2300.0, -430.0, z0), m_flame)
     brazier(actors, (-2300.0, 430.0, z0), m_flame)
-    light(actors, (-2700.0, 0.0, 620.0), (0.30, 0.42, 0.62), 900.0, 1500.0, "ColdFill_Start")
+    light(actors, (-2700.0, 0.0, 620.0), (0.30, 0.42, 0.62), 260.0, 1500.0, "ColdFill_Start")
 
     shrine_cls = unreal.load_class(None, CLASS["shrine"])
     if shrine_cls:
@@ -329,7 +350,7 @@ def build():
     box(actors, (-1700.0, 320.0, 140.0), (700.0, 60.0, 280.0), m_wet)
     box(actors, (-1700.0, 0.0, 300.0), (700.0, 700.0, 60.0), m_wet)               # low ceiling
     rubble(actors, (-1750.0, 0.0, 0.0), 12, 300.0, m_sand_dark)
-    light(actors, (-1700.0, 0.0, 200.0), (1.0, 0.45, 0.15), 700.0, 700.0, "CrawlGlow")
+    light(actors, (-1700.0, 0.0, 200.0), (1.0, 0.45, 0.15), 320.0, 700.0, "CrawlGlow")
 
     # ---- beat 3: intro gallery + external vista -----------------------
     box(actors, (-800.0, 0.0, -40.0), (1300.0, 2000.0, 80.0), m_sand)
@@ -382,7 +403,7 @@ def build():
         for sign in (-1.0, 1.0):
             idol = spawn(actors, idol_cls, (1900.0 + sign * 250.0, sign * 220.0, 40.0))
             idol.set_actor_label("FalseIdol")
-    light(actors, (1900.0, 0.0, 500.0), (0.65, 0.10, 0.75), 900.0, 900.0, "HazardGlow")
+    light(actors, (1900.0, 0.0, 500.0), (0.65, 0.10, 0.75), 420.0, 900.0, "HazardGlow")
 
     # ---- beat 7: platforming chasm -----------------------------------
     chasm_x0, chasm_x1 = 2300.0, 3500.0
@@ -400,7 +421,7 @@ def build():
     box(actors, (3950.0, 300.0, 500.0), (1000.0, 100.0, 1000.0), m_sand_dark)      # wall one side
     for x in (3600.0, 4200.0):
         brazier(actors, (x, -150.0, 0.0), m_flame, 0.8)
-    light(actors, (3950.0, 0.0, 260.0), (1.0, 0.35, 0.10), 1200.0, 900.0, "LedgeUrgency")
+    light(actors, (3950.0, 0.0, 260.0), (1.0, 0.35, 0.10), 520.0, 900.0, "LedgeUrgency")
 
     # ---- beat 9: the main tomb room ----------------------------------
     room_cx = 5700.0
@@ -413,7 +434,7 @@ def build():
     # internal vista: a flooded hole in the middle of the floor with a lip
     box(actors, (room_cx, 0.0, 60.0), (900.0, 900.0, 160.0), m_wet)
     plane(actors, (room_cx, 0.0, 150.0), (860.0, 860.0), m_water)
-    light(actors, (room_cx, 0.0, 240.0), (0.20, 0.55, 0.75), 2200.0, 1600.0, "VistaGlow")
+    light(actors, (room_cx, 0.0, 240.0), (0.20, 0.55, 0.75), 700.0, 1600.0, "VistaGlow")
     # two ranks of colossal columns
     for y in (-1150.0, 1150.0):
         colonnade(actors, 4450.0, 6950.0, y, 2700.0, 500.0, m_sand, m_sand_dark)
@@ -449,12 +470,12 @@ def build():
     fog_comp = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
     if fog_comp:
         for key, value in {
-            "fog_density": 0.030,
+            "fog_density": 0.009,
             "fog_height_falloff": 0.08,
             "fog_inscattering_luminance": unreal.LinearColor(0.030, 0.026, 0.022, 1.0),
             "enable_volumetric_fog": True,
-            "volumetric_fog_scattering_distribution": 0.65,
-            "volumetric_fog_extinction_scale": 1.8,
+            "volumetric_fog_scattering_distribution": 0.45,
+            "volumetric_fog_extinction_scale": 1.0,
         }.items():
             try:
                 fog_comp.set_editor_property(key, value)
@@ -466,11 +487,12 @@ def build():
     volume.set_editor_property("unbound", True)
     settings = volume.get_editor_property("settings")
     for key, value in {
-        "bloom_intensity": 1.6,
+        "bloom_intensity": 1.1,
         "vignette_intensity": 0.62,
         "film_grain_intensity": 0.10,
         "ambient_occlusion_intensity": 0.8,
-        "auto_exposure_bias": -0.35,
+        "auto_exposure_bias": -0.9,
+        "auto_exposure_min_brightness": 0.4, "auto_exposure_max_brightness": 3.0,
         "color_saturation": unreal.Vector4(1.08, 1.06, 1.02, 1.0),
         "color_contrast": unreal.Vector4(1.10, 1.10, 1.10, 1.0),
         "color_gain": unreal.Vector4(1.04, 1.0, 0.96, 1.0),
