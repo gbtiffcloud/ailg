@@ -119,7 +119,13 @@ One or two per zone. Ten of them stops being a threat and becomes wallpaper.
 Run `<UE install>\Engine\Build\BatchFiles\GenerateProjectFiles.bat -project="<repo>\AILG.uproject"` from a command prompt, or reinstall UE 5.9 via the Epic Launcher with the default options selected.
 
 **Build errors about missing SDK / toolset**
-The Game development workload or its MSVC toolset isn't fully installed. Reopen the VS Installer → Modify → make sure "Game development with C++" and an "MSVC v143" toolset are checked.
+The Game development workload or its MSVC toolset isn't fully installed. Reopen the VS Installer → Modify → make sure "Game development with C++" and an "MSVC v143" toolset are checked. The exact giveaway is `Some Platforms were skipped due to invalid SDK setup: Win64` followed by `Unexpected ProjectFileFormat 'Default'` — both mean "no C++ compiler found", and both disappear once MSVC + a Windows SDK are installed. Skip the Google Test / Boost.Test adapters; Unreal has its own automation framework.
+
+**"Failed to create virtual memory for PCH" / "internal heap limit reached"**
+The compiler ran out of RAM while building the precompiled header — a machine limit, not a code problem. Close the editor, browser and anything else heavy; in VS go Tools → Options → Projects and Solutions → Build and Run and lower "maximum number of parallel project builds" to 2; and give Windows a bigger page file (System Properties → Advanced → Performance → Settings → Advanced → Virtual memory → system managed, or a fixed 16–32 GB) then reboot. On a 16 GB machine the page-file fix is usually enough; on 8 GB, expect a painful first build.
+
+**After pulling changes from git, regenerate the project files**
+`AILG.sln` is a generated file (gitignored, so it is never in the repo — its absence is normal). If a pulled change adds, moves or renames any `.h`/`.cpp`, right-click `AILG.uproject` → **Generate Visual Studio project files** before rebuilding, or the `.sln` still points at the old file locations and you get stale "cannot open include file" errors.
 
 **"The project was made with a different version"**
 Right-click `AILG.uproject` → Switch Unreal Engine version → 5.9.
