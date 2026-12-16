@@ -54,6 +54,9 @@ private:
 	UPROPERTY(VisibleAnywhere)
 	UPointLightComponent* OrbLight;
 
+	/** Focus spent to study a fragment the first time. Re-reading is free. */
+	static constexpr float StudyAttentionCost = 18.0f;
+
 	// On-screen message keys (see AAILGPlayerController for the shared ones).
 	static constexpr int32 FragmentMsgA = 200;
 	static constexpr int32 FragmentMsgB = 201;

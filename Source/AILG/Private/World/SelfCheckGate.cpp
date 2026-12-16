@@ -5,6 +5,7 @@
 #include "AILG.h"
 #include "Curriculum/CurriculumSubsystem.h"
 #include "Engine/Engine.h"
+#include "Player/AILGPlayerController.h"
 #include "Progression/ProgressionSubsystem.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -169,13 +170,55 @@ void ASelfCheckGate::Interact_Implementation(APlayerController* Controller)
 		return;
 	}
 
+	// Opening a self-check costs focus. This is the moment the attention meter
+	// stops being decoration and starts refusing to let you grind.
+	if (AAILGPlayerController* PC = Cast<AAILGPlayerController>(Controller))
+	{
+		if (!PC->SpendAttention(QuizAttentionCost))
+		{
+			return;
+		}
+	}
+
 	StartQuiz();
 }
 
 void ASelfCheckGate::StartQuiz()
 {
 	bQuizActive = true;
+	bFlawless = true;
 	CurrentQuestionIndex = 0;
+	HintedWrongIndex = INDEX_NONE;
+	ShowCurrentQuestion();
+}
+
+void ASelfCheckGate::RevealHint()
+{
+	const UCurriculumSubsystem* Curriculum = GetGameInstance()
+		? GetGameInstance()->GetSubsystem<UCurriculumSubsystem>()
+		: nullptr;
+	FLessonData Lesson;
+	if (!Curriculum || !Curriculum->FindLesson(LessonId, Lesson)
+		|| !Lesson.SelfChecks.IsValidIndex(CurrentQuestionIndex))
+	{
+		return;
+	}
+
+	const FSelfCheckQuestion& Q = Lesson.SelfChecks[CurrentQuestionIndex];
+
+	// Remove the first wrong option. With three options this turns the question
+	// into a coin flip; with two it gives the answer away, which is why hints
+	// cost something real.
+	HintedWrongIndex = INDEX_NONE;
+	for (int32 i = 0; i < Q.Options.Num(); ++i)
+	{
+		if (i != Q.CorrectIndex)
+		{
+			HintedWrongIndex = i;
+			break;
+		}
+	}
+
 	ShowCurrentQuestion();
 }
 
@@ -202,16 +245,35 @@ void ASelfCheckGate::ShowCurrentQuestion()
 	};
 
 	Show(GateMsgTitle,
-		FString::Printf(TEXT("SELF-CHECK %s - Question %d/%d (keys 1/2/3)"),
+		FString::Printf(TEXT("SELF-CHECK %s - Question %d/%d (keys 1/2/3, H hint)"),
 			*LessonId, CurrentQuestionIndex + 1, Lesson.SelfChecks.Num()),
 		FColor::Cyan);
 	Show(GateMsgQuestion, Q.Question, FColor::White);
 
-	// Up to three options on dedicated lines (v0.1 HUD).
-	static constexpr int32 OptionKeys[3] = { GateMsgOptA, GateMsgOptB, GateMsgOptC };
-	for (int32 i = 0; i < Q.Options.Num() && i < 3; ++i)
+	// Build the display order: everything except the option a hint removed.
+	// Keeping this list (rather than renumbering the data) means the curriculum
+	// JSON is never mutated to support a UI decision.
+	DisplayedOptionIndices.Reset();
+	for (int32 i = 0; i < Q.Options.Num(); ++i)
 	{
-		Show(OptionKeys[i], FString::Printf(TEXT("[%d] %s"), i + 1, *Q.Options[i]), FColor::Yellow);
+		if (i != HintedWrongIndex)
+		{
+			DisplayedOptionIndices.Add(i);
+		}
+	}
+
+	static constexpr int32 OptionKeys[3] = { GateMsgOptA, GateMsgOptB, GateMsgOptC };
+	for (int32 i = 0; i < DisplayedOptionIndices.Num() && i < 3; ++i)
+	{
+		Show(OptionKeys[i],
+			FString::Printf(TEXT("[%d] %s"), i + 1, *Q.Options[DisplayedOptionIndices[i]]),
+			FColor::Yellow);
+	}
+
+	// A hint shrinks the list, so clear whatever line is now unused.
+	for (int32 i = DisplayedOptionIndices.Num(); i < 3; ++i)
+	{
+		Show(OptionKeys[i], FString(), FColor::Yellow);
 	}
 }
 
@@ -259,11 +321,19 @@ void ASelfCheckGate::SubmitAnswer(int32 AnswerIndex)
 		}
 	};
 
-	if (AnswerIndex == Q.CorrectIndex)
+	// The pressed key is a *display* position; map it back to the real option.
+	if (!DisplayedOptionIndices.IsValidIndex(AnswerIndex))
+	{
+		return;
+	}
+	const int32 OptionIndex = DisplayedOptionIndices[AnswerIndex];
+
+	if (OptionIndex == Q.CorrectIndex)
 	{
 		Show(GateMsgFeedback, TEXT("Correct! ") + Q.Explanation, FColor::Green);
 
 		++CurrentQuestionIndex;
+		HintedWrongIndex = INDEX_NONE;
 		if (CurrentQuestionIndex >= Lesson.SelfChecks.Num())
 		{
 			PassGate();
@@ -276,8 +346,9 @@ void ASelfCheckGate::SubmitAnswer(int32 AnswerIndex)
 	}
 	else
 	{
+		bFlawless = false;
 		Show(GateMsgFeedback,
-			TEXT("Not quite: ") + Q.Explanation + TEXT(" (try again)"),
+			TEXT("Not quite: ") + Q.Explanation + TEXT(" (try again - streak lost)"),
 			FColor::Red);
 		// Question stays up; the player retries with 1/2/3.
 	}
@@ -288,10 +359,15 @@ void ASelfCheckGate::PassGate()
 	bQuizActive = false;
 	ClearQuizText();
 
+	int32 Streak = 0;
 	if (UProgressionSubsystem* Progression = GetGameInstance()
 		? GetGameInstance()->GetSubsystem<UProgressionSubsystem>()
 		: nullptr)
 	{
+		// NoteGateResult runs first so the streak bonus is already applied when
+		// CompleteLesson works out the award.
+		Progression->NoteGateResult(bFlawless);
+		Streak = Progression->GetCurrentStreak();
 		Progression->CompleteLesson(LessonId);
 	}
 
@@ -302,10 +378,13 @@ void ASelfCheckGate::PassGate()
 
 	if (GEngine)
 	{
+		const FString StreakText = Streak > 1
+			? FString::Printf(TEXT(" Flawless streak: %d."), Streak)
+			: FString();
 		GEngine->AddOnScreenDebugMessage(GateMsgFlash, 10.0f, FColor::Green,
-			FString::Printf(TEXT("PASSED %s - insight gained, the way opens."), *LessonId));
+			FString::Printf(TEXT("PASSED %s - insight gained, the way opens."), *LessonId) + StreakText);
 	}
 
 	OnGatePassed.Broadcast(LessonId);
-	UE_LOG(LogAILG, Log, TEXT("Gate passed for %s."), *LessonId);
+	UE_LOG(LogAILG, Log, TEXT("Gate passed for %s (flawless streak %d)."), *LessonId, Streak);
 }
