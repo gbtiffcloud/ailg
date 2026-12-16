@@ -113,6 +113,27 @@ One or two per zone. Ten of them stops being a threat and becomes wallpaper.
 - Content changes → edit `Data/Curriculum.json` and restart PIE (the curriculum loads at startup).
 - Commit from GitHub Desktop or git as usual.
 
+## 5b. Build the test map by script instead of by hand (optional)
+
+`Scripts/build_orientation_isle.py` creates `Content/Maps/Hub`, places one knowledge fragment and one self-check gate each for `O1`, `O2` and `O3`, adds one prompt-injection hazard, points the project's default maps at it and saves. It is idempotent: it does nothing if the map already exists.
+
+Run it either way:
+
+- **Tools → Execute Python Script** → pick `Scripts/build_orientation_isle.py`, or
+- in the Output Log's dropdown set to **Python**: `py "C:/Users/<you>/Documents/GitHub/ailg/Scripts/build_orientation_isle.py"`
+
+The Output Log will show `[AILG-Automation]` lines as it works. If it reports the AILG classes are missing, the module is not loaded — build it and restart the editor first.
+
+This is the recommended path for anyone who does not want to hand-type lesson ids, because a typo in **Lesson Id** produces a gate that silently never opens.
+
+## 7. Optional: let a coding agent drive the editor (Remote Control)
+
+The project enables the engine's **Remote Control API** plugin (`AILG.uproject` → `Plugins`), which serves an HTTP endpoint on `http://localhost:30010` while the editor is open. Anything that can make local HTTP requests — including a coding agent with shell access — can then list objects, spawn actors, set properties, run console commands and take screenshots, instead of asking you to click.
+
+External tools also use this port: the engine ships a Python API (`unreal` module) that is already available in the editor's console, which is how the script in 5b works.
+
+**Turn it off** when you do not want it: set `"Enabled": false` for `RemoteControl` in `AILG.uproject` and restart. The port only listens on localhost, but it is an unauthenticated remote code path into your editor, so treat it like a debugger port rather than something to leave open on a shared machine.
+
 ## Troubleshooting
 
 **"Generate project files" is missing from the right-click menu**
