@@ -13,6 +13,7 @@
 #include "World/SelfCheckGate.h"
 
 #include "Engine/Engine.h"
+#include "CollisionQueryParams.h" // FOverlapResult / FCollisionObjectQueryParams (IWYU: no transitive includes in UE5)
 #include "Components/InputComponent.h"
 #include "GameFramework/Character.h"
 #include "InputCoreTypes.h"
@@ -79,15 +80,17 @@ void AAILGPlayerController::Tick(float DeltaSeconds)
 	AddPitchInput(-MouseY);
 
 	// ---- Movement from held keys ----
-	if (APawn* Pawn = GetPawn())
+	// Named PlayerPawn, not Pawn: AController already has a member called Pawn,
+	// and shadowing it is a compile error under UE's warnings-as-errors.
+	if (APawn* PlayerPawn = GetPawn())
 	{
 		const float Forward = (bHoldingForward ? 1.0f : 0.0f) - (bHoldingBack ? 1.0f : 0.0f);
 		const float Right = (bHoldingRight ? 1.0f : 0.0f) - (bHoldingLeft ? 1.0f : 0.0f);
 		if (!FMath::IsNearlyZero(Forward) || !FMath::IsNearlyZero(Right))
 		{
 			const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
-			Pawn->AddMovementInput(YawOnly.Vector(), Forward);
-			Pawn->AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Right);
+			PlayerPawn->AddMovementInput(YawOnly.Vector(), Forward);
+			PlayerPawn->AddMovementInput(FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Right);
 		}
 	}
 
@@ -126,9 +129,9 @@ void AAILGPlayerController::OnJumpReleased()
 
 void AAILGPlayerController::UpdateNearestInteractable()
 {
-	APawn* Pawn = GetPawn();
+	APawn* PlayerPawn = GetPawn();
 	UWorld* World = GetWorld();
-	if (!Pawn || !World)
+	if (!PlayerPawn || !World)
 	{
 		return;
 	}
@@ -141,7 +144,7 @@ void AAILGPlayerController::UpdateNearestInteractable()
 	TArray<FOverlapResult> Overlaps;
 	World->OverlapMultiByObjectType(
 		Overlaps,
-		Pawn->GetActorLocation(),
+		PlayerPawn->GetActorLocation(),
 		FQuat::Identity,
 		ObjectQuery,
 		FCollisionShape::MakeSphere(InteractionRadius));
@@ -155,7 +158,7 @@ void AAILGPlayerController::UpdateNearestInteractable()
 		{
 			continue;
 		}
-		const float DistSq = FVector::DistSquared(Actor->GetActorLocation(), Pawn->GetActorLocation());
+		const float DistSq = FVector::DistSquared(Actor->GetActorLocation(), PlayerPawn->GetActorLocation());
 		if (DistSq < BestDistSq)
 		{
 			BestDistSq = DistSq;
