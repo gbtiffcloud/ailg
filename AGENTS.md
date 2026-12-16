@@ -29,7 +29,17 @@ AILG (AI Learning Game) is an Unreal Engine **5.9**, **C++** (not Blueprint-firs
 - Log: `UE_LOG(LogAILG, ...)` — one category for the game.
 - Subsystems (GameInstance) own state; actors are thin and data-driven; UI reads subsystems via delegates.
 - v0.1 input is raw-key bound in `AAILGPlayerController::SetupInputComponent`; the Enhanced Input upgrade path is documented in `ARCHITECTURE.md`. Don't half-migrate.
-- On-screen debug messages are the v0.1 "UI" (keys 0-7 shared, 200+ fragment, 300+ gate — see `AAILGPlayerController` header). When adding real UMG widgets, bind to the existing delegates; do not duplicate game state in widgets.
+- On-screen debug messages are the v0.1 "UI" (keys 0-8 shared, 200+ fragment, 300+ gate, 900 injection — see `AAILGPlayerController` header). When adding real UMG widgets, bind to the existing delegates; do not duplicate game state in widgets.
+- Attention is session state on `AAILGPlayerController`; charge it with `SpendAttention()` before granting anything, and never save it. Streaks live in `UProgressionSubsystem` and the save.
+
+## Mechanics map (v0.2)
+
+| Mechanic | Class | Lesson it teaches |
+|---|---|---|
+| Attention / context budget | `AAILGPlayerController` | context rot, effort budgeting |
+| Hints that cost attention | `ASelfCheckGate::RevealHint` | trade-offs, verification cost |
+| Flawless streak + Insight bonus | `UProgressionSubsystem` | careful answering beats guessing |
+| Prompt injection hazards | `APromptInjection` | untrusted instructions inside data |
 
 ## Testing without playing
 

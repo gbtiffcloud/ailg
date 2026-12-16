@@ -2,7 +2,7 @@
 
 **AILG** is a third-person learning adventure, built in Unreal Engine 5.9 (pure C++), that teaches modern AI literacy by making the curriculum's mental models *playable*.
 
-You start the game as a complete beginner on the Orientation Isle. The world is structured exactly like a structured AI knowledge base: eleven modules become eleven zones, forty chapters become forty levels. Each lesson's core idea is embodied by a game mechanic — the attention budget becomes a real resource meter, prompt injection becomes enemies that whisper fake instructions, the verification protocol becomes a detective minigame. You gain **Insight** by passing each lesson's self-check gate, and knowledge is the only thing that unlocks the world.
+You start the game as a complete beginner on the Orientation Isle. The world is structured exactly like a structured AI knowledge base: twelve modules become twelve zones, forty-six chapters become forty-six levels. Each lesson's core idea is embodied by a game mechanic — the attention budget becomes a real resource meter, prompt injection becomes enemies that whisper fake instructions, the verification protocol becomes a detective minigame. You gain **Insight** by passing each lesson's self-check gate, and knowledge is the only thing that unlocks the world.
 
 > **The intention of this repository**
 > 1. Teach the AI Mastery curriculum (Dec 2026 edition) through play, not text.
@@ -15,7 +15,7 @@ You start the game as a complete beginner on the Orientation Isle. The world is 
 
 The game content is compiled from the **AI Mastery Knowledge Base — December 2026 Edition** (11 modules, 40 chapters) living in the author's Google Drive. The knowledge base is itself written for two readers at once — a human learner and a future AI agent — and this game is that second reader, built.
 
-A second knowledge base (**AI for Web Development & MCP**, 12 modules, 56 chapters) is planned as endgame/expansion zones (see the roadmap in `Docs/GDD.md`).
+A second knowledge base (**AI for Web Development & MCP**, 12 modules, 56 chapters) is planned as endgame/expansion zones (see the roadmap in `Docs/GDD.md`). Its first six lessons already exist as **The Frontier**, the endgame zone past the Summit.
 
 ## Repository map
 
@@ -40,7 +40,7 @@ Full walkthrough in [`Docs/SETUP.md`](Docs/SETUP.md).
 2. Right-click `AILG.uproject` → **Generate Visual Studio project files**.
 3. Open the `.sln`, select **Development Editor | Win64**, build.
 4. Open `AILG.uproject` (UE 5.9), create a **Basic** level, press **Play**.
-5. WASD to move, mouse to look, `E` to study a Knowledge Fragment, `1/2/3` to answer a gate.
+5. WASD to move, mouse to look, `E` to study a Knowledge Fragment, `1/2/3` to answer a gate, `H` for a hint. Watch the **ATTENTION** meter: studying and hinting spend it, and standing still refills it.
 
 The game is fully playable with **zero editor assets**: raw-key input and on-screen text stand in until real widgets and meshes replace them (the code was designed so that swap needs no gameplay changes).
 
@@ -50,9 +50,10 @@ Walk the zone → find the glowing **Knowledge Fragment** → study it (mental m
 
 ## Status
 
-- **v0.1 (current):** project compiles and plays with zero assets. Curriculum loads from JSON (40 lessons, prereq-gated), fragments teach, gates quiz, progression persists, console commands allow testing (`AILGJournal`, `AILGCompleteLesson`, `AILGReset`).
-- **v0.2 (next):** UMG journal + quiz UI, Enhanced Input, zone map (Orientation Isle), real level building.
-- **v0.3+:** per-lesson mechanics from `Docs/CURRICULUM-MAP.md`, one zone per module, all the way to the Teaching Tower.
+- **v0.1 (current):** project compiles and plays with zero assets. Curriculum loads from JSON (46 lessons across 12 modules, prereq-gated), fragments teach, gates quiz, progression persists, console commands allow testing (`AILGJournal`, `AILGCompleteLesson`, `AILGReset`).
+- **v0.2 (current):** the first two real mechanics, both faithful to the curriculum. **Attention** is a live context budget: first-time study and hints spend it, standing still refills it, and an empty meter refuses to teach you anything. **Prompt injections** are wandering hazards that print confident fake instructions; obeying one costs attention and breaks your streak. Flawless gate runs build a streak that pays bonus Insight.
+- **v0.3 (next):** UMG journal + quiz UI, Enhanced Input, zone map (Orientation Isle), real level building.
+- **v0.4+:** per-lesson mechanics from `Docs/CURRICULUM-MAP.md`, one zone per module, all the way to the Teaching Tower.
 
 ## Content attribution
 

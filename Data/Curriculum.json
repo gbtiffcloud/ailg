@@ -1,5 +1,5 @@
 {
-	"schemaVersion": "1.0.0",
+	"schemaVersion": "1.1.0",
 	"sourceKb": {
 		"id": "ai-mastery-kb",
 		"edition": "2026-12",
@@ -1262,6 +1262,189 @@
 							"options": ["Models look things up", "Confident is not correct", "Bigger is always better"],
 							"correctIndex": 1,
 							"explanation": "Five takeaways: predicts rather than looks up; confident is not correct; context is yours; verify before acting; some things are not for AI."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "11",
+			"title": "The Frontier",
+			"question": "What changed in 2026 that the mainstream advice still misses?",
+			"zoneName": "The Frontier",
+			"zoneTheme": "A cliff edge past the Summit where the ground rewrites its own signs. Nothing here is stable enough to memorise, so the only way through is to verify as you go.",
+			"lessons": [
+				{
+					"id": "L38",
+					"title": "Brittle prompts: why a typo can cost you 21%",
+					"difficulty": "advanced",
+					"minutes": 45,
+					"prereqs": ["L37"],
+					"mentalModel": "A prompt is not a sentence you wrote once, it is a release artefact with a version. Meaning-preserving edits - rewordings, tidying punctuation - have been measured cutting benchmark scores by up to 21% and changing which model wins in 63% of cases. So 'the prompt works' is never a property you own; it is one measurement, taken once, against one model.",
+					"keyIdeas": [
+						"Version the prompt and stamp that version on every trace, so a bad answer can be traced to the text that caused it.",
+						"Treat 'it is only a typo fix' as the most dangerous change class, because rewordings are exactly what the brittleness research moved scores with.",
+						"Gate prompt edits behind the same eval set as code, and roll back in one step when the score drops."
+					],
+					"failsWhen": "the prompt is edited in place, quality falls for a week, and nobody connects the two because the diff looked harmless.",
+					"gameplay": "In The Frontier the corridor signs re-word themselves as you walk. A gate you passed can demand re-verification because the instructions changed underneath you.",
+					"selfChecks": [
+						{
+							"question": "What makes a prompt edit risky even when it means the same thing?",
+							"options": ["Rewordings measurably shift scores and can reorder models", "Longer prompts always cost more money", "The editor reformats the file"],
+							"correctIndex": 0,
+							"explanation": "The measured effect was up to a 21% score drop and rank flips in 63% of cases, from changes that preserved meaning."
+						},
+						{
+							"question": "What is the cheapest defence against a brittle prompt?",
+							"options": ["Version it and eval every change", "Write it more politely", "Use a bigger model"],
+							"correctIndex": 0,
+							"explanation": "A version stamp plus an eval gate turns an invisible regression into a failed build."
+						}
+					]
+				},
+				{
+					"id": "L39",
+					"title": "Make it ask first",
+					"difficulty": "intermediate",
+					"minutes": 40,
+					"prereqs": ["L37"],
+					"mentalModel": "The most under-used strategy is to make the model interview you before it starts. Task descriptions are usually underspecified, and the bottleneck has moved from writing code to drawing the requirements out of a person's head. Clarifying questions do that, provided they are capped and aimed at things you actually know.",
+					"keyIdeas": [
+						"Ask for five to seven questions whose answers would change the approach, not a questionnaire.",
+						"Forbid questions the model could answer by reading the repository - otherwise you become its search engine.",
+						"Write the answers into a spec, because a conversation evaporates and a file survives."
+					],
+					"failsWhen": "the model asks seventeen generic questions, you answer three, and it proceeds on assumptions anyway.",
+					"gameplay": "The Frontier gatekeepers refuse to start until you have answered their questions. Answer vaguely and they hand you a vaguer task.",
+					"selfChecks": [
+						{
+							"question": "Why does making the model ask questions improve the result?",
+							"options": ["People externalise requirements by reacting to specific questions", "It makes the model run slower and therefore better", "Questions count as extra training data"],
+							"correctIndex": 0,
+							"explanation": "Ambiguity is cheapest to fix before work starts, and people discover what they want by reacting."
+						},
+						{
+							"question": "Which question should you refuse to answer?",
+							"options": ["One you could have answered by reading the code yourself", "One about the audience for the feature", "One about what happens when the input is empty"],
+							"correctIndex": 0,
+							"explanation": "Anything discoverable from the repository is a lookup, not a question."
+						}
+					]
+				},
+				{
+					"id": "L40",
+					"title": "Specs, not prompts",
+					"difficulty": "intermediate",
+					"minutes": 50,
+					"prereqs": ["L37"],
+					"mentalModel": "A spec is a contract with a convergence loop, not a document. Intent, non-goals, ordered tasks each with a check, and a re-run against the spec after implementation. The step everyone skips is convergence: going back to the spec once the work is done and asking which of its claims are now false.",
+					"keyIdeas": [
+						"Write non-goals first - they are the cheapest scope control that exists and the section nobody writes.",
+						"Give every task a command that proves it is done, or 'done' just means the model stopped talking.",
+						"Keep the spec in the repository after shipping; it becomes regression context and onboarding material."
+					],
+					"failsWhen": "the spec becomes a twenty-page document nobody reads while the agent works from the chat instead.",
+					"gameplay": "Each Frontier platform requires a written contract before it will let you build. Skip a non-goal and the platform quietly builds the thing you did not want.",
+					"selfChecks": [
+						{
+							"question": "Which step turns a plan into spec-driven work?",
+							"options": ["Convergence: re-checking the spec after implementation", "Making the document longer", "Having a second model review it"],
+							"correctIndex": 0,
+							"explanation": "Without convergence a spec is just optimistic planning."
+						},
+						{
+							"question": "What is the cheapest form of scope control?",
+							"options": ["Writing down what this change will not do", "Adding more tasks", "Increasing the time estimate"],
+							"correctIndex": 0,
+							"explanation": "Non-goals stop scope creep before it starts, and they take one minute to write."
+						}
+					]
+				},
+				{
+					"id": "L41",
+					"title": "Verify, don't hope",
+					"difficulty": "advanced",
+					"minutes": 55,
+					"prereqs": ["L37"],
+					"mentalModel": "The important 2026 result is not 'think longer', it is generate several candidates and let a verifier choose. Done properly this makes small models beat large ones: an 8B model with search and dense verifiers has outperformed models fourteen times its size on hard reasoning. Spend compute on checking, not on hoping.",
+					"keyIdeas": [
+						"Prefer a real verifier - tests, schema, type checks - over more samples. It is both cheaper and more honest.",
+						"Use self-consistency only when the answer is checkable and the errors are random; systematic errors vote the same way every time.",
+						"Never treat a written rationale as an audit trail. Log the evidence, not the model's story about its reasoning."
+					],
+					"failsWhen": "majority voting converges confidently on the same wrong answer because the error was systematic, not random.",
+					"gameplay": "The Frontier's oracle accepts three attempts and picks the one that survives its checks. Spend your attention on the checks, not on the wording of attempts.",
+					"selfChecks": [
+						{
+							"question": "When does sampling several answers and taking the majority help?",
+							"options": ["When the answer is checkable and errors are random", "Always, if you take enough samples", "When the task is creative writing"],
+							"correctIndex": 0,
+							"explanation": "Systematic errors reproduce in every sample, so the majority simply agrees with the mistake."
+						},
+						{
+							"question": "What should you log as evidence that an answer is right?",
+							"options": ["Test output or retrieved source ids", "The model's explanation of its reasoning", "The confidence score it reported"],
+							"correctIndex": 0,
+							"explanation": "A rationale is an explanation, not the model's actual computation, and it is not evidence."
+						}
+					]
+				},
+				{
+					"id": "L42",
+					"title": "Memory has types, and one of them lives in the repo",
+					"difficulty": "advanced",
+					"minutes": 45,
+					"prereqs": ["L37"],
+					"mentalModel": "Adding memory usually means adding a vector database, which produces a system that remembers everything and retrieves nothing useful. Real memory splits into working, episodic, semantic, procedural and entity, each with its own store, lifetime and write trigger. The most valuable kind is procedural - how to build and test this project - and it belongs in a file in the repository.",
+					"keyIdeas": [
+						"Give every memory a source, a date and an expiry, or you will cite a stale fact with total confidence forever.",
+						"Rank memories by whether they led to success on similar tasks, not by how recent they are.",
+						"Design forgetting on purpose: deletion on request, expiry by type, and a review queue before anything is promoted."
+					],
+					"failsWhen": "a wrong memory is written once and then repeated for months, gaining confidence each time it is recalled.",
+					"gameplay": "The Frontier recycles your old notes. Notes with dates still work; undated ones have rotted into confident nonsense.",
+					"selfChecks": [
+						{
+							"question": "Which memory type is most undervalued, and where should it live?",
+							"options": ["Procedural - in the repository as a build/test file", "Semantic - in a vector database", "Episodic - in the chat history"],
+							"correctIndex": 0,
+							"explanation": "Procedural knowledge is the highest value per unit of effort, and a short file in the repo stores it perfectly."
+						},
+						{
+							"question": "Why is recency a poor relevance signal?",
+							"options": ["Usefulness depends on outcome similarity, not age", "Old memories are always better", "Recency causes context rot"],
+							"correctIndex": 0,
+							"explanation": "A month-old note can be exactly right; yesterday's can be noise. Rank by whether it worked."
+						}
+					]
+				},
+				{
+					"id": "L43",
+					"title": "Who is this agent acting for?",
+					"difficulty": "advanced",
+					"minutes": 50,
+					"prereqs": ["L37"],
+					"mentalModel": "Every non-human identity model was built for a service: long-lived, single-purpose, one credential. Agents break all three - they are ephemeral, they delegate across boundaries, and they act for a specific person at a specific moment. So every action has to answer three questions: which agent is this, on whose behalf, and within what limits.",
+					"keyIdeas": [
+						"Give each agent its own identity in a registry, not a shared service account with admin rights.",
+						"Issue short-lived credentials per invocation that carry the invoking user's authority and expire in minutes.",
+						"Enforce least privilege at the tool boundary, because a prompt that says 'only read' is a wish, not a control."
+					],
+					"failsWhen": "every agent shares one service account, so the audit log can only ever say 'the platform did it'.",
+					"gameplay": "The Frontier is full of agents wearing borrowed badges. Ask who they act for and most of them cannot answer.",
+					"selfChecks": [
+						{
+							"question": "What should an agent's authority never exceed?",
+							"options": ["The authority of the user it is acting for", "The permissions of its service account", "The scope listed in its system prompt"],
+							"correctIndex": 0,
+							"explanation": "Delegation means the agent borrows the user's authority, scoped to the task, expiring with it."
+						},
+						{
+							"question": "Where is least privilege actually enforced?",
+							"options": ["At the tool or server boundary that checks scope", "In the prompt instructions", "In the model's safety training"],
+							"correctIndex": 0,
+							"explanation": "Instructions can be argued with. A token scope cannot."
 						}
 					]
 				}

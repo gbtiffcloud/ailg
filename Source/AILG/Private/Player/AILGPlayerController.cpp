@@ -27,8 +27,13 @@ void AAILGPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// A full tank at the start of a session. Attention is deliberately NOT
+	// saved: it is a focus resource for this run, not progress.
+	Attention = AttentionMax;
+	LastAttentionDisplay = -1;
+
 	ShowMessage(MsgControls,
-		TEXT("AILG - WASD move | Mouse look | Space jump | E interact | 1/2/3 answer | J journal"),
+		TEXT("AILG - WASD move | Mouse look | Space jump | E interact | 1/2/3 answer | H hint | J journal"),
 		0.0f, FColor::Silver);
 }
 
@@ -55,6 +60,7 @@ void AAILGPlayerController::SetupInputComponent()
 
 	InputComponent->BindKey(EKeys::E, IE_Pressed, this, &AAILGPlayerController::OnInteractPressed);
 	InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AAILGPlayerController::OnJournalPressed);
+	InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AAILGPlayerController::OnHintPressed);
 
 	// Quiz answer keys (fall through harmlessly when no gate is active).
 	InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AAILGPlayerController::OnAnswer1Pressed);
@@ -85,6 +91,7 @@ void AAILGPlayerController::Tick(float DeltaSeconds)
 		}
 	}
 
+	UpdateAttention(DeltaSeconds);
 	UpdateNearestInteractable();
 }
 
@@ -204,7 +211,7 @@ void AAILGPlayerController::OnJournalPressed()
 	ShowJournal();
 }
 
-void AILGPlayerController::ShowJournal()
+void AAILGPlayerController::ShowJournal()
 {
 	const UGameInstance* GI = GetGameInstance();
 	if (!GI)
@@ -220,8 +227,10 @@ void AILGPlayerController::ShowJournal()
 
 	ShowMessage(MsgPrompt, FString(), 0.0f, FColor::Yellow); // clear the prompt line
 	ShowMessage(MsgLessonA,
-		FString::Printf(TEXT("LAB NOTEBOOK - %d insight points"),
-			Progression->GetInsightPoints()),
+		FString::Printf(TEXT("LAB NOTEBOOK - %d insight - flawless streak %d (best %d)"),
+			Progression->GetInsightPoints(),
+			Progression->GetCurrentStreak(),
+			Progression->GetBestStreak()),
 		10.0f, FColor::Cyan);
 
 	// The notebook mirrors the KB's own advice: keep a running log of what you
@@ -291,12 +300,12 @@ void AAILGPlayerController::AILGReset()
 	}
 }
 
-void AILGPlayerController::AILGJournal()
+void AAILGPlayerController::AILGJournal()
 {
 	ShowJournal();
 }
 
-void AILGPlayerController::AILGAnswer(int32 OptionNumber)
+void AAILGPlayerController::AILGAnswer(int32 OptionNumber)
 {
 	OnAnswerKey(OptionNumber - 1);
 }
@@ -309,4 +318,116 @@ void AAILGPlayerController::ShowMessage(int32 Key, const FString& Text, float Du
 	{
 		GEngine->AddOnScreenDebugMessage(Key, Duration, Color, Text);
 	}
+}
+
+// ---- Attention ----
+
+void AAILGPlayerController::UpdateAttention(float DeltaSeconds)
+{
+	const bool bMoving = bHoldingForward || bHoldingBack || bHoldingLeft || bHoldingRight;
+	if (!bMoving)
+	{
+		Attention = FMath::Min(AttentionMax, Attention + AttentionRegenPerSecond * DeltaSeconds);
+	}
+
+	// The meter is a debug line, so redraw only when the whole percent moves.
+	const float SafeMax = FMath::Max(AttentionMax, 1.0f);
+	const int32 Percent = FMath::RoundToInt(100.0f * Attention / SafeMax);
+	if (Percent == LastAttentionDisplay)
+	{
+		return;
+	}
+	LastAttentionDisplay = Percent;
+
+	const int32 Cells = 16;
+	const int32 Filled = FMath::Clamp(
+		FMath::RoundToInt(Attention / SafeMax * static_cast<float>(Cells)), 0, Cells);
+
+	FString Bar;
+	for (int32 i = 0; i < Cells; ++i)
+	{
+		Bar.AppendChar(i < Filled ? TEXT('|') : TEXT('.'));
+	}
+
+	FColor Colour = FColor::Green;
+	if (Percent < 30)
+	{
+		Colour = FColor::Red;
+	}
+	else if (Percent < 70)
+	{
+		Colour = FColor::Yellow;
+	}
+
+	ShowMessage(MsgAttention,
+		FString::Printf(TEXT("ATTENTION [%s] %d%%"), *Bar, Percent),
+		0.0f, Colour);
+}
+
+bool AAILGPlayerController::SpendAttention(float Cost)
+{
+	if (Attention < Cost)
+	{
+		// Deliberately obstructive: running out of context should feel like a
+		// wall, not a nudge. Standing still is the only way back.
+		ShowFlash(TEXT("Not enough attention. Stand still for a moment to focus."), FColor::Red, 4.0f);
+		return false;
+	}
+
+	Attention = FMath::Max(0.0f, Attention - Cost);
+	LastAttentionDisplay = -1;
+	return true;
+}
+
+void AAILGPlayerController::AddAttention(float Amount)
+{
+	Attention = FMath::Clamp(Attention + Amount, 0.0f, AttentionMax);
+	LastAttentionDisplay = -1;
+}
+
+void AAILGPlayerController::OnInjectedInstructionFollowed(float Penalty, const FString& Message)
+{
+	Attention = FMath::Max(0.0f, Attention - Penalty);
+	LastAttentionDisplay = -1;
+
+	// Obeying injected text costs your streak as well as your focus: the whole
+	// point is that trusting unverified instructions is expensive.
+	if (UProgressionSubsystem* Progression = GetGameInstance()
+		? GetGameInstance()->GetSubsystem<UProgressionSubsystem>()
+		: nullptr)
+	{
+		Progression->BreakStreak();
+	}
+
+	ShowFlash(Message, FColor::Magenta, 7.0f);
+	UE_LOG(LogAILG, Warning, TEXT("Player followed an injected instruction: %s"), *Message);
+}
+
+void AAILGPlayerController::OnHintPressed()
+{
+	ASelfCheckGate* Gate = ActiveGate.Get();
+	if (!Gate || !Gate->IsQuizActive())
+	{
+		return;
+	}
+
+	if (Gate->HasHint())
+	{
+		ShowFlash(TEXT("This question is already narrowed."), FColor::Silver, 3.0f);
+		return;
+	}
+
+	// Pay first, reveal second: the cost is the decision, so it has to be felt
+	// before the reward lands.
+	if (!SpendAttention(HintAttentionCost))
+	{
+		return;
+	}
+
+	Gate->RevealHint();
+}
+
+void AAILGPlayerController::ShowFlash(const FString& Text, const FColor& Color, float Duration)
+{
+	ShowMessage(MsgFlash, Text, Duration, Color);
 }

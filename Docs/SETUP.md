@@ -58,7 +58,7 @@ The repo ships with no maps (maps are binary assets, so they live outside git fo
 1. In the editor: **File → New Level → Basic Level**. You get a floor, a sky, and light.
 2. **File → Save Current Level As...** → create folder `Content/Maps` → name it `Hub` → Save.
 3. Make it the startup map: **Edit → Project Settings → Maps & Modes** → set both **Editor Startup Map** and **Game Default Map** to `Hub`.
-4. Press **Play**. You should be a blocky avatar you can drive with WASD, mouse look, Space to jump — and a control hint on screen.
+4. Press **Play**. You should be a blocky avatar you can drive with WASD, mouse look, Space to jump — and a control hint plus an `ATTENTION` bar on screen.
 
 ### Place the learning content
 
@@ -73,12 +73,38 @@ The repo ships with no maps (maps are binary assets, so they live outside git fo
    - Answer correctly → the wall vanishes, light goes green, Insight is awarded.
    - Press **J** anytime to see your Lab Notebook. Close and reopen the editor: your progress persisted.
 
+### The two new mechanics
+
+**Attention** is the bar at the bottom of the screen. It is a context budget you can see:
+
+| Action | Attention |
+|---|---|
+| Study a fragment for the first time | −18 |
+| Press **H** at a gate for a hint | −10 |
+| Open a self-check gate | −15 |
+| Stand still | +6 per second |
+
+If it is too low, the world simply refuses: *"Not enough attention. Stand still for a moment to focus."* That is not a bug, it is the point — a full context window refuses too. Re-reading a fragment you already studied is free, so review is always available to you.
+
+Hints remove one wrong option from the current question. Notice what happens to the numbering: with two options left, keys 1 and 2 still work and 3 is blank.
+
+**Flawless streaks** pay. Clear a gate without a single wrong answer and your streak grows; each completion then awards a bonus of 10 Insight per streak step, up to +50. A wrong answer resets it to zero. The notebook (**J**) shows your current and best streak.
+
+### Add a prompt injection hazard
+
+1. **Window → Place Actor**, search **Prompt Injection**, drag it onto the floor near a path.
+2. Leave the defaults: it whispers a fake `SYSTEM:` instruction whenever you are within 12 metres, and turns your screen magenta.
+3. Walk up and press **E** on it, and watch what obedience costs: −25 attention and your flawless streak gone.
+
+One or two per zone. Ten of them stops being a threat and becomes wallpaper.
+
 ### Handy console commands (press ` in game)
 
 | Command | Effect |
 |---|---|
 | `AILGJournal` | Show your notebook |
 | `AILGCompleteLesson L02` | Force-complete a lesson (testing) |
+| `AILGAnswer 1` | Answer the active gate question (same as key 1) |
 | `AILGReset` | Wipe your progress |
 
 ## 6. Daily workflow after setup
@@ -100,6 +126,12 @@ Right-click `AILG.uproject` → Switch Unreal Engine version → 5.9.
 
 **No text appears on screen when pressing E**
 Check the log: Window → Output Log → filter "AILG". The most common cause is `Data/Curriculum.json` missing at the project root.
+
+**"Not enough attention" keeps blocking me**
+Working as designed. Stand still for a few seconds: it refills at 6 per second. If it feels tedious rather than tense, raise `AttentionMax` or `AttentionRegenPerSecond` in `Source/AILG/Public/Player/AILGPlayerController.h` and rebuild.
+
+**The gate says I answered wrong but I pressed the right number**
+Hints renumber what you see. With a hint active, key 1 is the first *remaining* option, which may be curriculum option 3. That is deliberately the cost of a hint.
 
 **The game runs but movement is weird in PIE**
 In PIE, click in the viewport so it captures your mouse; press Shift+F1 to release it.

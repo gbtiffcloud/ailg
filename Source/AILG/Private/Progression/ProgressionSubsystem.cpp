@@ -24,6 +24,17 @@ void UProgressionSubsystem::LoadFromDisk()
 			StudiedLessons = Save->StudiedLessons;
 			CompletedLessons = Save->CompletedLessons;
 			InsightPoints = Save->InsightPoints;
+			CurrentStreak = Save->CurrentStreak;
+			BestStreak = Save->BestStreak;
+
+			// v1 saves predate streaks: their zeroed fields are already the
+			// correct "no streak yet" answer, so nothing needs converting.
+			if (Save->SchemaVersion < SaveSchemaVersion)
+			{
+				UE_LOG(LogAILG, Log,
+					TEXT("Save is schema v%d (current v%d). Fields kept, streaks start at 0."),
+					Save->SchemaVersion, SaveSchemaVersion);
+			}
 			return;
 		}
 	}
@@ -38,9 +49,12 @@ void UProgressionSubsystem::SaveToDisk()
 	{
 		return;
 	}
+	Save->SchemaVersion = SaveSchemaVersion;
 	Save->StudiedLessons = StudiedLessons;
 	Save->CompletedLessons = CompletedLessons;
 	Save->InsightPoints = InsightPoints;
+	Save->CurrentStreak = CurrentStreak;
+	Save->BestStreak = BestStreak;
 	UGameplayStatics::SaveGameToSlot(Save, SlotName, 0);
 }
 
@@ -112,6 +126,11 @@ bool UProgressionSubsystem::CompleteLesson(const FString& LessonId)
 			Award += Lesson.Minutes;
 		}
 	}
+	// A flawless streak pays extra. This is the whole incentive design: careful
+	// answering beats guessing, and guessing costs you the multiplier.
+	const int32 StreakBonus = 10 * FMath::Min(CurrentStreak, 5);
+	Award += StreakBonus;
+
 	InsightPoints += Award;
 
 	SaveToDisk();
@@ -119,8 +138,8 @@ bool UProgressionSubsystem::CompleteLesson(const FString& LessonId)
 	OnInsightChanged.Broadcast(InsightPoints);
 
 	UE_LOG(LogAILG, Log,
-		TEXT("Lesson %s completed! +%d insight (total %d)."),
-		*LessonId, Award, InsightPoints);
+		TEXT("Lesson %s completed! +%d insight (%d base, %d streak, total %d)."),
+		*LessonId, Award, Award - StreakBonus, StreakBonus, InsightPoints);
 	return true;
 }
 
@@ -129,7 +148,44 @@ void UProgressionSubsystem::ResetProgress()
 	StudiedLessons.Reset();
 	CompletedLessons.Reset();
 	InsightPoints = 0;
+	CurrentStreak = 0;
+	BestStreak = 0;
 	SaveToDisk();
 	OnInsightChanged.Broadcast(InsightPoints);
+	OnStreakChanged.Broadcast(CurrentStreak);
 	UE_LOG(LogAILG, Log, TEXT("Progress reset."));
+}
+
+void UProgressionSubsystem::NoteGateResult(bool bFlawless)
+{
+	if (bFlawless)
+	{
+		++CurrentStreak;
+		BestStreak = FMath::Max(BestStreak, CurrentStreak);
+		UE_LOG(LogAILG, Log, TEXT("Flawless gate. Streak %d (best %d)."), CurrentStreak, BestStreak);
+	}
+	else
+	{
+		if (CurrentStreak > 0)
+		{
+			UE_LOG(LogAILG, Log, TEXT("Streak broken at %d - a wrong answer was taken."), CurrentStreak);
+		}
+		CurrentStreak = 0;
+	}
+
+	SaveToDisk();
+	OnStreakChanged.Broadcast(CurrentStreak);
+}
+
+void UProgressionSubsystem::BreakStreak()
+{
+	if (CurrentStreak == 0)
+	{
+		return;
+	}
+
+	UE_LOG(LogAILG, Log, TEXT("Streak broken at %d - unverified instruction followed."), CurrentStreak);
+	CurrentStreak = 0;
+	SaveToDisk();
+	OnStreakChanged.Broadcast(CurrentStreak);
 }

@@ -40,6 +40,28 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "AILG|Interaction")
 	float InteractionRadius = 350.0f;
 
+	// ---- Attention: the context budget, made into a meter ----
+	//
+	// The game's first real mechanic. Studying a new fragment and asking for a
+	// hint both spend attention; standing still refills it. When it runs dry the
+	// world refuses to teach you anything, which is exactly what a full context
+	// window feels like. Everything else (gates, hints, injections) reads this.
+
+	float GetAttention() const { return Attention; }
+	float GetAttentionMax() const { return AttentionMax; }
+
+	/** Charge attention. Returns false, and says why, when there is not enough. */
+	bool SpendAttention(float Cost);
+
+	/** Give attention back. */
+	void AddAttention(float Amount);
+
+	/** Called by a prompt-injection actor when the player obeys a fake instruction. */
+	void OnInjectedInstructionFollowed(float Penalty, const FString& Message);
+
+	/** Short HUD line for feedback that must not overwrite the quiz text. */
+	void ShowFlash(const FString& Text, const FColor& Color, float Duration);
+
 	// ---- Console commands (type in the console while playing) ----
 
 	/** Force-complete a lesson: "AILGCompleteLesson L02". */
@@ -70,10 +92,12 @@ private:
 	void OnJumpPressed();  void OnJumpReleased();
 	void OnInteractPressed();
 	void OnJournalPressed();
+	void OnHintPressed();
 	void OnAnswer1Pressed(); void OnAnswer2Pressed(); void OnAnswer3Pressed();
 	void OnAnswerKey(int32 AnswerIndex);
 
 	// ---- Helpers ----
+	void UpdateAttention(float DeltaSeconds);
 	void UpdateNearestInteractable();
 	void ShowMessage(int32 Key, const FString& Text, float Duration, const FColor& Color);
 	void ShowJournal();
@@ -83,6 +107,23 @@ private:
 	bool bHoldingBack = false;
 	bool bHoldingLeft = false;
 	bool bHoldingRight = false;
+
+	/** Full attention pool. Raise it to make the game gentler. */
+	UPROPERTY(EditDefaultsOnly, Category = "AILG|Attention")
+	float AttentionMax = 100.0f;
+
+	/** Refill rate while standing still (per second). Movement stops regen. */
+	UPROPERTY(EditDefaultsOnly, Category = "AILG|Attention")
+	float AttentionRegenPerSecond = 6.0f;
+
+	/** What one hint costs. Hints narrow a question to two options. */
+	UPROPERTY(EditDefaultsOnly, Category = "AILG|Attention")
+	float HintAttentionCost = 10.0f;
+
+	float Attention = 100.0f;
+
+	/** Last percentage drawn, so the HUD line is only rewritten when it changes. */
+	int32 LastAttentionDisplay = -1;
 
 	/** Gate currently in dialogue with (answering keys go to it). */
 	TWeakObjectPtr<ASelfCheckGate> ActiveGate;
@@ -99,4 +140,5 @@ private:
 	static constexpr int32 MsgLessonB = 5;
 	static constexpr int32 MsgLessonC = 6;
 	static constexpr int32 MsgFlash = 7;
+	static constexpr int32 MsgAttention = 8;
 };

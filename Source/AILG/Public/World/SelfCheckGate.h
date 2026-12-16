@@ -44,6 +44,18 @@ public:
 	bool IsPassed() const;
 
 	/**
+	 * Remove one wrong option from the current question.
+	 * The player controller charges attention for this before calling it, so
+	 * the gate stays dumb about cost and simply obeys.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "AILG|Gate")
+	void RevealHint();
+
+	/** True when the current question already had a wrong option removed. */
+	UFUNCTION(BlueprintPure, Category = "AILG|Gate")
+	bool HasHint() const { return HintedWrongIndex != INDEX_NONE; }
+
+	/**
 	 * Submit an answer (0-based option index) to the current question.
 	 * Called by the 1/2/3 keys, the AILGAnswer console command, or BP UI.
 	 */
@@ -71,6 +83,21 @@ private:
 
 	bool bQuizActive = false;
 	int32 CurrentQuestionIndex = 0;
+
+	/** Cleared by any wrong answer. Decides whether the streak survives. */
+	bool bFlawless = true;
+
+	/** Option index removed by a hint, or INDEX_NONE. Per question. */
+	int32 HintedWrongIndex = INDEX_NONE;
+
+	/**
+	 * The order options are actually shown in. A hint removes an entry, so key
+	 * "2" is not necessarily curriculum option 2. SubmitAnswer translates.
+	 */
+	TArray<int32> DisplayedOptionIndices;
+
+	/** Focus spent to start a self-check. */
+	static constexpr float QuizAttentionCost = 15.0f;
 
 	// On-screen message keys.
 	static constexpr int32 GateMsgTitle = 300;
