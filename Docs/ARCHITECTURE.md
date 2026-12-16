@@ -51,6 +51,28 @@ APromptInjection (magenta sigil) ── whispers fake instructions; obeying cost
 | `ASelfCheckGate` | `World/*` | Quizzes; hints; streak result; opens the wall |
 | `APromptInjection` | `World/*` | Wandering hazard that whispers injected instructions |
 
+### The class-path trap (cost us a silent failure once)
+
+Anywhere a class is named as a *string* — an `.ini` setting, a Python
+`load_class` call, a spawn-by-path call — you must use the name UHT
+**registers**, which is the C++ class name with its type prefix stripped:
+
+| C++ class | Registered path |
+|---|---|
+| `AILGGameModeBase` | `/Script/AILG.ILGGameModeBase` |
+| `AAILGCharacter` | `/Script/AILG.AILGCharacter` |
+| `AKnowledgeFragment` | `/Script/AILG.KnowledgeFragment` |
+
+`GlobalDefaultGameMode` pointed at `/Script/AILG.AILGGameModeBase` for a while,
+which does not exist. Nothing crashed: the log said
+`Failed to find object 'Class ...'`, then `Game class is 'GameModeBase'`, and the
+game ran with no attention meter and no custom input. If the HUD ever vanishes,
+check that line in `Saved/Logs/AILG.log` first.
+
+The related trap: state that only exists once a GameInstance does.
+`Curriculum loaded: N modules, N lessons` logs on PIE start, not editor start,
+so an empty Output Log before pressing Play is normal.
+
 ## How to add things
 
 **A new level mechanic (v0.3+, from CURRICULUM-MAP.md):**
