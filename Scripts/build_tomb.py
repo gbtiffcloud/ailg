@@ -19,7 +19,7 @@
 import unreal
 
 MAP_PACKAGE = "/Game/Maps/Tomb"
-FORCE_REBUILD = True
+FORCE_REBUILD = False
 
 # C++ classes, by their UHT-registered names (the 'A'/'U' prefix is stripped).
 CLASS_FRAGMENT = "/Script/AILG.KnowledgeFragment"
