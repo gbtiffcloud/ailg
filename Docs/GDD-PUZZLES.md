@@ -102,3 +102,26 @@ Stated plainly so nobody mistakes the above for the finished article:
 So the target is "**reads as a tomb at a glance, and teaches through space**",
 not "is Tomb Raider". The gap is art and animation, and it is closing from the
 code side as each mechanic lands.
+
+## Level flow: "The Threshold" as a sequence, not a room
+
+Derived from the supplied map concept (start → exploration → intro puzzle →
+traversal → basecamp → reinforcement → hazard → platforming → main tomb room
+with mural goal and vistas). Each beat carries an AI concept:
+
+| # | Beat (from the map) | Space | AI concept it teaches |
+|---|---|---|---|
+| 1 | Start area + Basecamp 1 | Small antechamber, shrine, one orb | `O1` — a knowledge base must be checkable; the shrine is where you keep notes |
+| 2 | Exploration area + context action | Crawl tunnel with a low ceiling, rubble, side alcoves | Discovery costs effort; you choose what to read |
+| 3 | Puzzle Concept Intro + External Vista | Gallery with an open arch onto a lit valley; orb + gate | `O2` — the five layers: each arch is a layer, the gate needs all of them |
+| 4 | Simple traversal (running) | Colonnade corridor, braziers | Flow state: no decisions, just movement |
+| 5 | Basecamp 2 + Reinforcement | Shrine; second gate with a hint available | `O3` — verification protocol; hints cost attention |
+| 6 | Hazard space | Whispering idols either side of the path | Prompt injection: untrusted instructions |
+| 7 | Moderate traversal (basic platforming) | Stepping stones across the chasm, gaps to jump | Careful answering beats guessing (one wrong step = restart the run) |
+| 8 | Challenging traversal (timed) | Narrow ledge over the flooded pit, timed brazier | Attention budget: you cannot do everything |
+| 9 | Main tomb room + Mural | Colossal cavern, three sealed gates, mural panel, internal vista | Synthesis: the mural only opens when all three are proven |
+
+Honest stub status: **combat spaces** are hazard spaces (whispering idols), because
+no enemy or health system exists. **Crawl/wall-squeeze** are low-ceiling tunnels
+rather than a crouch mechanic. **Timed traversal** is a geometry + light cue, not
+a timer yet.
