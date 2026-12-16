@@ -74,15 +74,59 @@ def _spawn(actor_subsystem, cls, location, lesson_id=None):
 
 
 def _point_default_maps_at(map_object_path):
-    """So the editor opens the map and Play uses it, without a settings dialog."""
+    """So the editor opens the map and Play uses it, without a settings dialog.
+
+    Two steps, because one is not enough: set the live GameMapsSettings object
+    so *this* editor session behaves, then write the same values into
+    Config/DefaultEngine.ini so the next session remembers. Python's UObject
+    wrapper does not expose USettings::SaveConfig (it raised AttributeError),
+    so the ini edit is plain text on purpose - it is a config file, not an asset.
+    """
     settings = unreal.get_default_object(unreal.GameMapsSettings)
     settings.set_editor_property("editor_startup_map", unreal.SoftObjectPath(map_object_path))
     settings.set_editor_property("game_default_map", unreal.SoftObjectPath(map_object_path))
+
+    ini_path = unreal.Paths.convert_relative_path_to_full(
+        unreal.Paths.project_config_dir() + "DefaultEngine.ini"
+    )
+    keys = {
+        "EditorStartupMap": map_object_path,
+        "GameDefaultMap": map_object_path,
+    }
+    section = "[/Script/EngineSettings.GameMapsSettings]"
+
     try:
-        settings.save_config()
-        log("Default maps set to %s (saved to DefaultEngine.ini)." % map_object_path)
-    except Exception as error:  # noqa: BLE001 - report, do not fail the whole build
-        log("Set default maps in memory but could not save config: %s" % error)
+        with open(ini_path, "r", encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except OSError as error:
+        log("Could not read %s: %s" % (ini_path, error))
+        return
+
+    # Find the section, drop any existing copies of our keys, then put them back
+    # directly under the section header so they read as one block of settings.
+    try:
+        start = lines.index(section)
+    except ValueError:
+        lines += ["", section]
+        start = len(lines) - 1
+    end = start + 1
+    while end < len(lines) and not lines[end].startswith("["):
+        end += 1
+
+    kept = [
+        line
+        for line in lines[start + 1:end]
+        if line.split("=")[0].strip() not in keys
+    ]
+    new_keys = ["%s=%s" % (key, value) for key, value in keys.items()]
+    lines[start + 1:end] = new_keys + kept
+
+    try:
+        with open(ini_path, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+        log("Default maps set to %s and saved in DefaultEngine.ini." % map_object_path)
+    except OSError as error:
+        log("Set default maps in memory but could not write %s: %s" % (ini_path, error))
 
 
 def build():
