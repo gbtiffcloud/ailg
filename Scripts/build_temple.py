@@ -17,11 +17,11 @@
 import unreal
 
 MAP_PACKAGE = "/Game/Maps/Temple"
-FORCE_REBUILD = False
+FORCE_REBUILD = True
 MATERIAL_DIR = "/Game/Materials"
 # Bump when you change a colour below: material() reuses an existing asset by
 # name, so without a version the palette silently stays as it was.
-MATERIAL_VERSION = "v2"
+MATERIAL_VERSION = "v3"
 
 CLASS = {
     "fragment": "/Script/AILG.KnowledgeFragment",
@@ -35,7 +35,7 @@ CLASS = {
 # ---- palette (linear) ----------------------------------------------------
 SAND = (0.34, 0.26, 0.16)          # warm lit sandstone
 SAND_DARK = (0.13, 0.105, 0.075)     # shadowed stone
-WET = (0.055, 0.055, 0.052)          # wet rock in the chasm
+WET = (0.085, 0.082, 0.078)          # wet rock in the chasm
 MOSS = (0.16, 0.24, 0.10)          # vegetation
 GOLD = (0.52, 0.36, 0.11)          # inlay, mechanism accents
 FLAME = (1.0, 0.38, 0.06)
@@ -191,12 +191,12 @@ def brazier(actors, loc, flame_mat, scale=1.0):
     cls = unreal.load_class(None, CLASS["brazier"])
     if cls:
         actor = spawn(actors, cls, (x, y, z + 60.0 * scale))
-        actor.set_editor_property("base_intensity", 2600.0)
-        actor.set_editor_property("radius", 1200.0)
+        actor.set_editor_property("base_intensity", 1200.0)
+        actor.set_editor_property("radius", 950.0)
         actor.set_editor_property("show_flame", False)
         actor.set_actor_label("Brazier")
     else:
-        light(actors, (x, y, z + 200.0 * scale), FLAME, 2600.0, 1200.0, "BrazierLight")
+        light(actors, (x, y, z + 200.0 * scale), FLAME, 1200.0, 950.0, "BrazierLight")
 
 
 def arch(actors, centre, width, height, thickness, mat, rot=(0.0, 0.0, 0.0)):
@@ -229,7 +229,7 @@ def rubble(actors, centre, count, spread, mat):
             (0.0, (index * 23) % 45, (index * 17) % 45))
 
 
-def shaft(actors, loc, direction, colour=(1.0, 0.86, 0.62), intensity=1.6):
+def shaft(actors, loc, direction, colour=(1.0, 0.86, 0.62), intensity=2.6):
     """A directional light angled to fall through an opening. The god-ray generator."""
     actor = spawn(actors, unreal.DirectionalLight, loc, direction)
     comp = actor.get_component_by_class(unreal.DirectionalLightComponent)
@@ -285,11 +285,13 @@ def build():
     if level is None or actors is None:
         raise RuntimeError("editor subsystems unavailable - run inside the editor")
 
-    exists = unreal.EditorAssetLibrary.does_asset_exist(MAP_PACKAGE)
-    if exists and not FORCE_REBUILD:
-        log("%s exists - nothing to do (FORCE_REBUILD = False to rebuild)" % MAP_PACKAGE)
+    # load_asset, not does_asset_exist: the asset registry can report "missing"
+    # for a map that is open in the editor, and new_level then fails.
+    existing_map = unreal.load_asset(MAP_PACKAGE)
+    if existing_map and not FORCE_REBUILD:
+        log("%s exists - nothing to do (FORCE_REBUILD = True to rebuild)" % MAP_PACKAGE)
         return
-    if exists:
+    if existing_map:
         level.load_level(MAP_PACKAGE)
         for actor in actors.get_all_level_actors():
             actors.destroy_actor(actor)
@@ -319,7 +321,7 @@ def build():
     rubble(actors, (-3100.0, -380.0, 0.0), 9, 260.0, m_sand_dark)
     brazier(actors, (-2300.0, -430.0, z0), m_flame)
     brazier(actors, (-2300.0, 430.0, z0), m_flame)
-    light(actors, (-2700.0, 0.0, 620.0), (0.30, 0.42, 0.62), 260.0, 1500.0, "ColdFill_Start")
+    light(actors, (-2700.0, 0.0, 620.0), (0.35, 0.45, 0.62), 120.0, 1400.0, "ColdFill_Start")
 
     shrine_cls = unreal.load_class(None, CLASS["shrine"])
     if shrine_cls:
@@ -350,7 +352,7 @@ def build():
     box(actors, (-1700.0, 320.0, 140.0), (700.0, 60.0, 280.0), m_wet)
     box(actors, (-1700.0, 0.0, 300.0), (700.0, 700.0, 60.0), m_wet)               # low ceiling
     rubble(actors, (-1750.0, 0.0, 0.0), 12, 300.0, m_sand_dark)
-    light(actors, (-1700.0, 0.0, 200.0), (1.0, 0.45, 0.15), 320.0, 700.0, "CrawlGlow")
+    light(actors, (-1700.0, 0.0, 200.0), (1.0, 0.45, 0.15), 200.0, 700.0, "CrawlGlow")
 
     # ---- beat 3: intro gallery + external vista -----------------------
     box(actors, (-800.0, 0.0, -40.0), (1300.0, 2000.0, 80.0), m_sand)
@@ -403,7 +405,7 @@ def build():
         for sign in (-1.0, 1.0):
             idol = spawn(actors, idol_cls, (1900.0 + sign * 250.0, sign * 220.0, 40.0))
             idol.set_actor_label("FalseIdol")
-    light(actors, (1900.0, 0.0, 500.0), (0.65, 0.10, 0.75), 420.0, 900.0, "HazardGlow")
+    light(actors, (1900.0, 0.0, 500.0), (0.65, 0.10, 0.75), 220.0, 800.0, "HazardGlow")
 
     # ---- beat 7: platforming chasm -----------------------------------
     chasm_x0, chasm_x1 = 2300.0, 3500.0
@@ -421,7 +423,7 @@ def build():
     box(actors, (3950.0, 300.0, 500.0), (1000.0, 100.0, 1000.0), m_sand_dark)      # wall one side
     for x in (3600.0, 4200.0):
         brazier(actors, (x, -150.0, 0.0), m_flame, 0.8)
-    light(actors, (3950.0, 0.0, 260.0), (1.0, 0.35, 0.10), 520.0, 900.0, "LedgeUrgency")
+    light(actors, (3950.0, 0.0, 260.0), (1.0, 0.35, 0.10), 300.0, 800.0, "LedgeUrgency")
 
     # ---- beat 9: the main tomb room ----------------------------------
     room_cx = 5700.0
@@ -434,7 +436,7 @@ def build():
     # internal vista: a flooded hole in the middle of the floor with a lip
     box(actors, (room_cx, 0.0, 60.0), (900.0, 900.0, 160.0), m_wet)
     plane(actors, (room_cx, 0.0, 150.0), (860.0, 860.0), m_water)
-    light(actors, (room_cx, 0.0, 240.0), (0.20, 0.55, 0.75), 700.0, 1600.0, "VistaGlow")
+    light(actors, (room_cx, 0.0, 240.0), (0.22, 0.50, 0.70), 260.0, 1300.0, "VistaGlow")
     # two ranks of colossal columns
     for y in (-1150.0, 1150.0):
         colonnade(actors, 4450.0, 6950.0, y, 2700.0, 500.0, m_sand, m_sand_dark)
@@ -487,14 +489,14 @@ def build():
     volume.set_editor_property("unbound", True)
     settings = volume.get_editor_property("settings")
     for key, value in {
-        "bloom_intensity": 1.1,
-        "vignette_intensity": 0.62,
+        "bloom_intensity": 0.65,
+        "vignette_intensity": 0.5,
         "film_grain_intensity": 0.10,
         "ambient_occlusion_intensity": 0.8,
-        "auto_exposure_bias": -0.9,
-        "auto_exposure_min_brightness": 0.4, "auto_exposure_max_brightness": 3.0,
+        "auto_exposure_bias": 0.0,
+        "auto_exposure_min_brightness": 0.9, "auto_exposure_max_brightness": 1.1,
         "color_saturation": unreal.Vector4(1.08, 1.06, 1.02, 1.0),
-        "color_contrast": unreal.Vector4(1.10, 1.10, 1.10, 1.0),
+        "color_contrast": unreal.Vector4(1.05, 1.05, 1.05, 1.0),
         "color_gain": unreal.Vector4(1.04, 1.0, 0.96, 1.0),
     }.items():
         try:
