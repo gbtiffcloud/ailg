@@ -207,6 +207,16 @@ fxCard = __wrap('card', fxCard);
 fxText = __wrap('text', fxText);
 fxBurst = __wrap('burst', fxBurst);
 fxTurn = __wrap('turn', fxTurn);
+globalThis.__trades = 0;
+globalThis.__tradeLog = [];
+executeTrade = (function(orig){
+  return function(me, partner, t, quiet){
+    globalThis.__trades++;
+    globalThis.__tradeLog.push(me.name + '->' + partner.name + ' give[' + t.give.join(',') + '] cash' +
+      (t.giveCash || 0) + ' get[' + t.get.join(',') + ']');
+    return orig(me, partner, t, quiet);
+  };
+})(executeTrade);
 ;globalThis.__h = {
   fxCounts: () => Object.assign({}, globalThis.__fx),
   moveAndLand, sendToJail, drawCard,
@@ -258,6 +268,12 @@ fxTurn = __wrap('turn', fxTurn);
   offerMarkup: () => (offerCard && offerCard.markup ? offerCard.markup() : ''),
   closeOfferCard, deedOfferHTML,
   auctionDeed, auctionValue, auctionBidChoices,
+  aiWantsBuy, aiInvest, aiTryTrade, aiFindTrade, aiTradeIdeas, aiAuctionAnswer,
+  propValue, cashReserve, rentPressure, tradeAcceptable, executeTrade,
+  tradeKeys: () => Object.keys(tradeMemory),
+  trades: () => globalThis.__trades,
+  tradeLog: () => globalThis.__tradeLog.slice(),
+  maxHouses(){ let n = 0; const st = globalThis.__h.getState(); if(st) st.houses.forEach(h => { if(h > n) n = h; }); return n; },
   auctionView(){
     if(!state.auction) return null;
     const a = state.auction;
@@ -296,13 +312,14 @@ function audit(tag, s) {
   });
 }
 
-async function pump(tag, maxTicks) {
+async function pump(tag, maxTicks, sample) {
   let ticks = 0;
   const deadline = Date.now() + 20000;
   while (ticks++ < maxTicks && Date.now() < deadline) {
-    await new Promise(r => realSetTimeout(r, 4));
+    await new Promise(r => setImmediate(r));
     const s = h.getState();
     if (!s) { failures.push(`${tag}: state lost`); return null; }
+    if (sample) sample(s);
     if (ticks % 25 === 0) audit(tag, s);
     if (s.over) { audit(tag, s); return s; }
     if (h.fundsOpen()) {
@@ -857,9 +874,9 @@ async function auctionTest() {
   return 'a pass auctions the deed, bids stay inside cash, the last bidder pays, an empty auction leaves the deed with the bank, saves carry no auction';
 }
 
-async function runGame(tag, cfg, maxTicks) {
+async function runGame(tag, cfg, maxTicks, sample) {
   h.startGame(cfg);
-  return pump(tag, maxTicks);
+  return pump(tag, maxTicks, sample);
 }
 
 async function runFromStartButton(tag, maxTicks) {
@@ -880,6 +897,117 @@ async function runFromStartButton(tag, maxTicks) {
   if (!roll) failures.push(`${tag}: no roll button on first human turn; actions=${JSON.stringify(actions)}`);
   audit(tag, h.getState());
   return pump(tag, maxTicks);
+}
+
+async function aiTest() {
+  const wait = ms => new Promise(r => realSetTimeout(r, ms));
+  const reset = st => { for (let i = 0; i < 40; i++) { st.owner[i] = null; st.houses[i] = 0; st.mortgaged[i] = false; } };
+
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' },
+    { name: 'Cpu2', human: false, piece: '🎩' }]);
+  await wait(40);
+  const st = h.getState();
+  if (!st) { failures.push('ai: no state after start'); return null; }
+  const me = st.players[0], cpu = st.players[1];
+  if (st.pending !== 'roll') failures.push('ai: human turn should be parked on roll, got ' + st.pending);
+
+  const sky = h.TILES.map((t, i) => t.g === 'sky' ? i : -1).filter(i => i >= 0);
+  const [a, b, c] = sky;
+  reset(st);
+  st.owner[a] = cpu.id;
+  st.owner[b] = cpu.id;
+
+  const worth = h.propValue(cpu, c);
+  if (!(worth > h.TILES[c].price)) failures.push('ai: the deed that completes a set is valued at ' + worth + ', not above its price');
+
+  cpu.cash = 300;
+  if (!h.aiWantsBuy(cpu, c)) failures.push('ai: cpu passed on the deed that completes its set with $300 in hand');
+  cpu.cash = 60;
+  if (h.aiWantsBuy(cpu, c)) failures.push('ai: cpu reached for a deed with no cash behind it');
+
+  cpu.cash = 130;
+  st.owner[a] = null; st.owner[b] = null;
+  if (h.aiWantsBuy(cpu, a)) failures.push('ai: cpu spent down to its reserve on a stray deed');
+
+  reset(st);
+  st.owner[a] = cpu.id; st.owner[b] = cpu.id; st.owner[c] = cpu.id;
+  cpu.cash = 900;
+  h.aiInvest(cpu);
+  const built = sky.reduce((n, i) => n + st.houses[i], 0);
+  if (built < 2) failures.push('ai: cpu with a full set and $900 built only ' + built + ' houses');
+  const even = sky.map(i => st.houses[i]);
+  if (Math.max(...even) - Math.min(...even) > 1) failures.push('ai: cpu built unevenly ' + JSON.stringify(even));
+  if (cpu.cash < 100) failures.push('ai: cpu built itself down to $' + cpu.cash);
+
+  reset(st);
+  const poor = sky.reduce((n, i) => n + st.houses[i], 0);
+  cpu.cash = 120;
+  h.aiInvest(cpu);
+  if (sky.reduce((n, i) => n + st.houses[i], 0) !== poor) failures.push('ai: cpu built with no reserve left');
+
+  const brown = h.TILES.map((t, i) => t.g === 'brown' ? i : -1).filter(i => i >= 0);
+  const [d, e] = brown;
+  reset(st);
+  st.owner[d] = cpu.id;
+  st.owner[e] = me.id;
+  cpu.cash = 900;
+  me.cash = 900;
+  const deal = h.aiFindTrade(cpu);
+  if (!deal) { failures.push('ai: cpu found no trade for the deed it needs'); return null; }
+  if (deal.partner !== me.id) failures.push('ai: trade aimed at ' + deal.partner + ' instead of the human');
+  if (deal.get.indexOf(e) < 0) failures.push('ai: trade does not ask for ' + e + ' (' + JSON.stringify(deal.get) + ')');
+  if (!(deal.giveCash > 0)) failures.push('ai: trade offers no cash for the deed (' + deal.giveCash + ')');
+  if (!h.tradeAcceptable(me, deal.give, deal.giveCash, deal.get, deal.getCash)) {
+    failures.push('ai: the offer would leave the partner worse off · ' + JSON.stringify(deal));
+  }
+  const varBefore = cpu.cash;
+  h.executeTrade(cpu, me, deal);
+  if (st.owner[e] !== cpu.id) failures.push('ai: the trade did not hand over the deed');
+  if (!(cpu.cash < varBefore)) failures.push('ai: the cpu paid nothing for the deed');
+
+  reset(st);
+  st.owner[a] = cpu.id; st.owner[b] = cpu.id; st.owner[c] = me.id;
+  st.houses[c] = 1;
+  if (h.aiFindTrade(cpu)) failures.push('ai: cpu tried to trade a deed out of a built group');
+  st.houses[c] = 0;
+
+  reset(st);
+  st.owner[d] = cpu.id; st.owner[e] = me.id;
+  cpu.cash = 900; me.cash = 900;
+  const offer = h.aiTryTrade(cpu);
+  let offered = false;
+  for (let k = 0; k < 400 && !offered; k++) {
+    await wait(3);
+    if (h.getSheet()) offered = true;
+  }
+  if (!offered) failures.push('ai: no trade offer ever reached the human');
+  else {
+    if (st.pending !== 'trade') failures.push('ai: a trade offer left pending at ' + st.pending);
+    if (!/Trade offer/.test(h.sheetBody() + ' ') && !h.sheetButtons().length) failures.push('ai: the trade sheet has no answer buttons');
+    h.answerSheet(true);
+  }
+  await offer;
+  if (offered && st.owner[e] !== cpu.id) failures.push('ai: accepting the offer did not complete the trade');
+
+  reset(st);
+  st.owner[d] = cpu.id; st.owner[e] = me.id;
+  cpu.cash = 900; me.cash = 900;
+  const keys0 = h.tradeKeys().length;
+  const decline = h.aiTryTrade(cpu);
+  for (let k = 0; k < 400 && !h.getSheet(); k++) await wait(3);
+  if (h.getSheet()) h.answerSheet(false);
+  await decline;
+  if (h.tradeKeys().length <= keys0) failures.push('ai: a declined offer was not remembered');
+  if (h.aiFindTrade(cpu)) failures.push('ai: cpu re-proposed a trade the human just declined');
+
+  reset(st);
+  const before = h.trades();
+  let houses = 0;
+  await runGame('ai-trades', mk(4), 100000, () => { const m = h.maxHouses(); if (m > houses) houses = m; });
+  const traded = h.trades() - before;
+  if (traded < 1) failures.push('ai: four computers played a whole game without one trade');
+  return 'set-completing deeds valued up, reserve kept, ' + built + ' houses built on a full set, ' +
+    traded + ' cpu trades in a 4-handed game, offers reach the human';
 }
 
 async function doublesTest() {
@@ -1089,6 +1217,10 @@ const mode = process.argv[2] || 'all';
       s = await runGame('cpu6#' + g, mk(6), 100000);
       if (!s) break;
     }
+  }
+  if (mode === 'all' || mode === 'ai') {
+    const out = await aiTest();
+    if (out) console.log('ai: ' + out);
   }
   if (mode === 'all' || mode === 'doubles') {
     await doublesTest();
