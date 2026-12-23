@@ -19,6 +19,9 @@ to Harbor City.
   goes to auction at once (see [Auctions](#auctions)).
 - A light and a dark palette, both drawn from one set of CSS custom properties, so the board
   follows the device theme until you pin one in the menu (see [Settings](#settings)).
+- Computer players that value every deed the same way — a set-completing street is worth 2.6× its price —
+  so they defend their colour groups, lift their mortgages, and in a game of three or more come to you
+  with trade offers of their own (see [Trading](#trading)).
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
   so there are no audio files to download and the game works offline.
 - The match saves automatically at the start of each turn, and can be parked in any of three
@@ -42,6 +45,23 @@ and it is auctioned immediately, the way the board game works.
 
 An auction is never written to a save: a snapshot is always the start of a turn, so a load can never
 restore half a bidding round.
+
+## Trading
+
+Deeds and cash change hands from **Deeds → Trade**. Buildings prevent a group from being traded, cash
+limits are shown on the panel, and a computer partner judges the offer rather than always taking it.
+
+- Computers price a deed with `propValue()`: 2.6× price if it completes the colour group, 1.45× if the
+  holder is already part of it, 1.15× to block a rival, 0.9× for a stray street, and 0.6× mortgaged. Lines
+  compound 0.4× per line held, utilities are worth more once you own one.
+- What they give up is priced with `blockValue()` — 1.2× for a street — because a blocking tile is not a
+  buildable set to the player who holds it. An offer has to beat that by 12%.
+- In a game of three or more, computers look for deals at the start of their turn: a spare deed first,
+  cash only out of a clear surplus, never with the clear leader, and never out of a group with buildings.
+  If the partner is you, the offer opens as a sheet with **Accept** and **Decline**; a decline is
+  remembered for eight rounds.
+- In a two-player game they do not initiate. Measured over 60 seeded duels, computers that traded lost
+  ground to computers that did not.
 
 ## Settings
 
@@ -127,7 +147,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `look`, `settings`.
+`money`, `sound`, `look`, `ai`, `settings`.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
@@ -138,7 +158,9 @@ leaving the deed with the bank, and no auction reaching a save), the music arran
 (metadata, `pending` clearing, delete, refusing finished games, and the autosave following every turn
 and every close over its one slot), the direction and the geometry of
 every money flow (player to player between the squares they stand on, payer to the board centre,
-centre to the receiver), the look of the sheet (both token sets carrying the same names, no undefined or
+centre to the receiver), the computer traders (how a set-completing deed is valued, when one is taken and
+when it is refused, even building and the reserve, the offer naming the deed it needs, the human offer
+sheet and the memory of a decline), the look of the sheet (both token sets carrying the same names, no undefined or
 dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests) and the
 settings gates (motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
 
