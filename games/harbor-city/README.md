@@ -61,15 +61,21 @@ Four slots, all in `localStorage`, all reachable from **Menu → Saves**:
 
 | Slot | Written by | Notes |
 |---|---|---|
-| Autosave | the game, at the start of every turn | what "resume" uses; overwritten silently |
+| Autosave | the game, at the start of every turn and again whenever you close, background or unload the page | what "resume" uses; one slot, overwritten silently |
 | Slot 1–3 | you | overwritten only when you tap Save here |
 
 The panel shows each slot's round, how many players are still in, their names and how long ago it
 was written, with **Load**, **Delete** and **Save here**.
 
-A slot is always a snapshot of *the start of a turn*: it is deep-copied with `pending`,
-`rentMult` and `rentOverride` cleared, so loading can never restore a half-finished buy, rent or
-card prompt. Loading replaces the match in progress.
+Every snapshot is deep-copied with `pending`, `rentMult`, `rentOverride` and `auction` cleared, so
+loading can never restore a half-finished buy, rent, card or auction prompt. An autosave written at
+the start of a turn resumes at that turn; one written as you close mid-turn resumes with the same
+player's roll, keeping everything already bought, paid, sold and mortgaged. Loading replaces the
+match in progress.
+
+The Autosave is a single key, so it is the last state of the match and nothing else: `pagehide`,
+`beforeunload` and the page being hidden all flush into it, and a finished match is never written
+over the save it left behind.
 
 Storage keys: `hc.slots.v1` holds every slot as `{label, meta, snap}`. The older single-key save
 (`harborcity.save.v1`) is migrated into the Autosave slot once at startup and then deleted. If
@@ -110,7 +116,8 @@ full CPU games through to bankruptcy, human-turn games, deed-deck grouping and s
 the purchase card (its contents, the Buy and Skip answers, the shortfall state, and that it closes
 on every exit), the auction a skip opens (bids inside cash, the last bidder paying, an empty auction
 leaving the deed with the bank, and no auction reaching a save), the music arrangement shape, AudioContext suspend/close recovery, the save-slot round trip
-(metadata, `pending` clearing, delete, refusing finished games), the direction and the geometry of
+(metadata, `pending` clearing, delete, refusing finished games, and the autosave following every turn
+and every close over its one slot), the direction and the geometry of
 every money flow (player to player between the squares they stand on, payer to the board centre,
 centre to the receiver) and the settings gates
 (motion, haptics, wake lock).
