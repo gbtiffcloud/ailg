@@ -217,6 +217,8 @@ fxTurn = __wrap('turn', fxTurn);
   actionButtons(){ const bar = document.querySelector('#actionbar'); return bar.children.map(b => ({ label: b.textContent, act: b.dataset.act })); },
   SND,
   SETTINGS,
+  slots: { read: slotRead, write: slotWriteAll, save: saveSlot, load: readSlot, del: deleteSlot, defs: SLOT_DEFS },
+  saveGame, loadGame,
   HC_VERSION,
   keepAwake,
   audioStarts: () => globalThis.__audioStarts(),
@@ -281,6 +283,58 @@ async function pump(tag, maxTicks) {
   const st = h.getState();
   failures.push(`${tag}: did not finish; pending=${st && st.pending} running=${h.isRunning()}`);
   return st;
+}
+
+async function slotsTest() {
+  const S = h.slots;
+  if (!S) { failures.push('slots: store missing'); return null; }
+  ['auto', 's1', 's2', 's3'].forEach(id => S.del(id));
+  if (Object.keys(S.read()).length) failures.push('slots: could not clear the store');
+  if (S.load('s1') !== null) failures.push('slots: an empty slot should load nothing');
+
+  h.startGame([{ name: 'A', human: false }, { name: 'B', human: false }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  const live = h.getState();
+
+  if (!S.save('s1', 'Slot 1')) failures.push('slots: save returned false');
+  const entry = S.read().s1;
+  const meta = entry && entry.meta;
+  if (!meta) failures.push('slots: save wrote no metadata');
+  else {
+    if (meta.round !== live.round) failures.push('slots: round ' + meta.round + ' != ' + live.round);
+    if (meta.alive !== 2) failures.push('slots: alive ' + meta.alive);
+    if (meta.players.join(',') !== 'A,B') failures.push('slots: names ' + meta.players.join(','));
+    if (!(meta.savedAt > 0)) failures.push('slots: no timestamp');
+  }
+
+  const snap = S.load('s1');
+  if (!snap) failures.push('slots: load returned nothing');
+  else {
+    if (snap.pending !== null) failures.push('slots: pending left set on load');
+    if (snap.players.length !== 2) failures.push('slots: players lost on load');
+    if (snap.owner.length !== 40) failures.push('slots: board lost on load');
+    if (snap.rentMult !== 1) failures.push('slots: rent multiplier not reset');
+  }
+
+  h.saveGame();
+  if (!S.read().auto) failures.push('slots: autosave wrapper wrote nothing');
+  if (!h.loadGame()) failures.push('slots: autosave wrapper reads nothing');
+  if (S.load('auto').players.length !== 2) failures.push('slots: autosave lost players');
+
+  S.del('s1');
+  if (S.read().s1) failures.push('slots: delete left the slot behind');
+
+  const raw = S.read();
+  raw.s3 = {
+    label: 'broken',
+    meta: { savedAt: Date.now(), round: 9, turn: 0, players: ['A'], humans: 0, alive: 1, worth: 0 },
+    snap: { players: [{ name: 'A' }], over: true }
+  };
+  S.write(raw);
+  if (S.load('s3') !== null) failures.push('slots: a finished game should not load');
+  S.del('s3');
+
+  return 'save/load/delete round-trip, metadata correct, autosave wrapper intact, finished saves refused';
 }
 
 async function settingsTest() {
@@ -636,6 +690,10 @@ const mode = process.argv[2] || 'all';
   }
   if (mode === 'all' || mode === 'doubles') {
     await doublesTest();
+  }
+  if (mode === 'all' || mode === 'slots') {
+    const out = await slotsTest();
+    if (out) console.log('slots: ' + out);
   }
   if (mode === 'all' || mode === 'settings') {
     const out = await settingsTest();

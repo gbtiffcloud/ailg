@@ -9,6 +9,42 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.4.0] — 2026-12-23
+
+Long games can now be parked and picked up later, in more than one place.
+
+### Added
+
+- **Save slots.** There are four: one **Autosave**, written at the start of every turn exactly as
+  before, plus **Slot 1–3** you control. `Menu → Saves` lists every slot with its round, how many
+  players are still in and their names, and how long ago it was written ("just now", "12 min ago",
+  "2 hours ago"), with Load, Delete and Save here buttons.
+- **Slot metadata** is stored alongside each snapshot (round, turn, surviving players, human count,
+  total cash, timestamp) so the panel can describe a save without replaying it.
+- **Load** replaces the game in progress after a confirmation-free tap, rebuilds the board and
+  restarts the turn loop — the same path the autosave resume already used, now shared as
+  `resumeSnapshot()`.
+- **Migration.** The old single-key save (`harborcity.save.v1`) is read once at startup, moved into
+  the Autosave slot and the legacy key removed, so an upgrade loses nothing.
+
+### Changed
+
+- **`saveGame()` / `loadGame()` / `clearSave()`** are now thin wrappers over the slot store
+  (`saveSlot('auto')`, `readSlot('auto')`, `deleteSlot('auto')`). Anything that saved before still
+  saves, into the Autosave slot.
+- Snapshots are taken the same way everywhere: a deep copy with `pending`, `rentMult` and
+  `rentOverride` cleared. A slot therefore always describes "the start of a turn", which is why
+  loading one can never drop you into a half-finished buy or rent prompt.
+- Storage failures (quota, private mode) are reported as a toast instead of silently doing nothing.
+
+### Verified
+
+- `node tools/check.mjs` — passes, 155 KB, version matches this changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass, including a new
+  `slots` suite: empty slots read as null, a save records round/players/alive metadata, loading
+  clears `pending` and keeps the board and players intact, the autosave wrapper still round-trips,
+  delete removes the slot, and a stored game marked `over` refuses to load.
+
 ## [0.3.0] — 2026-12-23
 
 The board reads as a game board now instead of a grid, and the title on it is legible at a glance.
