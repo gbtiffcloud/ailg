@@ -116,6 +116,13 @@ head, so they read as characters instead of recolours: Bamboozle's bent coat-han
 Tinpot's tin-can head with rolled ribs and a wind-up key in its back, The Great Grape's purple skin and shovel
 chin, and Bonehead's bare crimson skull with chipped teeth and a nightcap.
 
+Scale is tuned against the follow camera, not against the reference sheet. That camera looks steeply down, so a
+character's screen width matters more than its height: a tall thin figure loses to a short wide one. Every hero is
+sized to cover more pixels than any villain in the same frame (a headless test enforces it), because the player is
+the one character who is always seen from behind at the worst distance the framing allows. For the same reason legs
+keep the hero's own hue instead of near-black, so the lower half stays visible against the dark corridor floor, and
+dents are shaded with the surface's own colour rather than a black blob, which otherwise reads as a hole.
+
 Two things make this read as "solid" rather than flat: a PMREM environment map generated from a procedural room,
 which gives the armour something to reflect, and a shadow-casting key light (1024px on phones, 2048 on desktop)
 with ACES filmic tone mapping. Additive bloom on top makes the neon rims, stone pellets and ability effects glow.

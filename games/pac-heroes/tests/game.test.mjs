@@ -19,6 +19,7 @@ const anim = await import('../scripts/.anim.mjs');
 const { Vfx } = await import('../scripts/.vfx.mjs');
 const THREE = await import('three');
 const level = await import('../scripts/.level.mjs');
+const palette = await import('../scripts/.palette.mjs');
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
@@ -489,6 +490,47 @@ test('every hero is a fully articulated figure standing on its own feet', () => 
 
     assert.ok(rig.aura && rig.group.children.includes(rig.aura), `${spec.name} needs a ground aura`);
     assert.ok(rig.group.children.includes(rig.body), `${spec.name} needs a posed body group`);
+  }
+});
+
+test('the hero the player drives is never dwarfed by the villains', () => {
+  const { PALETTE, CAMERA } = palette;
+  const width = 460;
+  const height = 900;
+  const camera = new THREE.PerspectiveCamera(CAMERA.follow.fovPortrait, width / height, 0.1, 200);
+  camera.position.set(0, CAMERA.follow.height, CAMERA.follow.back);
+  camera.lookAt(0, 0.2, CAMERA.follow.lookAhead);
+  camera.updateMatrixWorld(true);
+  const viewProjection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+
+  const screenArea = (rig, scale, y) => {
+    rig.group.scale.setScalar(scale);
+    rig.group.position.set(0, y, 0);
+    rig.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rig.group);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const x of [box.min.x, box.max.x]) {
+      for (const z of [box.min.z, box.max.z]) {
+        for (const py of [box.min.y, box.max.y]) {
+          const p = new THREE.Vector3(x, py, z).applyMatrix4(viewProjection);
+          const sx = (p.x * 0.5 + 0.5) * width;
+          const sy = (1 - (p.y * 0.5 + 0.5)) * height;
+          minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+          minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+        }
+      }
+    }
+    return (maxX - minX) * (maxY - minY);
+  };
+
+  const villainArea = Math.max(...level.GHOSTS.map((spec) => screenArea(characters.buildVillain(spec), PALETTE.ghostScale, 0.34)));
+
+  for (const spec of level.HEROES) {
+    const heroArea = screenArea(characters.buildHero(spec), PALETTE.heroScale, 0.02);
+    assert.ok(
+      heroArea > villainArea,
+      `${spec.name} covers ${Math.round(heroArea)}px2 at the follow camera, but the largest villain covers ${Math.round(villainArea)}px2`,
+    );
   }
 });
 

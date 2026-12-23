@@ -135,7 +135,7 @@ export class World {
     this.scene.fog = new THREE.Fog(PALETTE.fogColor, PALETTE.fogNear, PALETTE.fogFar);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(darkStudio(), 0.08).texture;
+    this.scene.environment = pmrem.fromScene(darkStudio(), 0.04).texture;
     pmrem.dispose();
 
     const hemi = new THREE.HemisphereLight(0x7fa6e8, 0x0b0816, PALETTE.ambient);

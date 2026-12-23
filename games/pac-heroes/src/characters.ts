@@ -61,6 +61,20 @@ function skinTone(color: number): THREE.MeshPhysicalMaterial {
   });
 }
 
+// A dent is a shadow, not a void: it keeps the surface's own hue, darkened just
+// enough to read as a crease and never brightened to white or crushed to black.
+function dentMaterial(base: number): THREE.MeshPhysicalMaterial {
+  const color = new THREE.Color(base).multiplyScalar(0.62);
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    emissive: color.clone().multiplyScalar(0.22),
+    metalness: 0.2,
+    roughness: 0.78,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.6,
+  });
+}
+
 function glowMaterial(color: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     color,
@@ -90,7 +104,7 @@ function armChain(
   gauntlet: THREE.Material | null,
 ): { shoulder: THREE.Group; elbow: THREE.Group } {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.163 * scale, 0.17 * scale, 0);
+  shoulder.position.set(side * 0.182 * scale, 0.17 * scale, 0);
   parent.add(shoulder);
 
   const upper = limb(0.048 * scale, 0.11 * scale, mats.suit);
@@ -135,7 +149,7 @@ function legChain(
   scale: number,
 ): { hip: THREE.Group; knee: THREE.Group } {
   const hip = new THREE.Group();
-  hip.position.set(side * 0.076 * scale, 0, 0);
+  hip.position.set(side * 0.086 * scale, 0, 0);
   parent.add(hip);
 
   const thigh = limb(0.054 * scale, 0.145 * scale, mats.thigh);
@@ -146,7 +160,7 @@ function legChain(
   knee.position.y = -0.195 * scale;
   hip.add(knee);
 
-  const shin = limb(0.046 * scale, 0.13 * scale, mats.dark);
+  const shin = limb(0.046 * scale, 0.13 * scale, mats.thigh);
   shin.position.y = -0.075 * scale;
   knee.add(shin);
 
@@ -188,7 +202,18 @@ export function buildHero(spec: HeroSpec): HeroRig {
   const dark = armour(0x1a2233, 0.6, 0.45, 0.2);
   const skin = skinTone(spec.shape === 'brute' ? 0x76ad5c : 0xd0a07a);
   const hair = cloth(0x2a1f18);
-  const mats = { suit, accent, dark, thigh: spec.shape === 'brute' ? skin : dark };
+  // Trousers keep the hero's own hue so his legs stay visible against the dark
+  // corridor floor instead of dissolving into it.
+  const trouser = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(spec.color).multiplyScalar(0.42),
+    emissive: new THREE.Color(spec.color).multiplyScalar(0.26),
+    emissiveIntensity: 1,
+    metalness: 0.3,
+    roughness: 0.5,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.5,
+  });
+  const mats = { suit, accent, dark, thigh: spec.shape === 'brute' ? skin : trouser };
 
   const body = new THREE.Group();
   body.position.y = 0.4 * scale;
@@ -201,12 +226,12 @@ export function buildHero(spec: HeroSpec): HeroRig {
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.115 * scale, 0.115 * scale, 10, 28), spec.shape === 'brute' ? skin : suit);
   torso.name = 'torso';
   torso.position.y = 0.115 * scale;
-  torso.scale.set(1.12, 1, 0.86);
+  torso.scale.set(1.22, 1, 0.9);
   body.add(torso);
 
   const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.118 * scale, 0.1 * scale, 0.075 * scale, 28), spec.shape === 'brute' ? skin : accent);
   chest.position.y = 0.155 * scale;
-  chest.scale.set(1.14, 1, 0.88);
+  chest.scale.set(1.26, 1, 0.92);
   body.add(chest);
 
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.104 * scale, 0.017 * scale, 8, 28), accent);
@@ -311,10 +336,10 @@ export function buildHero(spec: HeroSpec): HeroRig {
       head.add(goggle);
     }
 
-    const dent = new THREE.Mesh(new THREE.SphereGeometry(0.032 * scale, 12, 10), dark);
+    const dent = new THREE.Mesh(new THREE.SphereGeometry(0.038 * scale, 12, 10), dentMaterial(spec.color));
     dent.name = 'dent';
-    dent.position.set(-0.058 * scale, 0.052 * scale, -0.062 * scale);
-    dent.scale.set(1, 0.55, 0.55);
+    dent.position.set(-0.052 * scale, 0.05 * scale, -0.088 * scale);
+    dent.scale.set(1, 0.62, 0.32);
     head.add(dent);
 
     for (const angle of [0.55, -0.6]) {
@@ -394,10 +419,10 @@ export function buildHero(spec: HeroSpec): HeroRig {
     star.rotation.set(0, 0, 0.24);
     lid.add(star);
 
-    const dent = new THREE.Mesh(new THREE.SphereGeometry(0.032 * scale, 12, 10), dark);
+    const dent = new THREE.Mesh(new THREE.SphereGeometry(0.038 * scale, 12, 10), dentMaterial(spec.accent));
     dent.name = 'dent';
-    dent.position.set(-0.062 * scale, 0.05 * scale, -0.006 * scale);
-    dent.scale.set(1, 1, 0.3);
+    dent.position.set(-0.058 * scale, 0.048 * scale, -0.004 * scale);
+    dent.scale.set(1, 0.86, 0.18);
     lid.add(dent);
   } else if (spec.shape === 'mallet') {
     const glove = cloth(0xf0e39a);

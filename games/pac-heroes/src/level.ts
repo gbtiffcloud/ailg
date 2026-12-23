@@ -76,7 +76,7 @@ export const HEROES: HeroSpec[] = [
     color: 0xb0602c,
     accent: 0x9db0c2,
     shape: 'bucket',
-    bodyScale: 1,
+    bodyScale: 1.08,
   },
   {
     id: 'colander',
@@ -87,7 +87,7 @@ export const HEROES: HeroSpec[] = [
     color: 0x3f6ea8,
     accent: 0xc7d0dc,
     shape: 'lid',
-    bodyScale: 1,
+    bodyScale: 1.12,
   },
   {
     id: 'sledgelord',
