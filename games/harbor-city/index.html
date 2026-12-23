@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<meta name="hc-version" content="0.5.0">
+<meta name="hc-version" content="0.6.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -340,16 +340,71 @@ input[type=number]{width:100%;min-height:44px;border-radius:13px;border:2px soli
 @keyframes iconPulse{0%,100%{transform:scale(1) rotate(-4deg)}50%{transform:scale(1.2) rotate(4deg)}}
 .fxCardText{display:block;font-size:16px;font-weight:800;color:#1b2430;line-height:1.35}
 .fxCardHint{display:block;margin-top:14px;font-size:10px;color:#9aa9c0;font-weight:900;letter-spacing:.16em}
+.fxDeed{position:fixed;inset:0;z-index:78;display:grid;place-items:center;padding:14px;overflow:hidden;
+  animation:fadeIn .18s ease-out;
+  background:radial-gradient(circle at 50% 36%,rgba(24,52,84,.70),rgba(6,13,22,.92))}
+.fxDeedStage{width:min(330px,88vw);height:min(536px,80dvh);perspective:1100px;transform-style:preserve-3d}
+.fxDeedCard{position:relative;width:100%;height:100%;transform-style:preserve-3d;will-change:transform;
+  transform:rotateY(360deg)}
+.fxDeedFace{position:absolute;inset:0;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background:linear-gradient(180deg,#fffdf8,#fff8e8);
+  box-shadow:0 26px 60px rgba(4,12,22,.66),0 0 0 4px var(--dc),inset 0 0 0 1px rgba(255,255,255,.9)}
+.fxDeedFace.back{transform:rotateY(180deg);align-items:center;justify-content:center;gap:8px;color:#fff;
+  background-image:linear-gradient(158deg,rgba(255,255,255,.48),rgba(0,0,0,.34) 62%),
+    repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 7px,rgba(0,0,0,.07) 7px 14px),
+    linear-gradient(158deg,var(--dc),var(--dc))}
+.fxDeedFace.back .fdCrest{font-size:88px;line-height:1;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
+.fxDeedFace.back .fdBrand{font-size:15px;font-weight:900;letter-spacing:.34em;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+.fxDeedFace.back .fdSub{font-size:10px;font-weight:900;letter-spacing:.3em;padding:5px 12px;border-radius:999px;
+  background:rgba(6,14,24,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.fxDeed .deed-art{height:126px;flex:0 0 126px;padding-top:14px}
+.fxDeed .deed-art .em{font-size:52px;filter:drop-shadow(0 5px 9px rgba(0,0,0,.45))}
+.fxDeed .deed-art .nm{font-size:16px;bottom:9px;left:13px;right:13px;letter-spacing:.005em}
+.fxDeed .deed-art .flag{top:9px;right:9px;font-size:9px;padding:4px 8px;letter-spacing:.13em}
+.fxDeed .fd-price{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  padding:8px 14px;background:linear-gradient(#fff6df,#fff0cd);border-bottom:1px dashed #e6d9b6}
+.fxDeed .fd-price span{font-size:9px;font-weight:900;letter-spacing:.2em;color:#9a8b6b}
+.fxDeed .fd-price b{font-size:23px;font-weight:900;color:#16233b;letter-spacing:-.01em}
+.fxDeed .fd-body{flex:1;min-height:0;padding:9px 13px 0;overflow:auto}
+.fxDeed .rent-grid{grid-template-columns:1fr 1fr;gap:0 13px}
+.fxDeed .rc{font-size:11.5px;padding:3.5px 0}
+.fxDeed .fd-note{flex:0 0 auto;padding:7px 14px 0;font-size:10.5px;font-weight:800;color:#5a6b85;line-height:1.35}
+.fxDeed .fd-note b{color:#0b7f47}
+.fxDeed .fd-acts{flex:0 0 auto;display:flex;gap:8px;align-items:stretch;padding:10px 11px 12px;margin-top:auto;
+  border-top:1px dashed #e8e1cd;background:linear-gradient(#fffdf6,#fdf6e4);pointer-events:none;
+  animation:fdActsIn .46s cubic-bezier(.2,1.5,.4,1) .78s both}
+.fxDeed.live .fd-acts{pointer-events:auto}
+@keyframes fdActsIn{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:none}}
+.fd-btn{min-height:54px;border:0;border-radius:16px;font-family:inherit;font-weight:900;font-size:14px;
+  letter-spacing:.01em;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px}
+.fd-btn:active{transform:scale(.97)}
+.fd-btn.buy{flex:1.7;background:linear-gradient(180deg,#3fcf8e,#0b9a53);color:#fff;
+  box-shadow:0 8px 20px rgba(11,154,83,.44),inset 0 1px 0 rgba(255,255,255,.34);font-size:15px}
+.fd-btn.skip{flex:1;background:#fffdf8;color:#5a6b85;box-shadow:inset 0 0 0 2px #e4dcc8}
+.fd-btn:disabled{opacity:.45;filter:grayscale(.35);box-shadow:none}
+.fd-btn.cant{flex:1.7;background:linear-gradient(180deg,#e9e3d4,#d8d0bd);color:#7d8798;font-size:13px;
+  cursor:not-allowed}
+@media (max-height:600px){
+  .fxDeed .deed-art{height:84px;flex:0 0 84px;padding-top:8px}
+  .fxDeed .deed-art .em{font-size:34px}
+  .fxDeed .deed-art .nm{font-size:13.5px;bottom:6px}
+  .fxDeed .fd-price{padding:5px 12px}
+  .fxDeed .fd-price b{font-size:19px}
+  .fd-btn{min-height:46px}
+}
 
 html.calm #dice.live,html.calm .die.rolling,html.calm .act.primary.pulse,
 html.calm #fxSiren.on,html.calm .tile.pulse,html.calm .pchip.active,
 html.calm .pchip.gain,html.calm .pchip.loss,html.calm .die.landed,
-html.calm .fxCard,.html.calm .fxCardInner,html.calm .fxCardIcon{animation:none}
+html.calm .fxCard,html.calm .fxCardInner,html.calm .fxCardIcon{animation:none} 
 html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
+html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,.tile.pulse,.pchip.active,
   .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon{animation:none}
   .fxCard,.fxCardInner{opacity:1;transform:none}
+  .fxDeed,.fxDeed .fd-acts{animation:none}
 }
 </style>
 </head>
@@ -535,6 +590,7 @@ let state = null;
 let running = false;
 let gen = 0;
 let waiter = null;
+let offerCard = null;
 let sheetResolve = null;
 let tileEls = [];
 let tokenEls = [];
@@ -699,6 +755,7 @@ function resolveAction(value){
   const w = waiter;
   waiter = null;
   state.pending = null;
+  closeOfferCard();
   render();
   if(w && w.gen === gen) w.res(value);
 }
@@ -972,6 +1029,14 @@ function addBtn(label, act, cls){
   return b;
 }
 
+function noteEl(text){
+  const el = document.createElement('div');
+  el.className = 'note';
+  el.style.margin = 'auto';
+  el.textContent = text;
+  return el;
+}
+
 function renderActions(){
   const bar = $('#actionbar');
   bar.innerHTML = '';
@@ -993,21 +1058,18 @@ function renderActions(){
   }
   else if(k === 'endturn') addBtn('✅ End turn', 'end', 'green');
   else if(k === 'buy'){
-    addBtn('🏷 Buy ' + money(TILES[p.pos].price), 'buy', 'primary');
-    addBtn('Pass', 'pass', 'ghost');
+    if(offerCard) bar.appendChild(noteEl('Choose on the deed card'));
+    else {
+      addBtn('🏷 Buy ' + money(TILES[p.pos].price), 'buy', 'primary');
+      addBtn('Pass', 'pass', 'ghost');
+    }
   }
   else if(k === 'jail'){
     addBtn('💵 Pay ' + money(BAIL), 'bail', 'primary');
     if(p.cards > 0) addBtn('🔑 Use card', 'usecard', 'ghost');
     addBtn('🎲 Roll', 'roll', 'ghost');
   }
-  else {
-    const lbl = document.createElement('div');
-    lbl.className = 'note';
-    lbl.style.margin = 'auto';
-    lbl.textContent = state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details';
-    bar.appendChild(lbl);
-  }
+  else bar.appendChild(noteEl(state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details'));
   if(!state.over && alive().length > 1 && p.human && (k === 'endturn' || k === 'again')){
     addBtn('Trade', 'trade', 'ghost');
   }
@@ -1939,26 +2001,25 @@ function fxLayer(){
   return l;
 }
 
+function fxTilePoint(idx){
+  const ref = tileEls[idx];
+  if(!ref || !ref.el || typeof ref.el.getBoundingClientRect !== 'function') return null;
+  const tr = ref.el.getBoundingClientRect();
+  if(!tr || !tr.width) return null;
+  return { x: tr.left + tr.width / 2, y: tr.top + tr.height * 0.55, tile: idx };
+}
+
 function fxPoint(target){
   if(target === 'bank'){
     const b = $('#board');
     if(!b || typeof b.getBoundingClientRect !== 'function') return null;
     const br = b.getBoundingClientRect();
     if(!br || !br.width) return null;
-    return { x: br.left + br.width / 2, y: br.top + br.height / 2 };
+    return { x: br.left + br.width / 2, y: br.top + br.height / 2, tile: null };
   }
-  let idx = null;
-  if(typeof target === 'number') idx = target;
-  else {
-    const p = P(target);
-    if(!p) return null;
-    idx = p.pos;
-  }
-  const ref = tileEls[idx];
-  if(!ref || !ref.el || typeof ref.el.getBoundingClientRect !== 'function') return null;
-  const tr = ref.el.getBoundingClientRect();
-  if(!tr || !tr.width) return null;
-  return { x: tr.left + tr.width / 2, y: tr.top + tr.height * 0.55 };
+  const p = typeof target === 'object' ? target : P(target);
+  if(!p || typeof p.pos !== 'number') return null;
+  return fxTilePoint(p.pos);
 }
 
 function panOf(pt){
@@ -1968,7 +2029,7 @@ function panOf(pt){
 }
 
 function fxPan(idx){
-  const pt = fxPoint(idx);
+  const pt = fxTilePoint(idx);
   return pt ? panOf(pt) : 0;
 }
 
@@ -2113,7 +2174,7 @@ function fxMoney(fromId, toId, amount){
   if(!from || !to) return;
   fxChip(fromId, 'loss');
   SND.coins(panOf(to));
-  fxRing(from, '#e5392f', 30, 520);
+  fxRing(from, fromId === 'bank' ? '#f6d423' : '#e5392f', 30, 520);
   const count = Math.min(38, Math.max(16, Math.round(amount / 30) + 12));
   for(let k = 0; k < count; k++){
     const el = fxSpawn('fxBill', k % 4 === 0 ? '💰' : '💵');
@@ -2133,13 +2194,14 @@ function fxMoney(fromId, toId, amount){
   setTimeout(() => {
     fxRing(to, '#f6d423', 40, 700);
     fxSparks(to, ['#f6d423', '#fff3b8', '#22a55b'], 14, 70);
-    fxAmount(to, (toId === 'bank' ? '−' : '+') + money(amount), toId === 'bank');
+    if(toId === 'bank') fxAmount(from, '−' + money(amount), true);
+    else fxAmount(to, '+' + money(amount), false);
     if(toId !== 'bank') fxChip(toId, 'gain');
   }, 560);
 }
 
 function fxBurst(idx, emoji, count){
-  const c = fxPoint(idx);
+  const c = fxTilePoint(idx);
   if(!c) return;
   if(emoji === '🏠' || emoji === '🏨') SND.build(panOf(c));
   else if(emoji === '💵' || emoji === '✨') SND.coin(1, panOf(c));
@@ -2241,7 +2303,7 @@ function fxTrail(p){
 function fxLand(idx){
   SND.land(idx, fxPan(idx));
   buzz(16);
-  const c = fxPoint(idx);
+  const c = fxTilePoint(idx);
   if(!c) return;
   fxRing(c, '#f6d423', 30, 560);
   fxSparks(c, ['#f6d423', '#ffffff', '#22a55b'], 12, 54);
@@ -2300,7 +2362,7 @@ function fxCuffs(pt){
 
 function fxJailCar(p){
   const a = fxPoint(p.id);
-  const b = fxPoint(10);
+  const b = fxTilePoint(10);
   if(!a || !b) return;
   const w = (window && window.innerWidth) || 380;
   SND.siren();
@@ -2341,7 +2403,7 @@ function fxJailCar(p){
 }
 
 function fxJailLand(){
-  const c = fxPoint(10);
+  const c = fxTilePoint(10);
   if(!c) return;
   SND.boing();
   buzz([60, 40, 60, 40, 140]);
@@ -2371,7 +2433,7 @@ function fxBars(){
 
 function fxDeed(idx){
   SND.paper(fxPan(idx));
-  const to = fxPoint(idx);
+  const to = fxTilePoint(idx);
   const from = fxPoint('bank');
   if(!to || !from) return;
   const el = fxSpawn('div');
@@ -2394,7 +2456,7 @@ function fxGoBonus(p){
   fxRain('🪙', 26);
   fxFlash('#f6d423', .38);
   if(p) fxMoney('bank', p.id, GO_SALARY);
-  const c = fxPoint(0);
+  const c = fxTilePoint(0);
   if(c){
     fxRing(c, '#f6d423', 44, 720);
     fxSparks(c, ['#f6d423', '#fff3b8'], 18, 80);
@@ -2406,7 +2468,7 @@ function fxGoBonus(p){
 function fxSale(idx){
   SND.cash(fxPan(idx));
   buzz([0, 20, 40, 20]);
-  const c = fxPoint(idx);
+  const c = fxTilePoint(idx);
   fxBurst(idx, '✨', 14);
   fxConfetti(34);
   if(c){
@@ -2528,6 +2590,113 @@ async function fxCard(deckKey, card, holdMs){
     if(c) fxSparks(c, deckKey === 'f' ? ['#7c3aed', '#c4b5fd'] : ['#1f7bd0', '#93c5fd'], 16, 120);
     setTimeout(finish, holdMs || 1800);
   });
+}
+
+function deedOfferNote(p, i){
+  const t = TILES[i];
+  const sibs = [...Array(40).keys()].filter(j => deedGroupKey(TILES[j]) === deedGroupKey(t));
+  const held = sibs.filter(j => state.owner[j] === p.id).length;
+  if(t.t === 'util'){
+    return held ? 'You hold ' + held + ' of 2 — the pair pays 10× the dice instead of 4×.'
+      : 'Pays 4× the dice, or 10× once one player holds both utilities.';
+  }
+  if(t.t === 'rail'){
+    return held ? 'You hold ' + held + ' of 4 lines — every line you add raises the rent on all of them.'
+      : 'Each line you add raises the rent on every line you hold.';
+  }
+  if(held === 0) return 'All ' + sibs.length + ' in this colour pay double rent once one player holds them all.';
+  if(held === sibs.length - 1) {
+    return 'You hold ' + held + ' of ' + sibs.length + ' — claiming this <b>completes the set</b> and doubles every rent on it.';
+  }
+  return 'You hold ' + held + ' of ' + sibs.length + ' in this colour — the full set doubles every rent.';
+}
+
+function deedOfferHTML(p, i){
+  const t = TILES[i];
+  const afford = p.cash >= t.price;
+  const short = Math.max(0, t.price - p.cash);
+  const buy = afford
+    ? '<button class="fd-btn buy" data-act="buy">🏷 Buy ' + money(t.price) + '</button>'
+    : '<button class="fd-btn cant" disabled>Need ' + money(short) + ' more</button>';
+  return '<div class="fxDeedStage"><div class="fxDeedCard" style="--dc:' + deedColor(i) + '">' +
+    '<div class="fxDeedFace front">' +
+      '<div class="deed-art"><span class="em">' + deedIcon(i) + '</span>' +
+        '<span class="flag">' + deedGroupLabel(deedGroupKey(t)).toUpperCase() + '</span>' +
+        '<span class="nm">' + t.name + '</span></div>' +
+      '<div class="fd-price"><span>PRICE</span><b>' + money(t.price) + '</b></div>' +
+      '<div class="fd-body"><div class="rent-grid">' + deedRentCells(i, 0) + '</div></div>' +
+      '<div class="fd-note">' + deedOfferNote(p, i) + '</div>' +
+      '<div class="fd-acts">' +
+        '<button class="fd-btn skip" data-act="pass">Skip</button>' + buy +
+      '</div>' +
+    '</div>' +
+    '<div class="fxDeedFace back"><span class="fdCrest">⚓</span>' +
+      '<span class="fdBrand">HARBOR CITY</span><span class="fdSub">DEED</span></div>' +
+    '</div></div>';
+}
+
+function closeOfferCard(){
+  const card = offerCard;
+  offerCard = null;
+  if(card) card.close();
+}
+
+function fxDeedOffer(p, i){
+  if(!document.body || typeof document.body.appendChild !== 'function') return null;
+  const probe = document.createElement('div');
+  if(!probe || typeof probe.animate !== 'function') return null;
+  closeOfferCard();
+  const calm = SETTINGS.calm();
+  SND.paper();
+  buzz(16);
+  const wrap = document.createElement('div');
+  wrap.className = 'fxDeed';
+  wrap.innerHTML = deedOfferHTML(p, i);
+  document.body.appendChild(wrap);
+  const cardEl = (wrap.querySelector && wrap.querySelector('.fxDeedCard')) || null;
+  if(cardEl && typeof cardEl.animate === 'function'){
+    if(calm){
+      cardEl.style.transform = 'rotateY(360deg)';
+    } else {
+      cardEl.animate([
+        { transform: 'translateY(42vh) scale(.26) rotateZ(-9deg) rotateY(180deg)', opacity: .12 },
+        { transform: 'translateY(7vh) scale(.84) rotateZ(4deg) rotateY(266deg)', opacity: .95, offset: .42 },
+        { transform: 'translateY(0) scale(1.07) rotateZ(-1.5deg) rotateY(340deg)', opacity: 1, offset: .72 },
+        { transform: 'translateY(-9px) scale(1.03) rotateZ(0deg) rotateY(354deg)', opacity: 1, offset: .87 },
+        { transform: 'translateY(0) scale(1) rotateZ(0deg) rotateY(360deg)', opacity: 1 }
+      ], { duration: Math.round(940 * FXT), easing: 'cubic-bezier(.24,.92,.28,1)', fill: 'both' });
+    }
+  }
+  const c = fxTilePoint(i);
+  if(c && !calm) fxRing(c, deedColor(i), 30, 560);
+  let gone = false;
+  const live = () => { if(!gone && wrap.classList) wrap.classList.add('live'); };
+  if(calm) live();
+  else setTimeout(live, Math.round(940 * FXT) - 160);
+  const drop = () => {
+    if(gone) return;
+    gone = true;
+    if(wrap.remove) wrap.remove();
+  };
+  return {
+    markup(){ return wrap.innerHTML; },
+    close(){
+      if(gone) return;
+      if(cardEl && typeof cardEl.animate === 'function' && !calm){
+        cardEl.animate([
+          { transform: 'rotateY(360deg) scale(1) translateY(0)', opacity: 1 },
+          { transform: 'rotateY(432deg) scale(.84) translateY(-24px)', opacity: 1, offset: .45 },
+          { transform: 'rotateY(504deg) scale(.14) translateY(-96px)', opacity: 0 }
+        ], { duration: Math.round(430 * FXT), easing: 'cubic-bezier(.4,.05,.8,.4)', fill: 'both' });
+      }
+      const fade = typeof wrap.animate === 'function'
+        ? wrap.animate([{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }],
+          { duration: Math.round(520 * FXT), easing: 'ease-in', fill: 'both' })
+        : null;
+      if(fade) fade.onfinish = drop;
+      setTimeout(drop, Math.round(900 * FXT));
+    }
+  };
 }
 
 function raisableTotal(p){
@@ -2824,8 +2993,10 @@ async function offerPurchase(p, i){
   let buy;
   if(p.human){
     state.pending = 'buy';
+    offerCard = fxDeedOffer(p, i);
     render();
     buy = (await wait()) === 'buy';
+    closeOfferCard();
   } else {
     await sleep(420);
     buy = aiWantsBuy(p, i);
@@ -3117,6 +3288,7 @@ async function gameLoop(){
 function startGame(cfg){
   closeSheet();
   waiter = null;
+  closeOfferCard();
   gen++;
   running = true;
   keepAwake(true);
@@ -3132,6 +3304,7 @@ function resumeSnapshot(snap){
   if(!snap){ toast('That slot is empty'); return; }
   closeSheet();
   waiter = null;
+  closeOfferCard();
   gen++;
   running = true;
   keepAwake(true);
@@ -3391,11 +3564,8 @@ function rentCell(label, value, on){
   return '<div class="rc' + (on ? ' on' : '') + '"><span>' + label + '</span><b>' + value + '</b></div>';
 }
 
-function deedCardHTML(i, k, peek){
-  const p = cur();
+function deedRentCells(i, houses){
   const t = TILES[i];
-  const houses = state.houses[i];
-  const mortgaged = state.mortgaged[i];
   let cells = '';
   if(t.t === 'prop'){
     cells += rentCell('Rent', money(t.rent[0]), houses === 0);
@@ -3417,6 +3587,15 @@ function deedCardHTML(i, k, peek){
     cells += rentCell('Both', '10× dice', false);
     cells += rentCell('Mortgage', money(Math.floor(t.price / 2)), false);
   }
+  return cells;
+}
+
+function deedCardHTML(i, k, peek){
+  const p = cur();
+  const t = TILES[i];
+  const houses = state.houses[i];
+  const mortgaged = state.mortgaged[i];
+  const cells = deedRentCells(i, houses);
   const flag = mortgaged ? '<span class="flag">MORTGAGED</span>'
     : houses === 5 ? '<span class="flag">HOTEL</span>'
     : houses > 0 ? '<span class="flag">' + houses + ' 🏠</span>' : '';
