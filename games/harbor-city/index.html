@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<meta name="hc-version" content="0.6.1">
+<meta name="hc-version" content="0.7.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -639,7 +639,7 @@ function newState(cfg, rounds){
     houses: Array(40).fill(0),
     mortgaged: Array(40).fill(false),
     turn:0, round:1, roundLimit: rounds == null ? 100 : rounds, dice:[1,1], doubles:0,
-    pending:null, over:false, rentMult:1, rentOverride:null,
+    pending:null, over:false, rentMult:1, rentOverride:null, auction:null,
     fortune: shuffle(Object.keys(CARDS).filter(k => CARDS[k].deck === 'f')),
     civic: shuffle(Object.keys(CARDS).filter(k => CARDS[k].deck === 'c')),
     log:[]
@@ -672,6 +672,7 @@ function snapshotOf(){
   snap.pending = null;
   snap.rentMult = 1;
   snap.rentOverride = null;
+  snap.auction = null;
   return snap;
 }
 
@@ -703,6 +704,7 @@ function readSlot(id){
   snap.pending = null;
   snap.rentMult = 1;
   snap.rentOverride = null;
+  snap.auction = null;
   return snap;
 }
 
@@ -1064,6 +1066,7 @@ function renderActions(){
       addBtn('Pass', 'pass', 'ghost');
     }
   }
+  else if(k === 'auction') bar.appendChild(noteEl('Auction · bid on the sheet'));
   else if(k === 'jail'){
     addBtn('💵 Pay ' + money(BAIL), 'bail', 'primary');
     if(p.cards > 0) addBtn('🔑 Use card', 'usecard', 'ghost');
@@ -2627,7 +2630,7 @@ function deedOfferHTML(p, i){
       '<div class="fd-body"><div class="rent-grid">' + deedRentCells(i, 0) + '</div></div>' +
       '<div class="fd-note">' + deedOfferNote(p, i) + '</div>' +
       '<div class="fd-acts">' +
-        '<button class="fd-btn skip" data-act="pass">Skip</button>' + buy +
+        '<button class="fd-btn skip" data-act="pass">Skip · auction</button>' + buy +
       '</div>' +
     '</div>' +
     '<div class="fxDeedFace back"><span class="fdCrest">⚓</span>' +
@@ -2989,6 +2992,7 @@ function aiWantsBuy(p, i){
 }
 
 async function offerPurchase(p, i){
+  const my = gen;
   const tile = TILES[i];
   let buy;
   if(p.human){
@@ -3002,6 +3006,7 @@ async function offerPurchase(p, i){
     buy = aiWantsBuy(p, i);
     log(p.name + (buy ? ' is buying ' : ' passes on ') + tile.name);
   }
+  if(gen !== my) return;
   if(buy && p.cash >= tile.price){
     p.cash -= tile.price;
     state.owner[i] = p.id;
@@ -3010,9 +3015,181 @@ async function offerPurchase(p, i){
     fxSale(i);
     fxMoney(p.id, 'bank', tile.price);
     await sleep(720);
-  } else if(buy){
-    toast('Not enough cash for ' + tile.name);
+    return;
   }
+  if(buy) toast('Not enough cash for ' + tile.name);
+  await auctionDeed(i, p.id);
+}
+
+const AUCTION_OPEN = 10;
+const AUCTION_STEP = 10;
+
+function auctionRaise(i){
+  return Math.max(AUCTION_STEP, Math.round(TILES[i].price * .2));
+}
+
+function auctionValue(p, i){
+  const tile = TILES[i];
+  let v = tile.price;
+  if(tile.t === 'prop'){
+    const g = groupIdx(tile.g);
+    const mine = g.filter(j => state.owner[j] === p.id).length;
+    const theirs = g.filter(j => state.owner[j] !== null && state.owner[j] !== p.id).length;
+    if(mine === g.length - 1) v = tile.price * 2.2;
+    else if(mine > 0) v = tile.price * 1.35;
+    else if(theirs > 0) v = tile.price * 1.1;
+    else v = tile.price * .85;
+  } else if(tile.t === 'rail'){
+    const n = [...Array(40).keys()].filter(j => TILES[j].t === 'rail' && state.owner[j] === p.id).length;
+    v = tile.price * (1 + n * .35);
+  } else if(tile.t === 'util'){
+    const n = [...Array(40).keys()].filter(j => TILES[j].t === 'util' && state.owner[j] === p.id).length;
+    v = tile.price * (n > 0 ? 1.8 : .9);
+  }
+  return Math.min(Math.max(0, p.cash - 60), Math.round(v));
+}
+
+function aiAuctionAnswer(p, i, minBid){
+  const cap = auctionValue(p, i);
+  if(minBid > cap) return 'withdraw';
+  const step = Math.max(AUCTION_STEP, Math.round(minBid * .25));
+  return {bid: Math.min(cap, minBid + step)};
+}
+
+function auctionBidChoices(p, i, minBid){
+  const step = auctionRaise(i);
+  const out = [];
+  const add = n => {
+    const v = Math.min(Math.round(p.cash), Math.round(n));
+    if(v >= minBid && out.indexOf(v) < 0) out.push(v);
+  };
+  add(minBid);
+  add(minBid + step);
+  add(p.cash);
+  return out.sort((a, b) => a - b);
+}
+
+function auctionNextTurn(a){
+  const at = a.order.indexOf(a.turn);
+  for(let k = 1; k <= a.order.length; k++){
+    const id = a.order[(at + k) % a.order.length];
+    if(a.out.indexOf(id) < 0) return id;
+  }
+  return a.turn;
+}
+
+function auctionPanel(p, i, a){
+  const tile = TILES[i];
+  const minBid = a.bid > 0 ? a.bid + AUCTION_STEP : AUCTION_OPEN;
+  const inside = a.order.filter(id => a.out.indexOf(id) < 0 && !P(id).bankrupt);
+  const rows = [
+    '<div class="row"><span>Deed</span><b><span class="swatch" style="background:' + deedColor(i) + '"></span> ' + tile.name + '</b></div>',
+    '<div class="row"><span>Group</span><b>' + deedGroupLabel(deedGroupKey(tile)).toUpperCase() + '</b></div>',
+    '<div class="row"><span>List price</span><b>' + money(tile.price) + '</b></div>',
+    '<div class="row"><span>Standing bid</span><b>' + (a.leader === null ? 'none yet' : money(a.bid) + ' · ' + P(a.leader).name) + '</b></div>',
+    '<div class="row"><span>Your cash</span><b>' + money(p.cash) + '</b></div>',
+    '<div class="row"><span>Still bidding</span><b>' + inside.map(id => P(id).name).join(', ') + '</b></div>'
+  ].join('');
+  renderSheet('Auction · ' + tile.name, rows +
+    '<p class="note">Cash only. The highest bid takes the deed and pays the bank; withdraw and you are out of this auction.</p>', []);
+  const wrap = $('#sheetactions');
+  wrap.innerHTML = '';
+  auctionBidChoices(p, i, minBid).forEach(amount => {
+    const b = document.createElement('button');
+    b.className = 'act ' + (amount === minBid ? 'primary' : 'ghost');
+    b.textContent = 'Bid ' + money(amount);
+    b.onclick = () => { SND.click(); closeSheet(); resolveAction({bid: amount}); };
+    wrap.appendChild(b);
+  });
+  const out = document.createElement('button');
+  out.className = 'act ghost';
+  out.textContent = a.leader === null ? 'No bid' : 'Withdraw';
+  out.onclick = () => { SND.click(); closeSheet(); resolveAction('withdraw'); };
+  wrap.appendChild(out);
+}
+
+async function auctionDeed(i, openedBy){
+  const my = gen;
+  const tile = TILES[i];
+  const bidders = alive();
+  if(!bidders.length || state.over) return;
+  const from = Math.max(0, bidders.findIndex(p => p.id === openedBy));
+  const order = bidders.map((_, k) => bidders[(from + k) % bidders.length].id);
+  const a = {i, bid:0, leader:null, order, out:[], turn:order[0]};
+  state.auction = a;
+  state.pending = 'auction';
+  log(tile.name + ' goes to auction · ' + P(openedBy).name + ' passed');
+  render();
+  SND.stamp();
+  await sleep(320);
+  if(gen !== my) return;
+  let guard = 0;
+  while(gen === my && !state.over && guard++ < 80){
+    const inside = a.order.filter(id => a.out.indexOf(id) < 0 && !P(id).bankrupt);
+    if(!inside.length) break;
+    if(a.leader !== null && inside.length === 1) break;
+    const p = P(a.turn);
+    const minBid = a.bid > 0 ? a.bid + AUCTION_STEP : AUCTION_OPEN;
+    if(!p || p.bankrupt || a.out.indexOf(p.id) >= 0){ a.turn = auctionNextTurn(a); continue; }
+    if(p.cash < minBid){
+      a.out.push(p.id);
+      if(a.leader === p.id){ a.bid = 0; a.leader = null; }
+      log(p.name + ' cannot cover ' + money(minBid) + ' · out of the auction');
+      a.turn = auctionNextTurn(a);
+      render();
+      await sleep(260);
+      if(gen !== my) break;
+      continue;
+    }
+    let answer;
+    if(p.human){
+      state.pending = 'auction';
+      render();
+      auctionPanel(p, i, a);
+      const asking = gen;
+      answer = await wait();
+      closeSheet();
+      if(gen !== asking) break;
+    } else {
+      state.pending = 'auction';
+      render();
+      await sleep(150);
+      if(gen !== my) break;
+      answer = aiAuctionAnswer(p, i, minBid);
+    }
+    const amount = answer && typeof answer === 'object' ? Math.round(answer.bid) : 0;
+    if(amount >= minBid && amount <= p.cash){
+      a.bid = amount;
+      a.leader = p.id;
+      log(p.name + ' bids ' + money(amount) + ' for ' + tile.name);
+      SND.click();
+    } else {
+      a.out.push(p.id);
+      if(a.leader === p.id){ a.bid = 0; a.leader = null; }
+      log(p.name + ' withdraws from the auction');
+    }
+    a.turn = auctionNextTurn(a);
+    render();
+    await sleep(120);
+  }
+  if(gen !== my) return;
+  state.pending = null;
+  if(!state.over && a.leader !== null && a.bid > 0){
+    const w = P(a.leader);
+    toBank(w, a.bid);
+    state.owner[i] = w.id;
+    log(w.name + ' won ' + tile.name + ' at auction for ' + money(a.bid));
+    render();
+    fxSale(i);
+    await sleep(640);
+  } else if(!state.over){
+    log('No bids · ' + tile.name + ' stays with the bank');
+    render();
+    await sleep(260);
+  }
+  state.auction = null;
+  state.pending = null;
+  render();
 }
 
 async function showCard(p, card){
@@ -3894,7 +4071,7 @@ function executeTrade(me, partner, t){
 $('#board').addEventListener('click', e => {
   const el = e.target.closest('[data-i]');
   if(!el || !state || state.over) return;
-  if(state.pending === 'buy' || state.pending === 'jail') return;
+  if(state.pending === 'buy' || state.pending === 'jail' || state.pending === 'auction') return;
   if(!cur().human) return;
   tileDetail(Number(el.dataset.i));
 });
@@ -4055,6 +4232,9 @@ function rulesScreen(){
   openPanel('How to play', () =>
     '<p class="note">Everyone starts with ' + money(START_CASH) + '. Roll, move, and buy what you land on. The last player solvent wins.</p>' +
     '<h3>Rent</h3><p class="note">Own every street in a colour group and base rent doubles. Houses and hotels raise it much further.</p>' +
+    '<h3>Auctions</h3><p class="note">Skip a deed and it goes to auction at once. Everyone still in the game may bid, including you, ' +
+      '$' + AUCTION_STEP + ' at a time, and the highest bidder pays the bank and takes the deed. Bids are cash only — no mortgaging mid-auction. ' +
+      'Pass on the opening bid and the deed stays with the bank.</p>' +
     '<h3>Building</h3><p class="note">Only with the full colour group, evenly, and only if nothing in the group is mortgaged. Buildings sell back for half.</p>' +
     '<h3>Mortgages</h3><p class="note">Mortgage a bare deed for half its price. Lift it by paying 110%. Mortgaged deeds pay no rent.</p>' +
     '<h3>Short of cash</h3><p class="note">If rent lands that you cannot cover, the game stops and asks what to sell or mortgage. Nothing is sold without your tap. Computer players handle it themselves.</p>' +

@@ -9,6 +9,55 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.7.0] — 2026-12-23
+
+Passing on a deed used to end the matter: the card spun away and the street sat unowned until
+somebody landed on it again. Now a pass sends it straight to auction, the way the board game works,
+and the deed goes to whoever is willing to pay for it.
+
+### Added
+
+- **Auctions.** Turning a deed down — Skip on the card, or a computer player deciding it does not
+  want it — opens an auction immediately. Every player still in the game is in the room, the player
+  who passed included, and the bidding runs clockwise from them: `$10` opens the lot and every raise
+  has to clear the standing bid by `$10` at least.
+- **`auctionDeed(i, openedBy)`** runs the whole thing: it seats the bidders, takes each answer,
+  drops the players who withdraw and stops the moment one bidder is left standing. The winner pays
+  the bank and the deed is theirs; if nobody will open at `$10` the deed stays with the bank.
+- **Cash-only bidding.** A bid can never be more than the bidder holds, so an auction can never
+  push anyone into debt or bankruptcy and never asks for a mortgage. A player who cannot cover the
+  next raise is dropped with a line in the log rather than being prompted and refused.
+- **The auction sheet.** The human bidder sees the deed's group, list price, the standing bid and
+  who holds it, their own cash and everyone still bidding, with bid buttons for the minimum raise, a
+  bigger raise and their whole balance, plus Withdraw. Buttons that would exceed their cash are
+  never drawn. The sheet redraws for each human in turn, so pass-and-play auctions work.
+- **`auctionValue(p, i)`** prices a deed for the computer players: a street that completes a colour
+  is worth more than twice its price, a second holding in a group about a third more, a line more
+  with every line already held, and utilities double the pair. They raise by a quarter of the standing
+  bid up to that figure, keep `$60` back, and withdraw once it is passed.
+
+### Changed
+
+- **`offerPurchase()`** now hands a declined deed to `auctionDeed()` instead of leaving it unowned,
+  and treats a purchase it cannot afford as a decline, so no path can leave a deed dormant.
+- **The card's Skip button** reads `Skip · auction`, because the choice is no longer "skip".
+- **Auctions are never saved.** `snapshotOf()` and `readSlot()` clear the in-flight auction along
+  with `pending`, `rentMult` and `rentOverride`, so a save is still always the start of a turn and a
+  load cannot resume half an auction.
+- The action bar shows `Auction · bid on the sheet` while bids are open and board taps are ignored,
+  so a tap meant for the board cannot race the bid buttons.
+
+### Verified
+
+- `node tools/check.mjs` — passes, version matches this changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass, including a new
+  `auction` suite: a passed deed is auctioned, an unsold deed stays with the bank, a lone bid wins at
+  the opening figure and pays exactly that, a computer bidder takes the deed when the human
+  withdraws, no bid ever exceeds the bidder's cash, the sheet closes on every answer, and the
+  in-flight auction never reaches a save.
+- The `offer` suite now skips into an auction and answers it, instead of asserting the deed stays
+  unowned.
+
 ## [0.6.1] — 2026-12-23
 
 The deed card arrived, but you could not read it. On every screen the card was drawn inside a

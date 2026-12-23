@@ -15,11 +15,31 @@ to Harbor City.
 
 - Turn-based play with animated token movement around the ring.
 - Landing on an unowned deed flips that property's card into the screen — symbol, colour group, price
-  and the whole rent ladder on the front — with Buy and Skip on the card itself.
+  and the whole rent ladder on the front — with Buy and Skip on the card itself. Skip it and the deed
+  goes to auction at once (see [Auctions](#auctions)).
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
   so there are no audio files to download and the game works offline.
 - The match saves automatically at the start of each turn, and can be parked in any of three
   manual save slots (see [Saves](#saves)).
+
+## Auctions
+
+A deed nobody buys is not left lying on the board. Skip it — or let a computer player turn it down —
+and it is auctioned immediately, the way the board game works.
+
+- Every player still in the game bids, the player who passed included, clockwise from whoever
+  passed. The lot opens at `$10` and a raise clears the standing bid by `$10` at least.
+- Bids are cash only. Nothing is mortgaged to raise a bid, no bid can exceed what the bidder holds,
+  and a player who cannot cover the next raise is dropped instead of being prompted.
+- A human bidder picks from buttons for the minimum raise, a bigger raise and their whole balance,
+  or withdraws. Buttons above their cash are never shown.
+- The last bidder standing pays the bank and takes the deed, counting towards colour groups, lines
+  and utilities like any other purchase. If nobody opens, the deed stays with the bank.
+- Computer players bid up to their own valuation — a deed that completes a colour is worth more
+  than a stray one — and keep `$60` in hand.
+
+An auction is never written to a save: a snapshot is always the start of a turn, so a load can never
+restore half a bidding round.
 
 ## Settings
 
@@ -81,14 +101,15 @@ external assets or URLs, no `fetch`), that the script parses, that stylesheet br
 that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
-`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `slots`, `money`,
-`sound`, `settings`.
+`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
+`money`, `sound`, `settings`.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
 full CPU games through to bankruptcy, human-turn games, deed-deck grouping and swipe cycling,
 the purchase card (its contents, the Buy and Skip answers, the shortfall state, and that it closes
-on every exit), the music arrangement shape, AudioContext suspend/close recovery, the save-slot round trip
+on every exit), the auction a skip opens (bids inside cash, the last bidder paying, an empty auction
+leaving the deed with the bank, and no auction reaching a save), the music arrangement shape, AudioContext suspend/close recovery, the save-slot round trip
 (metadata, `pending` clearing, delete, refusing finished games), the direction and the geometry of
 every money flow (player to player between the squares they stand on, payer to the board centre,
 centre to the receiver) and the settings gates
