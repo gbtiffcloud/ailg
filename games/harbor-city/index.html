@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<meta name="hc-version" content="0.7.0">
+<meta name="hc-version" content="0.8.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -721,8 +721,13 @@ function deleteSlot(id){
 }
 
 function saveGame(){
-  if(!state) return;
-  saveSlot('auto', 'Autosave');
+  if(!state || state.over) return false;
+  return saveSlot('auto', 'Autosave');
+}
+
+function flushAutoSave(){
+  if(!state || !running || state.over) return false;
+  return saveGame();
 }
 
 function loadGame(){
@@ -3315,6 +3320,7 @@ async function playTurn(){
   const my = gen;
   const p = cur();
   if(state.over || p.bankrupt || gen !== my) return;
+  saveGame();
   state.pending = 'wait';
   state.dice = [1,1];
   setDie('?', '?');
@@ -4087,7 +4093,12 @@ document.addEventListener('click', e => {
 document.addEventListener('pointerdown', () => SND.resume(), {passive: true});
 document.addEventListener('touchstart', () => SND.resume(), {passive: true});
 document.addEventListener('keydown', () => SND.resume());
-document.addEventListener('visibilitychange', () => { if(!document.hidden) SND.repair(); });
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) flushAutoSave();
+  else SND.repair();
+});
+window.addEventListener('pagehide', () => flushAutoSave());
+window.addEventListener('beforeunload', () => flushAutoSave());
 window.addEventListener('focus', () => SND.repair());
 window.addEventListener('pageshow', () => SND.repair());
 
@@ -4208,7 +4219,7 @@ function menuScreen(){
     {label:'New game', onclick:() => setupScreen()}
   ] : [];
   openPanel('Menu', () => '<h3>Recent moves</h3>' + (lines || '<p class="note">Nothing yet.</p>') +
-    '<h3>Notes</h3><p class="note">Harbor City is an original property trading game. Progress is saved automatically at the start of each turn.</p>' +
+    '<h3>Notes</h3><p class="note">Harbor City is an original property trading game. Progress is saved automatically at the start of each turn and again whenever you close or leave the page, so the Autosave is always the last state of the match.</p>' +
     '<h3>About</h3><p class="note">Harbor City ' + HC_VERSION + ' · sound and music are synthesised live, so nothing needs downloading.</p>', acts);
 }
 
