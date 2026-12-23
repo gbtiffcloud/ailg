@@ -3,11 +3,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Grid } from './grid';
 import { Ghost, Hero } from './entities';
 import { GHOSTS, HeroSpec } from './level';
-import { buildHero, buildVillain, HeroRig, poseHero, poseVillain, styleVillain, VillainRig } from './characters';
+import { CAMERA, PALETTE } from './palette';
+import { buildHero, buildVillain, faceCamera, HeroRig, poseHero, poseVillain, styleVillain, VillainRig } from './characters';
 
-const WALL_H = 1.15;
-const HERO_SCALE = 1.3;
-const GHOST_SCALE = 1.12;
+const WALL_H = PALETTE.wallHeight;
+const HERO_SCALE = PALETTE.heroScale;
+const GHOST_SCALE = PALETTE.ghostScale;
 
 export function worldX(col: number, cols: number): number {
   return col - (cols - 1) / 2;
@@ -23,19 +24,19 @@ function makeFloorTexture(): THREE.Texture {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-  ctx.fillStyle = '#04070f';
+  ctx.fillStyle = '#1d3266';
   ctx.fillRect(0, 0, size, size);
 
   const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 1.3);
-  grad.addColorStop(0, 'rgba(48,96,220,0.22)');
+  grad.addColorStop(0, 'rgba(96,150,255,0.3)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(96,168,255,0.5)';
+  ctx.strokeStyle = 'rgba(126,190,255,0.75)';
   ctx.lineWidth = 4;
   ctx.strokeRect(0, 0, size, size);
-  ctx.strokeStyle = 'rgba(60,110,220,0.18)';
+  ctx.strokeStyle = 'rgba(90,140,240,0.22)';
   ctx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     const p = (size / 4) * i;
@@ -86,22 +87,22 @@ export class World {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = PALETTE.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    this.scene.background = new THREE.Color(0x04060e);
-    this.scene.fog = new THREE.Fog(0x04060e, 30, 70);
+    this.scene.background = new THREE.Color(PALETTE.background);
+    this.scene.fog = new THREE.Fog(PALETTE.fogColor, PALETTE.fogNear, PALETTE.fogFar);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight(0x9fc4ff, 0x1a1030, 0.85);
+    const hemi = new THREE.HemisphereLight(0x7fa6e8, 0x0b0816, PALETTE.ambient);
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff4e6, 2.4);
-    key.position.set(9, 20, 12);
+    const key = new THREE.DirectionalLight(PALETTE.key.color, PALETTE.key.intensity);
+    key.position.set(PALETTE.key.x, PALETTE.key.y, PALETTE.key.z);
     key.castShadow = true;
     const shadowRes = Math.min(window.innerWidth, window.innerHeight) < 800 ? 1024 : 2048;
     key.shadow.mapSize.set(shadowRes, shadowRes);
@@ -115,15 +116,15 @@ export class World {
     key.shadow.normalBias = 0.02;
     this.scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0x5f8dff, 1.1);
+    const fill = new THREE.DirectionalLight(PALETTE.fill.color, PALETTE.fill.intensity);
     fill.position.set(-12, 10, -8);
     this.scene.add(fill);
 
-    const rim = new THREE.DirectionalLight(0x8ff0ff, 0.9);
+    const rim = new THREE.DirectionalLight(PALETTE.rim.color, PALETTE.rim.intensity);
     rim.position.set(0, 6, -18);
     this.scene.add(rim);
 
-    this.heroLight = new THREE.PointLight(heroSpec.accent, 6, 7, 2);
+    this.heroLight = new THREE.PointLight(heroSpec.accent, PALETTE.heroLightIntensity, 5.5, 2);
     this.scene.add(this.heroLight);
 
     this.scene.add(this.mazeGroup);
@@ -156,7 +157,7 @@ export class World {
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       const material = mesh.material as THREE.MeshStandardMaterial | undefined;
-      if (material && 'envMapIntensity' in material) material.envMapIntensity = 1.15;
+      if (material && 'envMapIntensity' in material) material.envMapIntensity = PALETTE.characterEnv;
     });
   }
 
@@ -173,13 +174,12 @@ export class World {
     const tex = makeFloorTexture();
     tex.repeat.set(this.grid.cols + 4, this.grid.rows + 4);
     const geo = new THREE.PlaneGeometry(this.grid.cols + 4, this.grid.rows + 4);
-    const mat = new THREE.MeshPhysicalMaterial({
+    const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      color: 0x9fb0ff,
-      roughness: 0.35,
-      metalness: 0.55,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.5,
+      color: PALETTE.floor.color,
+      roughness: PALETTE.floor.roughness,
+      metalness: PALETTE.floor.metalness,
+      envMapIntensity: PALETTE.floor.envMapIntensity,
     });
     const floor = new THREE.Mesh(geo, mat);
     floor.rotation.x = -Math.PI / 2;
@@ -199,44 +199,57 @@ export class World {
     }
 
     const bodyGeo = new THREE.BoxGeometry(1, WALL_H, 1);
-    const bodyMat = new THREE.MeshPhysicalMaterial({
-      color: 0x101a3c,
-      emissive: 0x1b2a6e,
-      emissiveIntensity: 0.55,
-      roughness: 0.28,
-      metalness: 0.7,
-      clearcoat: 0.5,
-      clearcoatRoughness: 0.3,
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: PALETTE.wallBody.color,
+      emissive: PALETTE.wallBody.emissive,
+      emissiveIntensity: PALETTE.wallBody.emissiveIntensity,
+      roughness: PALETTE.wallBody.roughness,
+      metalness: PALETTE.wallBody.metalness,
+      envMapIntensity: 0.3,
     });
     const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, cells.length);
     bodies.castShadow = true;
     bodies.receiveShadow = true;
 
-    const capGeo = new THREE.BoxGeometry(1.03, 0.075, 1.03);
     const capMat = new THREE.MeshStandardMaterial({
-      color: 0x67d4ff,
-      emissive: 0x67d4ff,
-      emissiveIntensity: 1.9,
-      roughness: 0.3,
+      color: PALETTE.wallCap.color,
+      emissive: PALETTE.wallCap.emissive,
+      emissiveIntensity: PALETTE.wallCap.emissiveIntensity,
+      roughness: 0.4,
+      metalness: 0.2,
     });
-    const caps = new THREE.InstancedMesh(capGeo, capMat, cells.length);
+    const edgeLong = new THREE.BoxGeometry(1, PALETTE.wallCap.height, PALETTE.wallCap.width);
+    const edgeShort = new THREE.BoxGeometry(PALETTE.wallCap.width, PALETTE.wallCap.height, 1);
+    const edgesX = new THREE.InstancedMesh(edgeLong, capMat, cells.length * 2);
+    const edgesZ = new THREE.InstancedMesh(edgeShort, capMat, cells.length * 2);
 
     const m = new THREE.Matrix4();
+    const rimY = WALL_H + PALETTE.wallCap.height / 2;
+    const offset = 0.5 - PALETTE.wallCap.width / 2;
     cells.forEach((cell, i) => {
       m.makeTranslation(cell.x, WALL_H / 2, cell.z);
       bodies.setMatrixAt(i, m);
-      m.makeTranslation(cell.x, WALL_H, cell.z);
-      caps.setMatrixAt(i, m);
+
+      m.makeTranslation(cell.x, rimY, cell.z - offset);
+      edgesX.setMatrixAt(i * 2, m);
+      m.makeTranslation(cell.x, rimY, cell.z + offset);
+      edgesX.setMatrixAt(i * 2 + 1, m);
+
+      m.makeTranslation(cell.x - offset, rimY, cell.z);
+      edgesZ.setMatrixAt(i * 2, m);
+      m.makeTranslation(cell.x + offset, rimY, cell.z);
+      edgesZ.setMatrixAt(i * 2 + 1, m);
     });
     bodies.instanceMatrix.needsUpdate = true;
-    caps.instanceMatrix.needsUpdate = true;
-    this.mazeGroup.add(bodies, caps);
+    edgesX.instanceMatrix.needsUpdate = true;
+    edgesZ.instanceMatrix.needsUpdate = true;
+    this.mazeGroup.add(bodies, edgesX, edgesZ);
 
     const doorGeo = new THREE.BoxGeometry(1, 0.1, 0.28);
     const doorMat = new THREE.MeshStandardMaterial({
-      color: 0xff7bd0,
-      emissive: 0xff56c0,
-      emissiveIntensity: 1.6,
+      color: PALETTE.door.color,
+      emissive: PALETTE.door.emissive,
+      emissiveIntensity: PALETTE.door.emissiveIntensity,
       roughness: 0.4,
     });
     for (let row = 0; row < this.grid.rows; row++) {
@@ -254,10 +267,10 @@ export class World {
     const ids = [...this.grid.pellets];
     const geo = new THREE.SphereGeometry(0.075, 10, 8);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0xfff1c2,
-      emissive: 0xffd465,
-      emissiveIntensity: 1.3,
-      roughness: 0.35,
+      color: PALETTE.pellet.color,
+      emissive: PALETTE.pellet.emissive,
+      emissiveIntensity: PALETTE.pellet.emissiveIntensity,
+      roughness: 0.45,
     });
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(ids.length, 1));
     const m = new THREE.Matrix4();
@@ -298,14 +311,13 @@ export class World {
 
   private buildPowerPellets(): void {
     const geo = new THREE.IcosahedronGeometry(0.2, 1);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: 0x9ef2ff,
-      emissive: 0x36c6ff,
-      emissiveIntensity: 2.1,
-      roughness: 0.12,
-      metalness: 0.2,
-      clearcoat: 1,
-      clearcoatRoughness: 0.1,
+    const mat = new THREE.MeshStandardMaterial({
+      color: PALETTE.stone.color,
+      emissive: PALETTE.stone.emissive,
+      emissiveIntensity: PALETTE.stone.emissiveIntensity,
+      roughness: 0.25,
+      metalness: 0.35,
+      envMapIntensity: 0.5,
     });
     for (let row = 0; row < this.grid.rows; row++) {
       for (let col = 0; col < this.grid.cols; col++) {
@@ -377,6 +389,8 @@ export class World {
         const target = Math.atan2(-ghost.dir.x, -ghost.dir.y);
         rig.group.rotation.y = lerpAngle(rig.group.rotation.y, target, 0.18);
       }
+
+      faceCamera(rig, this.camera.position, 0.25);
       styleVillain(rig, ghost.state, frightened, flash, ghost.frozen);
     });
   }
@@ -387,18 +401,25 @@ export class World {
     const desiredPos = new THREE.Vector3();
     const desiredLook = new THREE.Vector3();
     const portrait = this.camera.aspect < 1;
+    let fov: number;
 
     if (this.camMode === 0) {
-      const ahead = new THREE.Vector3(hero.dir.x, 0, hero.dir.y).multiplyScalar(2.6);
-      desiredPos.set(hx - hero.dir.x * 2.9, 3.2, hz - hero.dir.y * 2.9 + 1.9);
-      desiredLook.set(hx + ahead.x, 0.55, hz + ahead.z);
+      desiredPos.set(hx - hero.dir.x * CAMERA.chase.back, CAMERA.chase.height, hz - hero.dir.y * CAMERA.chase.back + 1.4);
+      desiredLook.set(hx + hero.dir.x * 2.6, 0.55, hz + hero.dir.y * 2.6);
+      fov = portrait ? CAMERA.chase.fovPortrait : CAMERA.chase.fovLandscape;
     } else if (this.camMode === 1) {
-      const pull = portrait ? 1.26 : 1;
-      desiredPos.set(hx * 0.72, 12.5 * pull, (hz * 0.72 + 9.2) * pull);
-      desiredLook.set(hx * 0.85, 0, hz * 0.85 - 1.4);
+      desiredPos.set(hx, CAMERA.follow.height, hz + CAMERA.follow.back);
+      desiredLook.set(hx, 0.2, hz + CAMERA.follow.lookAhead);
+      fov = portrait ? CAMERA.follow.fovPortrait : CAMERA.follow.fovLandscape;
     } else {
-      desiredPos.set(0, 27, 17.5);
+      desiredPos.set(0, CAMERA.board.height, CAMERA.board.back);
       desiredLook.set(0, 0, 0);
+      fov = portrait ? CAMERA.board.fovPortrait : CAMERA.board.fovLandscape;
+    }
+
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
     }
 
     const k = snap || this.snapNext ? 1 : 1 - Math.exp(-6 * dt);
@@ -414,16 +435,12 @@ export class World {
   }
 
   snapCamera(hero: Hero): void {
-    this.camPos.set(0, 12.5, 9.2);
-    this.camLook.set(0, 0, 0);
+    this.snapNext = true;
     this.updateCamera(hero, 0, true);
   }
 
   private fitFov(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.camera.aspect = w / h;
-    this.camera.fov = h > w ? 76 : 58;
+    this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
   }
 

@@ -555,7 +555,7 @@ test('villains keep the classic ghost read and style by state', () => {
 
   characters.styleVillain(rig, 'active', false, false, false);
   assert.ok(rig.body.visible, 'ghost body shows in play');
-  assert.equal(rig.material.opacity, 0.93);
+  assert.equal(rig.material.opacity, 0.97);
 
   characters.styleVillain(rig, 'active', true, false, false);
   assert.equal(rig.material.color.getHex(), 0x2438c8, 'frightened villains go blue');
@@ -576,4 +576,35 @@ test('villains keep the classic ghost read and style by state', () => {
   const wobble = rig.lobes[0].position.y;
   characters.poseVillain(rig, 0.5, false);
   assert.notEqual(rig.lobes[0].position.y, wobble, 'lobes drift like a floating ghost');
+});
+
+test('villain faces sit on the surface where the camera can see them', () => {
+  for (const spec of level.GHOSTS) {
+    const rig = characters.buildVillain(spec);
+    rig.group.updateMatrixWorld(true);
+
+    const bodyBox = new THREE.Box3().setFromObject(rig.body);
+    let highest = -Infinity;
+    for (const eye of rig.eyes) {
+      const box = new THREE.Box3().setFromObject(eye);
+      const centre = box.getCenter(new THREE.Vector3());
+      assert.ok(centre.z < -0.18, `${spec.name} eyes must be on the front face, got z=${centre.z.toFixed(2)}`);
+      highest = Math.max(highest, box.max.y);
+    }
+    assert.ok(highest > bodyBox.min.y + 0.2, `${spec.name} eyes must not be buried at the base of the bell`);
+  }
+});
+
+test('villain heads can be turned to face the camera', () => {
+  const rig = characters.buildVillain(level.GHOSTS[0]);
+  rig.group.position.set(0, 0.34, 0);
+  rig.group.rotation.y = 0;
+
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  characters.faceCamera(rig, { x: 0, z: 10 }, 1);
+  assert.ok(Math.abs(wrap(rig.head.rotation.y - Math.PI)) < 1e-3, 'a camera behind should turn the head 180 degrees');
+
+  characters.faceCamera(rig, { x: 0, z: -10 }, 1);
+  assert.ok(Math.abs(wrap(rig.head.rotation.y)) < 1e-3, 'a camera in front needs no turn');
 });

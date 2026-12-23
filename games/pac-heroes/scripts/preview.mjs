@@ -1,0 +1,339 @@
+import { build } from 'esbuild';
+import { deflateSync } from 'node:zlib';
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+await build({
+  entryPoints: ['src/characters.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: 'scripts/.characters.mjs',
+  logLevel: 'silent',
+  external: ['three'],
+});
+await build({
+  entryPoints: ['src/palette.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: 'scripts/.palette.mjs',
+  logLevel: 'silent',
+});
+await build({
+  entryPoints: ['src/grid.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: 'scripts/.grid.mjs',
+  logLevel: 'silent',
+});
+await build({
+  entryPoints: ['src/level.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: 'scripts/.level.mjs',
+  logLevel: 'silent',
+});
+
+const THREE = await import('three');
+const characters = await import('./.characters.mjs');
+const { PALETTE, CAMERA } = await import('./.palette.mjs');
+const { Grid } = await import('./.grid.mjs');
+const level = await import('./.level.mjs');
+
+const WIDTH = 460;
+const HEIGHT = 900;
+const mode = process.argv[2] ?? 'follow';
+
+const grid = new Grid();
+const cols = grid.cols;
+const rows = grid.rows;
+const wx = (c) => c - (cols - 1) / 2;
+const wz = (r) => r - (rows - 1) / 2;
+
+const root = new THREE.Group();
+
+function addMesh(geometry, material, position, rotation) {
+  const mesh = new THREE.Mesh(geometry, material);
+  if (position) mesh.position.set(position.x, position.y, position.z);
+  if (rotation) mesh.rotation.set(rotation.x, rotation.y, rotation.z);
+  root.add(mesh);
+  return mesh;
+}
+
+const floorMat = new THREE.MeshStandardMaterial({ color: PALETTE.floor.color, roughness: 0.9, metalness: 0 });
+addMesh(new THREE.PlaneGeometry(cols + 4, rows + 4), floorMat, { x: 0, y: -0.02, z: 0 }, { x: -Math.PI / 2, y: 0, z: 0 });
+
+const wallMat = new THREE.MeshStandardMaterial({
+  color: PALETTE.wallBody.color,
+  emissive: PALETTE.wallBody.emissive,
+  emissiveIntensity: PALETTE.wallBody.emissiveIntensity,
+});
+const capMat = new THREE.MeshStandardMaterial({
+  color: PALETTE.wallCap.color,
+  emissive: PALETTE.wallCap.emissive,
+  emissiveIntensity: PALETTE.wallCap.emissiveIntensity,
+});
+const wallGeo = new THREE.BoxGeometry(1, PALETTE.wallHeight, 1);
+const edgeLong = new THREE.BoxGeometry(1, PALETTE.wallCap.height, PALETTE.wallCap.width);
+const edgeShort = new THREE.BoxGeometry(PALETTE.wallCap.width, PALETTE.wallCap.height, 1);
+const gateMat = new THREE.MeshStandardMaterial({ color: PALETTE.door.color, emissive: PALETTE.door.emissive, emissiveIntensity: PALETTE.door.emissiveIntensity });
+
+const pelletMat = new THREE.MeshStandardMaterial({ color: PALETTE.pellet.color, emissive: PALETTE.pellet.emissive, emissiveIntensity: PALETTE.pellet.emissiveIntensity });
+const pelletGeo = new THREE.SphereGeometry(0.075, 8, 6);
+const stoneMat = new THREE.MeshStandardMaterial({ color: PALETTE.stone.color, emissive: PALETTE.stone.emissive, emissiveIntensity: PALETTE.stone.emissiveIntensity });
+const stoneGeo = new THREE.IcosahedronGeometry(0.2, 1);
+
+for (let r = 0; r < rows; r++) {
+  for (let c = 0; c < cols; c++) {
+    if (grid.isWall(c, r)) {
+      addMesh(wallGeo, wallMat, { x: wx(c), y: PALETTE.wallHeight / 2, z: wz(r) });
+      const rimY = PALETTE.wallHeight + PALETTE.wallCap.height / 2;
+      const off = 0.5 - PALETTE.wallCap.width / 2;
+      addMesh(edgeLong, capMat, { x: wx(c), y: rimY, z: wz(r) - off });
+      addMesh(edgeLong, capMat, { x: wx(c), y: rimY, z: wz(r) + off });
+      addMesh(edgeShort, capMat, { x: wx(c) - off, y: rimY, z: wz(r) });
+      addMesh(edgeShort, capMat, { x: wx(c) + off, y: rimY, z: wz(r) });
+    } else if (grid.isDoor(c, r)) {
+      addMesh(new THREE.BoxGeometry(1, 0.1, 0.28), gateMat, { x: wx(c), y: 0.9, z: wz(r) });
+    }
+    const id = grid.index(c, r);
+    if (grid.pellets.has(id)) addMesh(pelletGeo, pelletMat, { x: wx(c), y: 0.28, z: wz(r) });
+    if (grid.powers.has(id)) addMesh(stoneGeo, stoneMat, { x: wx(c), y: 0.32, z: wz(r) });
+  }
+}
+
+const heroRig = characters.buildHero(level.HEROES[0]);
+characters.poseHero(heroRig, 0.6, true);
+heroRig.group.scale.setScalar(PALETTE.heroScale);
+heroRig.group.position.set(wx(grid.heroStart.x), 0.02, wz(grid.heroStart.y));
+root.add(heroRig.group);
+
+level.GHOSTS.forEach((spec, i) => {
+  const rig = characters.buildVillain(spec);
+  characters.styleVillain(rig, 'active', false, false, false);
+  characters.poseVillain(rig, 0.4 + i, false);
+  rig.group.scale.setScalar(PALETTE.ghostScale);
+  const start = grid.ghostStarts[i];
+  const placed = i === 0 ? { x: grid.heroStart.x + 4, y: grid.heroStart.y - 3 } : start;
+  rig.group.position.set(wx(placed.x), 0.34, wz(placed.y));
+  characters.faceCamera(rig, { x: wx(grid.heroStart.x), z: wz(grid.heroStart.y) + CAMERA.follow.back }, 1);
+  root.add(rig.group);
+});
+
+root.updateMatrixWorld(true);
+
+const camera = new THREE.PerspectiveCamera(
+  mode === 'board' ? CAMERA.board.fovPortrait : CAMERA.follow.fovPortrait,
+  WIDTH / HEIGHT,
+  0.1,
+  200,
+);
+const heroX = wx(grid.heroStart.x);
+const heroZ = wz(grid.heroStart.y);
+
+if (mode === 'board') {
+  camera.position.set(0, CAMERA.board.height, CAMERA.board.back);
+  camera.lookAt(0, 0, 0);
+} else if (mode === 'close') {
+  camera.position.set(heroX + 0.4, 2.2, heroZ + 2.6);
+  camera.lookAt(heroX, 0.55, heroZ);
+  camera.fov = 40;
+  camera.updateProjectionMatrix();
+} else if (mode === 'faces') {
+  root.children.length = 0;
+  const floor2 = new THREE.MeshStandardMaterial({ color: 0x16244d });
+  addMesh(new THREE.PlaneGeometry(14, 10), floor2, { x: 0, y: -0.02, z: 0 }, { x: -Math.PI / 2, y: 0, z: 0 });
+  level.GHOSTS.forEach((spec, i) => {
+    const rig = characters.buildVillain(spec);
+    characters.styleVillain(rig, 'active', false, false, false);
+    characters.poseVillain(rig, 0.4, false);
+    rig.group.scale.setScalar(1.25);
+    rig.group.position.set(-2.4 + i * 1.6, 0.02, 0);
+    rig.group.rotation.y = Math.PI;
+    root.add(rig.group);
+  });
+  level.HEROES.forEach((spec, i) => {
+    const rig = characters.buildHero(spec);
+    characters.poseHero(rig, 0.9, true);
+    rig.group.scale.setScalar(1.1);
+    rig.group.position.set(-2.4 + i * 1.6, 0.02, 2.6);
+    rig.group.rotation.y = Math.PI;
+    root.add(rig.group);
+  });
+  root.updateMatrixWorld(true);
+  camera.position.set(0, 2.9, 11.2);
+  camera.lookAt(0, 0.9, 0);
+  camera.fov = 46;
+  camera.updateProjectionMatrix();
+} else {
+  camera.position.set(heroX, CAMERA.follow.height, heroZ + CAMERA.follow.back);
+  camera.lookAt(heroX, 0.2, heroZ + CAMERA.follow.lookAhead);
+}
+camera.updateMatrixWorld(true);
+
+const viewProj = new THREE.Matrix4();
+viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+
+const color = new Float32Array(WIDTH * HEIGHT * 3);
+const depth = new Float32Array(WIDTH * HEIGHT).fill(Infinity);
+const bg = new THREE.Color(PALETTE.background);
+for (let i = 0; i < WIDTH * HEIGHT; i++) {
+  color[i * 3] = bg.r;
+  color[i * 3 + 1] = bg.g;
+  color[i * 3 + 2] = bg.b;
+}
+
+const keyDir = new THREE.Vector3(PALETTE.key.x, PALETTE.key.y, PALETTE.key.z).normalize();
+const fillDir = new THREE.Vector3(-12, 10, -8).normalize();
+const ambient = new THREE.Color(0x151d33);
+
+const v0 = new THREE.Vector3();
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const n = new THREE.Vector3();
+const e1 = new THREE.Vector3();
+const e2 = new THREE.Vector3();
+const proj = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+let triangles = 0;
+let drawn = 0;
+
+for (const child of root.children) {
+  child.traverseVisible((node) => {
+    if (!node.isMesh) return;
+    const geo = node.geometry;
+    const pos = geo.attributes.position;
+    if (!pos) return;
+    const idx = geo.index;
+    const mat = Array.isArray(node.material) ? node.material[0] : node.material;
+    const base = mat.color ?? new THREE.Color(0x888888);
+    const em = mat.emissive ?? new THREE.Color(0x000000);
+    const emI = mat.emissiveIntensity ?? 1;
+    const mw = node.matrixWorld;
+    const count = idx ? idx.count : pos.count;
+
+    for (let t = 0; t < count; t += 3) {
+      const ia = idx ? idx.getX(t) : t;
+      const ib = idx ? idx.getX(t + 1) : t + 1;
+      const ic = idx ? idx.getX(t + 2) : t + 2;
+      v0.fromBufferAttribute(pos, ia).applyMatrix4(mw);
+      v1.fromBufferAttribute(pos, ib).applyMatrix4(mw);
+      v2.fromBufferAttribute(pos, ic).applyMatrix4(mw);
+      triangles++;
+
+      e1.subVectors(v1, v0);
+      e2.subVectors(v2, v0);
+      n.crossVectors(e1, e2).normalize();
+
+      const lambert = Math.max(0, n.dot(keyDir)) * PALETTE.key.intensity;
+      const bounce = Math.max(0, n.dot(fillDir)) * PALETTE.fill.intensity;
+      const light = Math.min(2.2, ambient.r + lambert + bounce);
+
+      const shade = {
+        r: base.r * light + em.r * emI,
+        g: base.g * light + em.g * emI,
+        b: base.b * light + em.b * emI,
+      };
+
+      proj[0].copy(v0).applyMatrix4(viewProj);
+      proj[1].copy(v1).applyMatrix4(viewProj);
+      proj[2].copy(v2).applyMatrix4(viewProj);
+      let behind = false;
+      for (const p of proj) if (p.z < -1 || p.z > 1) behind = true;
+      if (behind) continue;
+
+      const sx = proj.map((p) => ((p.x * 0.5 + 0.5) * WIDTH));
+      const sy = proj.map((p) => ((1 - (p.y * 0.5 + 0.5)) * HEIGHT));
+      const sz = proj.map((p) => p.z);
+
+      const minX = Math.max(0, Math.floor(Math.min(sx[0], sx[1], sx[2])));
+      const maxX = Math.min(WIDTH - 1, Math.ceil(Math.max(sx[0], sx[1], sx[2])));
+      const minY = Math.max(0, Math.floor(Math.min(sy[0], sy[1], sy[2])));
+      const maxY = Math.min(HEIGHT - 1, Math.ceil(Math.max(sy[0], sy[1], sy[2])));
+      if (maxX < minX || maxY < minY) continue;
+
+      const area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
+      if (Math.abs(area) < 1e-9) continue;
+
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const px = x + 0.5;
+          const py = y + 0.5;
+          const w0 = ((sx[1] - px) * (sy[2] - py) - (sx[2] - px) * (sy[1] - py)) / area;
+          const w1 = ((sx[2] - px) * (sy[0] - py) - (sx[0] - px) * (sy[2] - py)) / area;
+          const w2 = 1 - w0 - w1;
+          if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+          const z = w0 * sz[0] + w1 * sz[1] + w2 * sz[2];
+          const o = y * WIDTH + x;
+          if (z >= depth[o]) continue;
+          depth[o] = z;
+          color[o * 3] = shade.r;
+          color[o * 3 + 1] = shade.g;
+          color[o * 3 + 2] = shade.b;
+          drawn++;
+        }
+      }
+    }
+  });
+}
+
+function aces(x) {
+  const a = 2.51;
+  const b = 0.03;
+  const c = 2.43;
+  const d = 0.59;
+  const e = 0.14;
+  const v = x * PALETTE.exposure;
+  return Math.min(1, Math.max(0, (v * (a * v + b)) / (v * (c * v + d) + e)));
+}
+
+const raw = Buffer.alloc((WIDTH * 3 + 1) * HEIGHT);
+for (let y = 0; y < HEIGHT; y++) {
+  raw[y * (WIDTH * 3 + 1)] = 0;
+  for (let x = 0; x < WIDTH; x++) {
+    const o = y * WIDTH + x;
+    const dst = y * (WIDTH * 3 + 1) + 1 + x * 3;
+    for (let k = 0; k < 3; k++) {
+      const lin = aces(color[o * 3 + k]);
+      raw[dst + k] = Math.round(255 * Math.pow(lin, 1 / 2.2));
+    }
+  }
+}
+
+const crcTable = [];
+for (let i = 0; i < 256; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  crcTable[i] = c >>> 0;
+}
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const byte of buf) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+
+const ihdr = Buffer.alloc(13);
+ihdr.writeUInt32BE(WIDTH, 0);
+ihdr.writeUInt32BE(HEIGHT, 4);
+ihdr[8] = 8;
+ihdr[9] = 2;
+const png = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  chunk('IHDR', ihdr),
+  chunk('IDAT', deflateSync(raw, { level: 9 })),
+  chunk('IEND', Buffer.alloc(0)),
+]);
+
+mkdirSync('preview', { recursive: true });
+writeFileSync(`preview/${mode}.png`, png);
+console.log(`${mode}: ${triangles} triangles, ${drawn} pixels shaded -> preview/${mode}.png`);
