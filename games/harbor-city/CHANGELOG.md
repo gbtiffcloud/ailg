@@ -9,6 +9,40 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.3.0] — 2026-12-23
+
+The board reads as a game board now instead of a grid, and the title on it is legible at a glance.
+
+### Changed
+
+- **The wordmark.** The centre of the board used to carry the name on a rotated red ribbon at
+  roughly 7–12 px and .26em tracking, which made "HARBOR CITY" the hardest thing on the screen
+  to read. It is now a horizontal medallion: a badge, the name at `clamp(18px, 8.2vw, 38px)` in
+  deep navy with a soft emboss, a letter-spaced "Property Trading" line and a gold rule. That is
+  roughly three times the old size at phone widths, and it stays inside the centre square from
+  320 px up to tablet sizes.
+- **Centre scenery.** The two dashed square outlines are replaced by three faint concentric
+  rings and a masked waterline gradient, so the middle of the board reads as water rather than
+  as empty space.
+- **Board frame.** A layered frame — brass pinline, navy rail, dark edge — replaces the flat
+  two-ring outline, with a rounded corner radius, an inner vignette and a deeper drop shadow, so
+  the board sits on the page instead of floating on it. The strip behind the board picks up a
+  soft water-green wash.
+- **Tiles.** Warm paper gradient with a hairline inner keyline, gloss on the colour bands,
+  ownership shown as a 2 px ring plus a soft colour bloom instead of a flat 1.5 px outline.
+- **Corner tiles.** The icon sits in a translucent white plate, so labels such as "Free Parking"
+  no longer collide with the artwork; the label is clamped to two lines.
+- **Status line.** The running commentary under the dice gets a translucent plate and slightly
+  larger type so it is readable over the new scenery.
+- **Top bar.** The turn label is 13.5 px instead of 12.5 px.
+
+### Verified
+
+- `node tools/check.mjs` — static checks pass, 150 KB.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass; label fitting is
+  unchanged (smallest 4.35 px, largest 6.60 px, widest fill 0.99 of the available width), so the
+  bigger wordmark did not cost the tile labels anything.
+
 ## [0.2.0] — 2026-12-23
 
 The first release with a real engineering spine: the game can now be verified automatically,
