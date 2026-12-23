@@ -62,6 +62,11 @@ function mkEl(tag) {
 
 const store = new Map();
 const htmlRef = { value: '' };
+globalThis.__ev = { window: {}, document: {} };
+const on = target => function (type, fn) {
+  const box = globalThis.__ev[target];
+  (box[type] = box[type] || []).push(fn);
+};
 const cache = new Map();
 globalThis.document = {
   querySelector(sel) {
@@ -99,7 +104,7 @@ globalThis.document = {
     }
     return mkEl(t);
   },
-  addEventListener() {},
+  addEventListener: on('document'),
   body: mkEl('body')
 };
 function FParam(v){ this.value = v; }
@@ -164,7 +169,7 @@ try{
   });
 }catch(e){ globalThis.__navStub = false; }
 
-globalThis.window = { addEventListener() {}, innerWidth: 400, innerHeight: 800, devicePixelRatio: 3, AudioContext: FakeCtx };
+globalThis.window = { addEventListener: on('window'), innerWidth: 400, innerHeight: 800, devicePixelRatio: 3, AudioContext: FakeCtx };
 globalThis.__audioStarts = () => (FakeCtx.inst ? FakeCtx.inst.starts : 0);
 globalThis.localStorage = {
   getItem: k => (store.has(k) ? store.get(k) : null),
@@ -262,7 +267,14 @@ fxTurn = __wrap('turn', fxTurn);
       live: a.order.filter(id => a.out.indexOf(id) < 0)
     };
   },
-  auctionAnswer: v => resolveAction(v)
+  auctionAnswer: v => resolveAction(v),
+  flushAutoSave,
+  fireEvent(target, type, extra){
+    const fns = (globalThis.__ev[target] || {})[type] || [];
+    fns.forEach(fn => fn(Object.assign({type}, extra || {})));
+    return fns.length;
+  },
+  listeners(target, type){ return ((globalThis.__ev[target] || {})[type] || []).length; }
 };
 `;
 vm.runInThisContext(script + epilogue, { filename: 'harbor-city-game.js' });
@@ -453,7 +465,61 @@ async function slotsTest() {
   if (S.load('s3') !== null) failures.push('slots: a finished game should not load');
   S.del('s3');
 
-  return 'save/load/delete round-trip, metadata correct, autosave wrapper intact, finished saves refused';
+  // The autosave follows the match, over the one slot, without a close event.
+  const seenAt = S.read().auto ? S.read().auto.meta.savedAt : 0;
+  let refreshed = false;
+  for (let w = 0; w < 300 && !refreshed; w++) {
+    await new Promise(r => realSetTimeout(r, 10));
+    const a = S.read().auto;
+    if (a && a.meta.savedAt > seenAt) refreshed = true;
+  }
+  if (!refreshed) failures.push('slots: the autosave was never rewritten as the match went on');
+
+  // A paused human turn holds still, so the close-time save can be checked exactly.
+  h.startGame([{ name: 'A', human: true }, { name: 'B', human: false }]);
+  await new Promise(r => realSetTimeout(r, 80));
+  const paused = h.getState();
+  if (paused.pending !== 'roll') failures.push('slots: the human turn did not stop for a roll, pending=' + paused.pending);
+  if (!S.read().auto) failures.push('slots: no autosave once a match is under way');
+  const keysNow = Object.keys(S.read()).sort().join(',');
+
+  const roundsBefore = paused.round;
+  paused.round = roundsBefore + 7;
+  paused.players[0].cash = 777;
+  paused.pending = 'roll';
+  const beforeFlush = S.read().auto ? S.read().auto.meta.savedAt : 0;
+  const fired = h.fireEvent('window', 'pagehide');
+  if (!fired) failures.push('slots: no pagehide handler to save on close');
+  const flushed = S.read().auto;
+  if (!flushed) failures.push('slots: closing the page wrote no autosave');
+  else {
+    if (flushed.meta.round !== paused.round) failures.push('slots: close saved round ' + flushed.meta.round + ' instead of ' + paused.round);
+    if (flushed.meta.savedAt < beforeFlush) failures.push('slots: close did not refresh the autosave');
+    const back = S.load('auto');
+    if (!back) failures.push('slots: the close-time autosave cannot be loaded');
+    else {
+      if (back.players[0].cash !== 777) failures.push('slots: close saved cash ' + back.players[0].cash);
+      if (back.pending !== null) failures.push('slots: close saved a live prompt');
+    }
+  }
+  if (Object.keys(S.read()).sort().join(',') !== keysNow) failures.push('slots: closing the page added or removed a slot');
+
+  if (!h.listeners('window', 'beforeunload')) failures.push('slots: no beforeunload handler');
+  if (!h.listeners('document', 'visibilitychange')) failures.push('slots: no visibilitychange handler');
+  paused.round = roundsBefore + 9;
+  document.hidden = true;
+  h.fireEvent('document', 'visibilitychange');
+  document.hidden = false;
+  const hidden = S.read().auto;
+  if (!hidden || hidden.meta.round !== roundsBefore + 9) failures.push('slots: backgrounding the page did not save');
+
+  paused.over = true;
+  const beforeOver = JSON.stringify(S.read().auto);
+  h.fireEvent('window', 'pagehide');
+  if (JSON.stringify(S.read().auto) !== beforeOver) failures.push('slots: a finished match was autosaved over the last save');
+  paused.over = false;
+
+  return 'save/load/delete round-trip, metadata correct, autosave follows every turn and every close over one slot, finished saves refused';
 }
 
 async function settingsTest() {
