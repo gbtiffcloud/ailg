@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Grid } from './grid';
 import { Ghost, Hero } from './entities';
 import { GHOSTS, HeroSpec } from './level';
@@ -24,22 +23,40 @@ export function worldZ(row: number, rows: number): number {
   return row - (rows - 1) / 2;
 }
 
+function darkStudio(): THREE.Scene {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070f);
+  const panel = (color: number, intensity: number, x: number, y: number, z: number, w: number, h: number) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity) }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.lookAt(0, 0, 0);
+    scene.add(mesh);
+  };
+  panel(0x9fc4ff, 1.1, 0, 7, -5, 7, 4);
+  panel(0x5f8dff, 0.5, -6, 3, 2, 5, 3);
+  panel(0xffd9a8, 0.35, 6, 4, 3, 4, 3);
+  return scene;
+}
+
 function makeFloorTexture(): THREE.Texture {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-  ctx.fillStyle = '#1d3266';
+  ctx.fillStyle = '#0a1120';
   ctx.fillRect(0, 0, size, size);
 
   const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size / 1.3);
-  grad.addColorStop(0, 'rgba(96,150,255,0.3)');
+  grad.addColorStop(0, 'rgba(60,110,220,0.12)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(126,190,255,0.75)';
+  ctx.strokeStyle = 'rgba(70,120,200,0.4)';
   ctx.lineWidth = 4;
   ctx.strokeRect(0, 0, size, size);
   ctx.strokeStyle = 'rgba(90,140,240,0.22)';
@@ -118,7 +135,7 @@ export class World {
     this.scene.fog = new THREE.Fog(PALETTE.fogColor, PALETTE.fogNear, PALETTE.fogFar);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
+    this.scene.environment = pmrem.fromScene(darkStudio(), 0.08).texture;
     pmrem.dispose();
 
     const hemi = new THREE.HemisphereLight(0x7fa6e8, 0x0b0816, PALETTE.ambient);
@@ -175,7 +192,7 @@ export class World {
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     const size = new THREE.Vector2(window.innerWidth, window.innerHeight);
-    this.bloom = new UnrealBloomPass(size, 0.62, 0.55, 0.82);
+    this.bloom = new UnrealBloomPass(size, PALETTE.bloom.strength, PALETTE.bloom.radius, PALETTE.bloom.threshold);
     this.composer.addPass(this.bloom);
 
     this.resize();
@@ -261,7 +278,7 @@ export class World {
   private buildFloor(): void {
     const tex = makeFloorTexture();
     tex.repeat.set(this.grid.cols + 4, this.grid.rows + 4);
-    const geo = new THREE.PlaneGeometry(this.grid.cols + 4, this.grid.rows + 4);
+    const geo = new THREE.PlaneGeometry(this.grid.cols, this.grid.rows);
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
       color: PALETTE.floor.color,

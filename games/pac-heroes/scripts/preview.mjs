@@ -323,6 +323,70 @@ for (const child of root.children) {
   });
 }
 
+function boxBlur(buf, w, h, radius) {
+  const tmp = new Float32Array(buf.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const xx = Math.min(w - 1, Math.max(0, x + k));
+        const o = (y * w + xx) * 3;
+        r += buf[o]; g += buf[o + 1]; b += buf[o + 2]; n++;
+      }
+      const o = (y * w + x) * 3;
+      tmp[o] = r / n; tmp[o + 1] = g / n; tmp[o + 2] = b / n;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const yy = Math.min(h - 1, Math.max(0, y + k));
+        const o = (yy * w + x) * 3;
+        r += tmp[o]; g += tmp[o + 1]; b += tmp[o + 2]; n++;
+      }
+      const o = (y * w + x) * 3;
+      buf[o] = r / n; buf[o + 1] = g / n; buf[o + 2] = b / n;
+    }
+  }
+}
+
+// approximate the game's additive bloom so the preview shows what the player sees
+function addBloom() {
+  const hw = Math.max(1, Math.floor(WIDTH / 2));
+  const hh = Math.max(1, Math.floor(HEIGHT / 2));
+  const bright = new Float32Array(hw * hh * 3);
+  const threshold = PALETTE.bloom.threshold / Math.max(0.0001, PALETTE.exposure);
+
+  for (let y = 0; y < hh; y++) {
+    for (let x = 0; x < hw; x++) {
+      const src = ((y * 2) * WIDTH + x * 2) * 3;
+      const r = color[src], g = color[src + 1], b = color[src + 2];
+      const l = Math.max(r, g, b);
+      const o = (y * hw + x) * 3;
+      if (l > threshold) {
+        const k = Math.min(1, l - threshold);
+        bright[o] = r * k; bright[o + 1] = g * k; bright[o + 2] = b * k;
+      }
+    }
+  }
+
+  boxBlur(bright, hw, hh, 10);
+  boxBlur(bright, hw, hh, 6);
+
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const o = ((Math.floor(y / 2)) * hw + Math.floor(x / 2)) * 3;
+      const dst = (y * WIDTH + x) * 3;
+      color[dst] += bright[o] * PALETTE.bloom.strength;
+      color[dst + 1] += bright[o + 1] * PALETTE.bloom.strength;
+      color[dst + 2] += bright[o + 2] * PALETTE.bloom.strength;
+    }
+  }
+}
+
+addBloom();
+
 function aces(x) {
   const a = 2.51;
   const b = 0.03;

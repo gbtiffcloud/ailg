@@ -165,8 +165,26 @@ export function buildHero(spec: HeroSpec): HeroRig {
   const scale = spec.bodyScale;
   const group = new THREE.Group();
 
-  const suit = armour(spec.color);
-  const accent = armour(spec.accent, 0.95, 0.18, 0.7);
+  const suit = new THREE.MeshPhysicalMaterial({
+    color: spec.color,
+    emissive: new THREE.Color(spec.color).multiplyScalar(0.55),
+    emissiveIntensity: 1,
+    metalness: 0.55,
+    roughness: 0.32,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.22,
+    reflectivity: 1,
+  });
+  const accent = new THREE.MeshPhysicalMaterial({
+    color: spec.accent,
+    emissive: new THREE.Color(spec.accent).multiplyScalar(0.8),
+    emissiveIntensity: 1,
+    metalness: 0.85,
+    roughness: 0.2,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.15,
+    reflectivity: 1,
+  });
   const dark = armour(0x1a2233, 0.6, 0.45, 0.2);
   const skin = skinTone(spec.shape === 'brute' ? 0x76ad5c : 0xd0a07a);
   const hair = cloth(0x2a1f18);
@@ -492,14 +510,14 @@ export function poseHero(rig: HeroRig, time: number, moving: boolean): void {
 }
 
 const GHOST_PROFILE: THREE.Vector2[] = [
-  new THREE.Vector2(0.004, -0.26),
-  new THREE.Vector2(0.24, -0.27),
-  new THREE.Vector2(0.315, -0.2),
-  new THREE.Vector2(0.33, 0.0),
-  new THREE.Vector2(0.318, 0.12),
-  new THREE.Vector2(0.262, 0.235),
-  new THREE.Vector2(0.166, 0.315),
-  new THREE.Vector2(0.005, 0.335),
+  new THREE.Vector2(0.004, -0.3),
+  new THREE.Vector2(0.215, -0.31),
+  new THREE.Vector2(0.275, -0.22),
+  new THREE.Vector2(0.292, 0.0),
+  new THREE.Vector2(0.285, 0.16),
+  new THREE.Vector2(0.24, 0.3),
+  new THREE.Vector2(0.15, 0.39),
+  new THREE.Vector2(0.005, 0.42),
 ];
 
 export function buildVillain(spec: GhostSpec): VillainRig {
@@ -533,9 +551,28 @@ export function buildVillain(spec: GhostSpec): VillainRig {
     group.add(lobe);
   }
 
+  const arms: THREE.Object3D[] = [];
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.255, 0.02, 0.02);
+    shoulder.rotation.z = side * 0.42;
+    group.add(shoulder);
+
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.14, 6, 12), material);
+    upper.position.y = -0.09;
+    shoulder.add(upper);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), material);
+    hand.position.y = -0.19;
+    hand.scale.set(1, 0.9, 1.1);
+    shoulder.add(hand);
+
+    arms.push(shoulder);
+  }
+
   const head = new THREE.Group();
-  head.position.y = 0.14;
-  head.scale.setScalar(1.12);
+  head.position.y = 0.17;
+  head.scale.setScalar(0.92);
   group.add(head);
 
   const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0.3 });
@@ -689,7 +726,7 @@ export function buildVillain(spec: GhostSpec): VillainRig {
     group.add(hood);
   }
 
-  const shell = head.children.filter((child) => !eyes.includes(child as THREE.Mesh));
+  const shell = [...head.children.filter((child) => !eyes.includes(child as THREE.Mesh)), ...arms];
   return { group, body, lobes, head, shell, eyes, material, baseColor: new THREE.Color(spec.color) };
 }
 
