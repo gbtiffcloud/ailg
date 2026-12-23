@@ -1,0 +1,659 @@
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const GAME = path.join(__dirname, '..', 'index.html');
+
+function mkEl(tag) {
+  const el = {
+    tagName: tag || 'div',
+    children: [],
+    _cls: new Set(),
+    style: { setProperty() {}, removeProperty() {} },
+    dataset: {},
+    textContent: '',
+    disabled: false,
+    onclick: null,
+    appendChild(c) { if (c) { c._parent = this; this.children.push(c); } return c; },
+    append(...cs) { cs.forEach(c => { if (c) { c._parent = this; this.children.push(c); } }); },
+    remove() {
+      const p = this._parent;
+      if (p && p.children) {
+        const i = p.children.indexOf(this);
+        if (i >= 0) p.children.splice(i, 1);
+      }
+      this._parent = null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return mkEl('div'); },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    animate() {
+      const a = { onfinish: null, oncancel: null, cancel() {}, play() {}, pause() {} };
+      setTimeout(() => { if (a.onfinish) a.onfinish(); }, 0);
+      return a;
+    },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 30, height: 30, right: 30, bottom: 30 }; },
+    clientWidth: 30,
+    clientHeight: 30,
+    offsetWidth: 30,
+    offsetLeft: 0,
+    offsetTop: 0,
+    classList: {
+      _s: new Set(),
+      add(...a) { a.forEach(x => this._s.add(x)); },
+      remove(...a) { a.forEach(x => this._s.delete(x)); },
+      toggle(c, v) { const on = v === undefined ? !this._s.has(c) : !!v; if (on) this._s.add(c); else this._s.delete(c); },
+      contains(c) { return this._s.has(c); }
+    }
+  };
+  let _html = '';
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return _html; },
+    set(v) { _html = String(v); if (_html === '') el.children.length = 0; }
+  });
+  Object.defineProperty(el, 'className', {
+    get() { return [...el.classList._s].join(' '); },
+    set(v) { el.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); }
+  });
+  return el;
+}
+
+const store = new Map();
+const htmlRef = { value: '' };
+const cache = new Map();
+globalThis.document = {
+  querySelector(sel) {
+    if (sel.indexOf('hc-version') >= 0) {
+      if (!cache.has(sel)) {
+        const el = mkEl('meta');
+        const m = String(htmlRef.value || '').match(/<meta name="hc-version" content="([^"]+)"/);
+        el.content = m ? m[1] : '';
+        cache.set(sel, el);
+      }
+      return cache.get(sel);
+    }
+    if (!cache.has(sel)) cache.set(sel, mkEl('div'));
+    return cache.get(sel);
+  },
+  querySelectorAll(sel) {
+    if (sel === '#dice .die') {
+      if (!cache.has('__die')) {
+        cache.set('__die', [mkEl('div'), mkEl('div')]);
+        cache.get('__die').forEach(d => { d.innerHTML = '<i></i>'.repeat(9); for (let i = 0; i < 9; i++) d.appendChild(mkEl('i')); });
+      }
+      return cache.get('__die');
+    }
+    return [];
+  },
+  createElement(t) {
+    if (t === 'canvas') {
+      const ctx = {
+        _size: 10,
+        set font(v) { const m = /(\d+(?:\.\d+)?)px/.exec(String(v)); this._size = m ? Number(m[1]) : 10; },
+        get font() { return this._size + 'px'; },
+        measureText(txt) { const t2 = String(txt || ''); let widest = 0; t2.split('').forEach(() => {}); widest = t2.length * 0.56 * this._size; return { width: widest }; }
+      };
+      return { getContext: () => ctx };
+    }
+    return mkEl(t);
+  },
+  addEventListener() {},
+  body: mkEl('body')
+};
+function FParam(v){ this.value = v; }
+['setValueAtTime','linearRampToValueAtTime','exponentialRampToValueAtTime','setTargetAtTime',
+ 'setValueCurveAtTime','cancelScheduledValues','cancelAndHoldAtTime'].forEach(m => {
+  FParam.prototype[m] = function(){ return this; };
+});
+function FNode(ctx){ this.ctx = ctx; }
+FNode.prototype.connect = function(n){ return n; };
+FNode.prototype.disconnect = function(){};
+function FGain(ctx){ FNode.call(this, ctx); this.gain = new FParam(1); }
+FGain.prototype = Object.create(FNode.prototype);
+function FOsc(ctx){ FNode.call(this, ctx); this.type = 'sine'; this.frequency = new FParam(440); this.detune = new FParam(0); }
+FOsc.prototype = Object.create(FNode.prototype);
+FOsc.prototype.start = function(){ this.ctx.starts++; };
+FOsc.prototype.stop = function(){};
+function FSrc(ctx){ FNode.call(this, ctx); this.buffer = null; this.playbackRate = new FParam(1); }
+FSrc.prototype = Object.create(FNode.prototype);
+FSrc.prototype.start = function(){ this.ctx.starts++; };
+FSrc.prototype.stop = function(){};
+function FFilter(ctx){ FNode.call(this, ctx); this.type = 'lowpass'; this.frequency = new FParam(350); this.Q = new FParam(1); }
+FFilter.prototype = Object.create(FNode.prototype);
+function FComp(ctx){ FNode.call(this, ctx); this.threshold = new FParam(0); this.knee = new FParam(0); this.ratio = new FParam(1); this.attack = new FParam(0); this.release = new FParam(0); }
+FComp.prototype = Object.create(FNode.prototype);
+function FakeCtx(){
+  this.sampleRate = 48000;
+  this.currentTime = 0;
+  this.starts = 0;
+  this.state = 'running';
+  this.resumes = 0;
+  this.destination = new FNode(this);
+  FakeCtx.inst = this;
+}
+FakeCtx.prototype.createGain = function(){ return new FGain(this); };
+FakeCtx.prototype.createOscillator = function(){ return new FOsc(this); };
+FakeCtx.prototype.createBufferSource = function(){ return new FSrc(this); };
+FakeCtx.prototype.createBiquadFilter = function(){ return new FFilter(this); };
+FakeCtx.prototype.createDynamicsCompressor = function(){ return new FComp(this); };
+FakeCtx.prototype.createBuffer = function(ch, len){ return { getChannelData: () => new Float32Array(len) }; };
+FakeCtx.prototype.createStereoPanner = function(){ return { pan: new FParam(0), connect(n){ return n; } }; };
+FakeCtx.prototype.createDelay = function(){ const n = new FNode(this); n.delayTime = new FParam(0); return n; };
+FakeCtx.prototype.resume = function(){ this.resumes++; this.state = 'running'; return Promise.resolve(); };
+globalThis.__setAudioState = st => { if (FakeCtx.inst) FakeCtx.inst.state = st; };
+
+globalThis.__vibes = [];
+globalThis.__wake = { requested: 0, released: 0 };
+try{
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      vibrate(p){ globalThis.__vibes.push(p); return true; },
+      wakeLock: {
+        request(){
+          globalThis.__wake.requested++;
+          return Promise.resolve({
+            addEventListener(){},
+            release(){ globalThis.__wake.released++; return Promise.resolve(); }
+          });
+        }
+      }
+    }
+  });
+}catch(e){ globalThis.__navStub = false; }
+
+globalThis.window = { addEventListener() {}, innerWidth: 400, innerHeight: 800, devicePixelRatio: 3, AudioContext: FakeCtx };
+globalThis.__audioStarts = () => (FakeCtx.inst ? FakeCtx.inst.starts : 0);
+globalThis.localStorage = {
+  getItem: k => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: k => store.delete(k)
+};
+const realSetTimeout = setTimeout;
+globalThis.setTimeout = fn => setImmediate(fn);
+globalThis.clearTimeout = () => {};
+
+store.set('hc.music', 'off');
+const html = fs.readFileSync(GAME, 'utf8');
+htmlRef.value = html;
+const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const epilogue = `
+;globalThis.__fx = { money:0, jail:0, go:0, sale:0, card:0, text:0, burst:0, turn:0 };
+const __wrap = (name, fn) => (...a) => { globalThis.__fx[name]++; return fn(...a); };
+fxMoney = __wrap('money', fxMoney);
+fxJailCar = __wrap('jail', fxJailCar);
+fxGoBonus = __wrap('go', fxGoBonus);
+fxSale = __wrap('sale', fxSale);
+fxCard = __wrap('card', fxCard);
+fxText = __wrap('text', fxText);
+fxBurst = __wrap('burst', fxBurst);
+fxTurn = __wrap('turn', fxTurn);
+;globalThis.__h = {
+  fxCounts: () => Object.assign({}, globalThis.__fx),
+  moveAndLand, sendToJail, drawCard,
+  act, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
+  getState: () => state,
+  isRunning: () => running,
+  getSheet: () => sheetResolve,
+  answerSheet(v){ const r = sheetResolve; sheetResolve = null; if(r) r.res(v); },
+  sheetOpen: () => !document.querySelector('#sheet').classList.contains('hidden'),
+  sheetButtons: () => document.querySelector('#sheetactions').children.slice(),
+  fundsOpen: () => !!fundCtx && !fundCtx.settled,
+  fundsInfo: () => fundCtx ? { need: fundCtx.need, p: fundCtx.p.id } : null,
+  fundApply: (kind, i) => { if(fundCtx) fundCtx.apply(kind, i); },
+  fundPay: () => { if(fundCtx) fundCtx.finish('paid'); },
+  fundGiveUp: () => { if(fundCtx) fundCtx.finish('bankrupt'); },
+  fundOptions(){ if(!fundCtx) return []; const p = fundCtx.p, out = [];
+    ownedBy(p).forEach(i => {
+      if(!canSell(p, i)) out.push({ kind: 'sell', i });
+      else if(!canMortgage(p, i)) out.push({ kind: 'mort', i });
+    });
+    return out; },
+  charge,
+  fitTileLabels,
+  fitInfo(){ return TILES.map((t, i) => { const r = tileEls[i]; return r && r.nm ? { i, text: r.nm.textContent, size: parseFloat(r.nm.style.fontSize) || 0, tileW: r.el.clientWidth } : null; }); },
+  actionButtons(){ const bar = document.querySelector('#actionbar'); return bar.children.map(b => ({ label: b.textContent, act: b.dataset.act })); },
+  SND,
+  SETTINGS,
+  HC_VERSION,
+  keepAwake,
+  audioStarts: () => globalThis.__audioStarts(),
+  vibes: () => globalThis.__vibes.slice(),
+  wake: () => Object.assign({}, globalThis.__wake),
+  fxNodes: () => document.querySelector('#fx').children.length,
+  fxShake, fxConfetti,
+  boardEl: () => document.querySelector('#boardwrap'),
+  portfolioHTML, portfolioScreen, cycleDeck, openPortfolio(){ portfolioScreen(); },
+  deedTop: () => Object.assign({}, portfolioTop),
+  setDeedTop(k, v){ portfolioTop[k] = v; },
+  sheetBody: () => document.querySelector('#sheetbody').innerHTML,
+  propIndexes(t){ return TILES.map((x,i) => x.t === t ? i : -1).filter(i => i >= 0); }
+};
+`;
+vm.runInThisContext(script + epilogue, { filename: 'harbor-city-game.js' });
+
+const h = globalThis.__h;
+let failures = [];
+const mk = n => [...Array(n)].map((_, i) => ({ name: 'P' + i, human: false }));
+
+function audit(tag, s) {
+  s.players.forEach(p => {
+    if (Number.isNaN(p.cash) || p.cash < 0) failures.push(`${tag}: bad cash for ${p.name}: ${p.cash}`);
+    if (p.pos < 0 || p.pos > 39) failures.push(`${tag}: bad pos for ${p.name}: ${p.pos}`);
+    if (!p.piece) failures.push(`${tag}: player without a piece`);
+  });
+  s.owner.forEach((o, i) => { if (o !== null && !s.players.some(p => p.id === o)) failures.push(`${tag}: owner ${o} at ${i} invalid`); });
+  s.houses.forEach((n, i) => {
+    if (n < 0 || n > 5) failures.push(`${tag}: houses ${n} at ${i}`);
+    if (n > 0 && s.owner[i] === null) failures.push(`${tag}: buildings on unowned ${i}`);
+  });
+}
+
+async function pump(tag, maxTicks) {
+  let ticks = 0;
+  const deadline = Date.now() + 20000;
+  while (ticks++ < maxTicks && Date.now() < deadline) {
+    await new Promise(r => realSetTimeout(r, 4));
+    const s = h.getState();
+    if (!s) { failures.push(`${tag}: state lost`); return null; }
+    if (ticks % 25 === 0) audit(tag, s);
+    if (s.over) { audit(tag, s); return s; }
+    if (h.fundsOpen()) {
+      const fi = h.fundsInfo();
+      const holder = s.players[fi.p];
+      if (holder.cash >= fi.need) h.fundPay();
+      else {
+        const opts = h.fundOptions();
+        if (opts.length) h.fundApply(opts[0].kind, opts[0].i);
+        else h.fundGiveUp();
+      }
+      continue;
+    }
+    if (h.getSheet()) { h.answerSheet(true); continue; }
+    if (s.pending === 'roll') h.act('roll');
+    else if (s.pending === 'endturn') h.act('end');
+    else if (s.pending === 'again') h.act(Math.random() < 0.5 ? 'roll' : 'end');
+    else if (s.pending === 'buy') h.act(Math.random() < 0.75 ? 'buy' : 'pass');
+    else if (s.pending === 'jail') h.act(Math.random() < 0.5 ? 'bail' : 'roll');
+  }
+  const st = h.getState();
+  failures.push(`${tag}: did not finish; pending=${st && st.pending} running=${h.isRunning()}`);
+  return st;
+}
+
+async function settingsTest() {
+  const S = h.SETTINGS;
+  if (!S) { failures.push('settings: SETTINGS missing'); return null; }
+  if (h.HC_VERSION !== '0.2.0') failures.push('settings: unexpected version ' + h.HC_VERSION);
+  if (!/^\d+\.\d+\.\d+$/.test(h.HC_VERSION)) failures.push('settings: version is not semver');
+
+  if (S.motion() !== 'full') failures.push('settings: motion should default to full, got ' + S.motion());
+  if (S.calm()) failures.push('settings: calm should default off');
+
+  const fullBefore = h.fxNodes();
+  h.fxConfetti(24);
+  const fullSpawned = h.fxNodes() - fullBefore;
+  if (fullSpawned < 20) failures.push('settings: full motion spawned only ' + fullSpawned + ' confetti');
+
+  let shakes = 0;
+  const board = h.boardEl();
+  const realAnimate = board.animate;
+  board.animate = function(){ shakes++; return realAnimate.apply(this, arguments); };
+  h.fxShake(10);
+  if (shakes < 1) failures.push('settings: shake did not animate in full motion');
+
+  if (S.cycleMotion() !== 'calm') failures.push('settings: cycleMotion did not switch to calm');
+  if (!S.calm()) failures.push('settings: calm() false after cycling');
+  try { if (localStorage.getItem('hc.motion') !== 'calm') failures.push('settings: motion not persisted'); } catch(e){}
+
+  shakes = 0;
+  h.fxShake(10);
+  if (shakes !== 0) failures.push('settings: shake still ran in calm motion');
+
+  const calmBefore = h.fxNodes();
+  h.fxConfetti(24);
+  const calmSpawned = h.fxNodes() - calmBefore;
+  if (calmSpawned > 6) failures.push('settings: calm spawned ' + calmSpawned + ' confetti (cap 6)');
+  if (calmSpawned >= fullSpawned) failures.push('settings: calm did not reduce confetti');
+
+  if (S.cycleMotion() !== 'full') failures.push('settings: cycleMotion did not return to full');
+
+  const vibesBefore = h.vibes().length;
+  S.buzz(12);
+  if (h.vibes().length <= vibesBefore) failures.push('settings: haptics did not vibrate');
+  if (S.toggleHaptics() !== false) failures.push('settings: toggleHaptics did not switch off');
+  const afterOff = h.vibes().length;
+  S.buzz(40);
+  if (h.vibes().length !== afterOff) failures.push('settings: haptics still vibrating when off');
+  S.toggleHaptics();
+  try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('settings: haptics not persisted'); } catch(e){}
+
+  const w0 = h.wake();
+  await h.keepAwake(true);
+  const w1 = h.wake();
+  if (w1.requested <= w0.requested) failures.push('settings: wake lock not requested');
+  await h.keepAwake(false);
+  const w2 = h.wake();
+  if (w2.released <= w1.released) failures.push('settings: wake lock not released');
+
+  board.animate = realAnimate;
+  return 'v' + h.HC_VERSION + ', calm caps particles (' + calmSpawned + ' vs ' + fullSpawned +
+    '), shake/haptics/wake lock gated';
+}
+
+async function soundTest() {
+  const s = h.SND;
+  if (!s) { failures.push('sound: SND missing'); return null; }
+  const names = ['click','step','land','slam','stamp','boing','roll','diceStop','cash','lose',
+    'build','demolish','siren','clang','whoosh','paper','fanfare','sad','turnChime','win','coins','coin'];
+  names.forEach(k => { if (typeof s[k] !== 'function') failures.push('sound: missing ' + k); });
+  const base = h.audioStarts();
+  names.forEach(k => { if (typeof s[k] === 'function') s[k](); });
+  const fired = h.audioStarts() - base;
+  if (fired < 40) failures.push('sound: too few voices started (' + fired + ')');
+  s.toggle();
+  const m0 = h.audioStarts();
+  s.slam(); s.cash(); s.roll(); s.siren(); s.clang();
+  if (h.audioStarts() !== m0) failures.push('sound: muted still plays');
+  s.toggle();
+  if (!s.on()) failures.push('sound: did not unmute');
+  if (s.masterGain() < .8) failures.push('level: master gain too low (' + s.masterGain() + ')');
+  const v1 = s.volume();
+  s.level();
+  if (!(s.volume() > v1)) failures.push('level: cycle did not raise volume (' + s.volume() + ')');
+  s.level();
+  s.level();
+  if (Math.abs(s.volume() - v1) > 1e-9) failures.push('level: cycle did not return to start (' + s.volume() + ')');
+  globalThis.__setAudioState('suspended');
+  const rBase = h.audioStarts();
+  s.slam();
+  if (s.state() !== 'running') failures.push('resilience: suspended context not resumed (' + s.state() + ')');
+  if (h.audioStarts() <= rBase) failures.push('resilience: no voice after resume');
+  globalThis.__setAudioState('closed');
+  s.cash();
+  if (s.state() !== 'running') failures.push('resilience: closed context not rebuilt (' + s.state() + ')');
+  if (h.audioStarts() <= 0) failures.push('resilience: no voice on rebuilt context');
+  if (s.musicOn()) failures.push('music: harness should boot muted');
+  const mBase = h.audioStarts();
+  s.musicToggle();
+  const musicVoices = h.audioStarts() - mBase;
+  if (musicVoices < 25) failures.push('music: too few voices (' + musicVoices + ')');
+  if (!s.musicOn()) failures.push('music: toggle did not start it');
+  const shape = [0, 7, 8, 11, 12, 15, 16, 27, 28, 31].map(b => s.section(b)).join(',');
+  if (shape !== 'groove,groove,break,break,build,build,drop,drop,outro,outro') {
+    failures.push('music: unexpected arrangement shape (' + shape + ')');
+  }
+  const dbg = s.debug();
+  if (!dbg.timer) failures.push('music: scheduler not armed');
+  if (!(dbg.run > 0)) failures.push('music: run bus missing (' + dbg.run + ')');
+  if (!(dbg.time > dbg.now)) failures.push('music: cursor not ahead of clock');
+  s.musicToggle();
+  if (s.musicOn()) failures.push('music: toggle did not stop it');
+  const dbg2 = s.debug();
+  if (dbg2.run !== -1) failures.push('music: stopped run bus still live (' + dbg2.run + ')');
+  if (dbg2.timer) failures.push('music: timer survived stop');
+  const g0 = h.audioStarts();
+  h.startGame([{ name: 'You', human: true }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  h.act('roll');
+  await new Promise(r => realSetTimeout(r, 260));
+  const gameVoices = h.audioStarts() - g0;
+  if (gameVoices < 5) failures.push('sound: gameplay made no noise (' + gameVoices + ')');
+  return fired + ' voices across ' + names.length + ' sounds, mute works, ' +
+    musicVoices + ' music voices, ' + gameVoices + ' during a roll';
+}
+
+async function deedDeckTest() {
+  h.startGame([{name:'You', human:true}]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const s = h.getState();
+  const me = s.players[0];
+  [1, 3, 5, 6, 8, 9, 12].forEach(i => { s.owner[i] = me.id; });
+  s.houses[1] = 2;
+  s.houses[3] = 5;
+  s.mortgaged[5] = true;
+  const html = h.portfolioHTML();
+  const decks = (html.match(/class="deck-body"/g) || []).length;
+  if (decks !== 4) failures.push('deeds: expected 4 decks, got ' + decks);
+  if (!/data-top="1"/.test(html)) failures.push('deeds: missing card markup');
+  if (!/2 🏠/.test(html)) failures.push('deeds: house badge missing');
+  if (!/HOTEL/.test(html)) failures.push('deeds: hotel badge missing');
+  if (!/MORTGAGED/.test(html)) failures.push('deeds: mortgage badge missing');
+  const before = h.deedTop();
+  if (before['g:brown'] !== 3) failures.push('deeds: brown top should default to last tile, got ' + before['g:brown']);
+  h.setDeedTop('g:brown', 1);
+  const h2 = h.portfolioHTML();
+  const brownDeck = h2.split('data-deck="g:brown"')[1].split('<div class="deck"')[0];
+  const tops = [...brownDeck.matchAll(/top:(\d+)px/g)].map(m => Number(m[1]));
+  if (tops.join(',') !== '0,40') failures.push('deeds: brown offsets ' + tops.join(','));
+  h.cycleDeck('g:brown', 1);
+  if (h.deedTop()['g:brown'] !== 3) failures.push('deeds: swipe forward -> ' + h.deedTop()['g:brown']);
+  h.cycleDeck('g:brown', 1);
+  if (h.deedTop()['g:brown'] !== 1) failures.push('deeds: swipe wraps -> ' + h.deedTop()['g:brown']);
+  h.cycleDeck('g:brown', -1);
+  if (h.deedTop()['g:brown'] !== 3) failures.push('deeds: swipe back -> ' + h.deedTop()['g:brown']);
+  h.cycleDeck('rail', 1);
+  if (h.deedTop()['rail'] !== 5) failures.push('deeds: single-card deck moved -> ' + h.deedTop()['rail']);
+  return decks + ' decks, swipe cycles + wraps, badges ok';
+}
+
+async function runGame(tag, cfg, maxTicks) {
+  h.startGame(cfg);
+  return pump(tag, maxTicks);
+}
+
+async function runFromStartButton(tag, maxTicks) {
+  if (!h.sheetOpen()) { failures.push(`${tag}: setup sheet not open at boot`); return null; }
+  const btns = h.sheetButtons();
+  const start = btns.find(b => /Start game/.test(b.textContent || ''));
+  if (!start) {
+    failures.push(`${tag}: no Start game button; buttons=${JSON.stringify(btns.map(b => b.textContent))}`);
+    return null;
+  }
+  start.onclick();
+  await new Promise(r => realSetTimeout(r, 30));
+  if (!h.isRunning()) { failures.push(`${tag}: pressing Start game did not begin the game`); return null; }
+  if (h.sheetOpen()) failures.push(`${tag}: setup sheet still open after Start`);
+  const actions = h.actionButtons();
+  if (!actions.length) failures.push(`${tag}: empty action bar after start`);
+  const roll = actions.find(a => a.act === 'roll');
+  if (!roll) failures.push(`${tag}: no roll button on first human turn; actions=${JSON.stringify(actions)}`);
+  audit(tag, h.getState());
+  return pump(tag, maxTicks);
+}
+
+async function doublesTest() {
+  const realRandom = Math.random;
+  Math.random = () => 0.5;
+  try {
+    h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+    let ticks = 0;
+    let atAgain = false;
+    while (ticks++ < 6000) {
+      await new Promise(r => realSetTimeout(r, 4));
+      const st = h.getState();
+      if (!st || !h.isRunning() || st.over) break;
+      if (h.getSheet()) { h.answerSheet(true); continue; }
+      if (st.pending === 'again') { atAgain = true; break; }
+      if (st.pending === 'roll') h.act('roll');
+      else if (st.pending === 'buy') h.act('pass');
+      else if (st.pending === 'endturn') h.act('end');
+    }
+    if (!atAgain) { failures.push('doubles: never reached the roll-again state'); return; }
+    const btns = h.actionButtons();
+    const againBtn = btns.find(b => b.act === 'roll');
+    if (!againBtn) failures.push('doubles: no roll-again button; actions=' + JSON.stringify(btns));
+    else if (!/again/i.test(againBtn.label)) failures.push('doubles: roll button label wrong: ' + againBtn.label);
+
+    const before = h.getState().players[0].pos;
+    h.act('roll');
+    let waited = 0;
+    while (waited < 400 && h.getState().players[0].pos === before) {
+      await new Promise(r => realSetTimeout(r, 20));
+      waited += 20;
+    }
+    const after = h.getState().players[0].pos;
+    if (after === before) failures.push(`doubles: tapping Roll again did nothing (pos stayed ${before}, pending=${h.getState().pending})`);
+    else console.log(`doubles: re-roll worked, token moved ${before} -> ${after}`);
+  } finally {
+    Math.random = realRandom;
+  }
+}
+
+async function fitTest() {
+  h.startGame([{ name: 'A', human: false }, { name: 'B', human: false }]);
+  await new Promise(r => realSetTimeout(r, 20));
+  const infos = h.fitInfo().filter(Boolean);
+  if (infos.length < 20) { failures.push('fit: too few label tiles read back: ' + infos.length); }
+  let worst = 0;
+  infos.forEach(info => {
+    if (!info.text || info.i % 10 === 0) return;
+    const longest = info.text.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '');
+    const widthAtSize = longest.length * 0.56 * info.size;
+    const avail = info.tileW - 2.5;
+    if (info.size <= 0) failures.push(`fit: no size set for tile ${info.i} (${info.text})`);
+    if (widthAtSize > avail + 0.6) failures.push(`fit: "${info.text}" overflows at ${info.size}px (need <= ${avail.toFixed(1)}, got ${widthAtSize.toFixed(1)})`);
+    worst = Math.max(worst, widthAtSize / avail);
+  });
+  const sizes = infos.filter(i => i.text && i.i % 10 !== 0).map(i => i.size);
+  console.log('fit: ' + sizes.length + ' labels, smallest=' + Math.min(...sizes).toFixed(2) +
+    'px, largest=' + Math.max(...sizes).toFixed(2) + 'px, widest fill=' + worst.toFixed(2) + ' of available');
+}
+
+async function housesTest() {
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 20));
+  const st = h.getState();
+  const me = st.players[0];
+  st.owner[1] = 0; st.owner[3] = 0;
+  st.houses[1] = 3; st.houses[3] = 3;
+  me.cash = 60;
+
+  const pending = h.charge(me, null, 240, 'test rent');
+  let waited = 0;
+  while (waited < 500 && !h.fundsOpen()) {
+    await new Promise(r => realSetTimeout(r, 10));
+    waited += 10;
+  }
+  if (!h.fundsOpen()) { failures.push('houses: no raise-funds screen for a short human player'); return; }
+  if (st.houses[1] !== 3 || st.houses[3] !== 3) {
+    failures.push(`houses: buildings were sold without asking (got ${st.houses[1]} / ${st.houses[3]})`);
+  }
+
+  const opts = h.fundOptions();
+  if (!opts.length) { failures.push('houses: raise-funds screen offered nothing to sell'); return; }
+  const target = opts[0];
+  if (target.kind !== 'sell') failures.push('houses: first option should be selling a house, got ' + target.kind);
+  h.fundApply(target.kind, target.i);
+  await new Promise(r => realSetTimeout(r, 20));
+  const afterOne = st.houses[target.i];
+  if (afterOne !== 2) failures.push(`houses: one sell should leave 2 houses on tile ${target.i}, got ${afterOne}`);
+  if (st.houses[target.i === 1 ? 3 : 1] !== 3) failures.push('houses: selling one deed disturbed the other');
+
+  let guard = 0;
+  while (h.fundsOpen() && guard++ < 60) {
+    const fi = h.fundsInfo();
+    if (me.cash >= fi.need) { h.fundPay(); break; }
+    const o = h.fundOptions();
+    if (!o.length) { h.fundGiveUp(); break; }
+    h.fundApply(o[0].kind, o[0].i);
+    await new Promise(r => realSetTimeout(r, 10));
+  }
+  await Promise.race([pending, new Promise(r => realSetTimeout(r, 200))]);
+  if (me.cash < 0) failures.push('houses: negative cash after liquidation');
+  if (!st.log.some(l => l.indexOf('paid') >= 0)) failures.push('houses: debt was never paid after raising funds');
+  if (me.bankrupt) failures.push('houses: player went bankrupt even though assets covered the debt');
+  const housesLeft = st.houses[1] + st.houses[3];
+  console.log(`houses: one sell -> ${afterOne} left on that street, ended with ${housesLeft} buildings total, cash ${moneyStr(me.cash)}, bankrupt=${me.bankrupt}`);
+}
+
+function moneyStr(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+
+async function fxTest() {
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 20));
+  const st = h.getState();
+  const a = st.players[0], b = st.players[1];
+  a.cash = 1000; b.cash = 1000;
+
+  const c0 = h.fxCounts();
+  await h.charge(a, b, 120, 'fx test rent');
+  const c1 = h.fxCounts();
+  if (c1.money <= c0.money) failures.push('fx: paying rent produced no money animation');
+  if (b.cash !== 1120) failures.push('fx: rent did not reach the payee, cash=' + b.cash);
+
+  a.pos = 38;
+  const g0 = h.fxCounts();
+  await h.moveAndLand(a, 2);
+  if (h.fxCounts().go <= g0.go) failures.push('fx: passing GO produced no bonus animation');
+  if (a.cash !== 1080) failures.push('fx: GO salary not paid correctly, cash=' + a.cash + ' (expected 1080)');
+
+  a.pos = 5;
+  const j0 = h.fxCounts();
+  await h.sendToJail(a);
+  if (h.fxCounts().jail <= j0.jail) failures.push('fx: jail produced no animation');
+  if (a.pos !== 10 || !a.inJail) failures.push('fx: jail did not move the token to Detention');
+
+  const k0 = h.fxCounts();
+  await h.drawCard(a, 'f');
+  if (h.fxCounts().card <= k0.card) failures.push('fx: drawing a card produced no card animation');
+
+  const c = h.fxCounts();
+  console.log('fx: money=' + c.money + ' go=' + c.go + ' jail=' + c.jail + ' card=' + c.card + ' burst=' + c.burst + ' turn=' + c.turn);
+}
+
+const mode = process.argv[2] || 'all';
+
+(async () => {
+  let s = null;
+  if (mode === 'all' || mode === 'ui') {
+    s = await runFromStartButton('ui-start', 100000);
+  }
+  if (mode === 'all' || mode === 'fit') {
+    await fitTest();
+  }
+  if (mode === 'all' || mode === 'houses') {
+    await housesTest();
+  }
+  if (mode === 'all' || mode === 'fx') {
+    await fxTest();
+  }
+  if (mode === 'all' || mode === 'cpu') {
+    for (let g = 0; g < 6; g++) {
+      s = await runGame('cpu4#' + g, mk(4), 100000);
+      if (!s) break;
+    }
+    for (let g = 0; g < 3; g++) {
+      s = await runGame('cpu6#' + g, mk(6), 100000);
+      if (!s) break;
+    }
+  }
+  if (mode === 'all' || mode === 'doubles') {
+    await doublesTest();
+  }
+  if (mode === 'all' || mode === 'settings') {
+    const out = await settingsTest();
+    if (out) console.log('settings: ' + out);
+  }
+  if (mode === 'all' || mode === 'sound') {
+    const out = await soundTest();
+    if (out) console.log('sound: ' + out);
+  }
+  if (mode === 'all' || mode === 'deeds') {
+    const out = await deedDeckTest();
+    if (out) console.log('deeds: ' + out);
+  }
+  if (mode === 'all' || mode === 'human') {
+    for (let g = 0; g < 6; g++) {
+      const cfg = mk(3);
+      cfg[0].human = true;
+      s = await runGame('human#' + g, cfg, 100000);
+      if (!s) break;
+    }
+  }
+  if (s) console.log('last game: survivors=' + s.players.filter(p => !p.bankrupt).length + ' round=' + s.round);
+  console.log(failures.length ? 'FAILURES:\n' + [...new Set(failures)].slice(0, 20).join('\n') : 'ALL SIMULATIONS PASSED');
+  process.exit(failures.length ? 1 : 0);
+})();

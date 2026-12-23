@@ -1,0 +1,106 @@
+# Changelog
+
+All notable changes to **Harbor City** (`games/harbor-city/index.html`) are recorded here.
+
+The game is a single self-contained HTML file: the page, stylesheet and script travel together.
+The version below is duplicated in the page's `<meta name="hc-version">` tag and shown in
+**Menu → About**, and `tools/check.mjs` fails the build if the two disagree.
+
+Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
+new player-facing behaviour bumps MINOR, fixes bump PATCH.
+
+## [0.2.0] — 2026-12-23
+
+The first release with a real engineering spine: the game can now be verified automatically,
+and it respects a phone's motion, haptics and screen-time preferences.
+
+### Added
+
+- **Automated verification, checked into the repo.** `tools/harness.js` boots the real game
+  inside a stubbed DOM and Web Audio context and drives complete matches without a browser.
+  It covers board-label fitting, token positioning, the even-build rule, house/hotel accounting,
+  animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
+  CPU games through to bankruptcy, human-turn games, deed-deck grouping and swiping, the music
+  arrangement shape, and AudioContext suspend/close recovery. Previously this lived only in a
+  working session, so a regression could ship with nothing to catch it.
+- **`tools/check.mjs` static checks.** Guards the properties that make a single-file game
+  possible: exactly one `<style>` and one `<script>` block, the script parses under `node --check`,
+  stylesheet braces balance, no external assets or absolute URLs, no `fetch`, no `XMLHttpRequest`,
+  no dynamic `import()`, the mobile head tags are present, the page stays inside a 400 KB budget,
+  and the version in the page matches this changelog.
+- **GitHub Actions workflow** (`.github/workflows/games.yml`) runs both checks on every pull
+  request that touches `games/**` and on pushes to `main`. Two commands, no build step, no
+  toolchain — matching the "no build" promise the game already makes.
+- **Calm motion mode.** The game fires dozens of particles per event; motion-sensitive players
+  had no escape and low-end phones had no ceiling. Calm mode disables screen shake, speed lines,
+  flashes and the siren strobe, caps rain/confetti at 4–6 particles and spark bursts at a third
+  of their count, and turns off the CSS keyframe animations (tile pulse, chip glow, dice land,
+  card flip) through both a `html.calm` class and a `prefers-reduced-motion: reduce` media query,
+  so the operating-system preference is honoured automatically on first launch.
+- **Haptics.** Short vibration patterns on dice, each token step, landing, money changing hands,
+  buying and selling, going to jail, passing GO and bankruptcy — using the platform vibrator
+  where it exists and silently doing nothing where it does not.
+- **Screen wake lock.** A match is pass-and-play on one phone; the screen dimming mid-turn is
+  the most annoying thing that can happen. The lock is taken when a game starts or resumes,
+  released when the game ends, and the browser's own release is handled by re-requesting on
+  return to the tab.
+- **Version stamp** in the page head and an About block in the Menu, so a bug report can say
+  which build it came from.
+- **`tools/` directory** for the verification scripts, and a test mode for the new settings.
+
+### Changed
+
+- **Menu** gained `Motion: full/calm` and `Haptics: on/off`, both persisted to `localStorage`
+  alongside the existing sound, music and volume preferences. The Menu now also reports the
+  build version.
+- **`README.md`** for the game documents the settings, the verification commands and the
+  release process.
+
+### Fixed
+
+- **Music and effects are gated behind the new settings** rather than hard-coded: calm mode
+  short-circuits the effect functions before they spawn any DOM, instead of animating them
+  invisibly, which is what keeps the frame budget honest on older devices.
+
+### Verified
+
+- `node tools/check.mjs` — all static checks pass.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass, including the
+  new `settings` suite: version semver, calm mode caps confetti (6 spawned versus 24), shake
+  suppressed in calm, haptics fire then obey the toggle, wake lock requested and released.
+
+## [0.1.0] — 2026-12-23
+
+First public release, published at <https://gbtiffcloud.github.io/ailg/games/harbor-city/>.
+
+### Added
+
+- **The game.** A mobile-first property trading board game for two to six players, human or
+  computer, sharing one device: a 40-square harbour ring, four transport lines, two utilities,
+  colour groups, houses and hotels, mortgages, trading, Fortune and Civic Fund card decks,
+  detention with bail and release cards, and bankruptcy with asset transfer.
+- **Original setting and assets.** Property names, places, colours, tokens and card text are
+  written for Harbor City; no third-party board game names or artwork are used. Everything is
+  drawn with CSS and emoji, so the file needs no images.
+- **Animation system.** A viewport-wide effect layer with money flying between players, coin
+  rain on GO, board shake, stamp and banner slams, spark bursts, a patrol-car jail sequence with
+  a siren strobe and slamming cell bars, dice panels, card flips, and a token trail.
+- **Procedural audio.** Every effect and the entire music track are synthesised at runtime with
+  the Web Audio API — no audio files, works offline. The music is a 32-bar arrangement at 138 BPM
+  in A minor with groove, breakdown, build and drop sections, echo-delayed stabs, a driving
+  filtered bass and a square-wave arpeggio; game sounds are tuned to the same key so steps,
+  landings and coins sit inside the harmony. A compressor/limiter keeps the mix under 0 dBFS.
+- **Audio resilience.** The engine resumes suspended or interrupted contexts, rebuilds a closed
+  one, keeps a silent source running so the browser does not suspend an idle graph, and a
+  watchdog re-arms the music scheduler if it ever stalls.
+- **Deeds sheet.** Each colour set renders as a vertical deck of trading cards — art strip with
+  a property icon, house/hotel/mortgage badge, full rent table, build and mortgage controls —
+  with the cards under the top card peeking out. Swipe a deck sideways or tap a peeking card to
+  bring it forward.
+- **Persistence.** The match is saved to `localStorage` at the start of each turn and can be
+  resumed.
+- **Publishing.** The page lives at `games/harbor-city/index.html` in this repository and is
+  served by GitHub Pages.
+
+[0.2.0]: https://github.com/gbtiffcloud/ailg/commits/vibe/pac-heroes-975c32/games/harbor-city
+[0.1.0]: https://github.com/gbtiffcloud/ailg/commits/vibe/pac-heroes-975c32/games/harbor-city
