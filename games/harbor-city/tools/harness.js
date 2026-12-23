@@ -572,6 +572,20 @@ async function settingsTest() {
   S.toggleHaptics();
   try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('settings: haptics not persisted'); } catch(e){}
 
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (typeof S.theme !== 'function') { failures.push('settings: SETTINGS.theme missing'); board.animate = realAnimate; return null; }
+  if (S.theme() !== 'auto') failures.push('settings: look should follow the device by default, got ' + S.theme());
+  if (S.resolved() !== 'light') failures.push('settings: no dark media, so the look should resolve light, got ' + S.resolved());
+  if (!meta || meta.content !== '#fffdf7') failures.push('settings: theme-color not matched to the light page, got ' + (meta && meta.content));
+  if (S.cycleTheme() !== 'light') failures.push('settings: cycleTheme did not step auto -> light');
+  if (S.cycleTheme() !== 'dark') failures.push('settings: cycleTheme did not step light -> dark');
+  if (S.resolved() !== 'dark') failures.push('settings: dark look did not resolve');
+  if (!meta || meta.content !== '#152a37') failures.push('settings: theme-color did not follow the dark page, got ' + (meta && meta.content));
+  try { if (localStorage.getItem('hc.theme') !== 'dark') failures.push('settings: look not persisted'); } catch(e){}
+  if (S.cycleTheme() !== 'auto') failures.push('settings: cycleTheme did not wrap back to auto');
+  if (!/html\[data-theme="dark"\]\{[\s\S]*?--paper:#0b1a23/.test(html)) failures.push('settings: dark stylesheet tokens missing');
+  if (!/:root\{[\s\S]*?--paper:#eef1e6/.test(html)) failures.push('settings: light stylesheet tokens missing');
+
   await h.keepAwake(false);
   const w0 = h.wake();
   await h.keepAwake(true);
@@ -583,7 +597,7 @@ async function settingsTest() {
 
   board.animate = realAnimate;
   return 'v' + h.HC_VERSION + ', calm caps particles (' + calmSpawned + ' vs ' + fullSpawned +
-    '), shake/haptics/wake lock gated';
+    '), shake/haptics/wake lock gated, light/dark look synced';
 }
 
 async function soundTest() {
