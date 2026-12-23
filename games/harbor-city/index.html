@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<meta name="hc-version" content="0.4.0">
+<meta name="hc-version" content="0.5.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -2388,14 +2388,14 @@ function fxDeed(idx){
   ], { duration: Math.round((800) * FXT), easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' }));
 }
 
-function fxGoBonus(){
+function fxGoBonus(p){
   SND.fanfare();
   buzz([0, 18, 22, 18, 44]);
   fxRain('🪙', 26);
   fxFlash('#f6d423', .38);
+  if(p) fxMoney('bank', p.id, GO_SALARY);
   const c = fxPoint(0);
   if(c){
-    fxAmount(c, '+' + money(GO_SALARY), false);
     fxRing(c, '#f6d423', 44, 720);
     fxSparks(c, ['#f6d423', '#fff3b8'], 18, 80);
   }
@@ -2601,6 +2601,22 @@ function fundsScreen(p, need, creditor){
     };
     draw();
   });
+}
+
+function fromBank(p, amount){
+  amount = Math.round(amount);
+  if(!(amount > 0)) return 0;
+  p.cash += amount;
+  fxMoney('bank', p.id, amount);
+  return amount;
+}
+
+function toBank(p, amount){
+  amount = Math.round(amount);
+  if(!(amount > 0)) return 0;
+  p.cash -= amount;
+  fxMoney(p.id, 'bank', amount);
+  return amount;
 }
 
 async function charge(p, to, amount, reason){
@@ -2858,7 +2874,7 @@ async function drawCard(p, deckKey){
 async function applyCard(p, card){
   const others = alive().filter(o => o.id !== p.id);
   if(card.kind === 'collect'){
-    p.cash += card.amt;
+    fromBank(p, card.amt);
     log(p.name + ' collected ' + money(card.amt));
   } else if(card.kind === 'pay'){
     await charge(p, null, card.amt, 'card');
@@ -2883,7 +2899,7 @@ async function applyCard(p, card){
     const houses = [...Array(40).keys()].reduce((n, i) => n + (state.owner[i] === p.id ? Math.min(state.houses[i], 4) : 0), 0);
     const hotels = [...Array(40).keys()].reduce((n, i) => n + (state.owner[i] === p.id && state.houses[i] === 5 ? 1 : 0), 0);
     const total = houses * card.amt + hotels * card.hotel;
-    if(card.dir > 0){ p.cash += total; log(p.name + ' received ' + money(total) + ' in repairs'); }
+    if(card.dir > 0){ fromBank(p, total); log(p.name + ' received ' + money(total) + ' in repairs'); }
     else { await charge(p, null, total, 'repairs'); }
   } else if(card.kind === 'each'){
     for(const o of others){
@@ -3320,10 +3336,21 @@ function deedAction(action, i){
     return false;
   }
   render();
-  if(action === 'build'){ fxBurst(i, state.houses[i] === 5 ? '🏨' : '🏠', 2); fxPulseTile(i); }
-  else if(action === 'sell'){ SND.demolish(fxPan(i)); fxBurst(i, '💵', 3); }
-  else if(action === 'mortgage') SND.paper();
-  else if(action === 'unmortgage') SND.cash();
+  if(action === 'build'){
+    fxMoney(p.id, 'bank', houseCost(i));
+    fxBurst(i, state.houses[i] === 5 ? '🏨' : '🏠', 2);
+    fxPulseTile(i);
+  } else if(action === 'sell'){
+    SND.demolish(fxPan(i));
+    fxMoney('bank', p.id, Math.floor(houseCost(i) / 2));
+    fxBurst(i, '💵', 3);
+  } else if(action === 'mortgage'){
+    SND.paper();
+    fxMoney('bank', p.id, Math.floor(TILES[i].price / 2));
+  } else if(action === 'unmortgage'){
+    SND.cash();
+    fxMoney(p.id, 'bank', Math.ceil(TILES[i].price / 2 * 1.1));
+  }
   if(sheetSource === 'tile') tileDetail(i);
   else if(sheetSource === 'portfolio') redrawPortfolio();
   return true;
@@ -3674,6 +3701,8 @@ function executeTrade(me, partner, t){
   partner.cash += cashGive;
   partner.cash -= cashGet;
   me.cash += cashGet;
+  if(cashGive > 0) fxMoney(me.id, partner.id, cashGive);
+  if(cashGet > 0) fxMoney(partner.id, me.id, cashGet);
   t.give.forEach(i => { state.owner[i] = partner.id; });
   t.get.forEach(i => { state.owner[i] = me.id; });
   log(me.name + ' traded with ' + partner.name + ' · gave ' + describeDeeds(t.give) + (cashGive ? ' + ' + money(cashGive) : '') +
