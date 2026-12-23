@@ -69,6 +69,11 @@ frame, shadows and radius. `SETTINGS.applyTheme()` resolves `auto` against
 Changing the look is a repaint, not a rebuild: nothing about the match, the saves or the
 `pending` prompt changes when the theme does.
 
+The board carries the same idea into its furniture: a brass moulding with a deep bevel around the
+frame, a paper sheen across every tile face, a beveled gradient over each colour-group bar instead of a
+flat chip, brass bezels on the four corner crests and the harbour medallion, a compass tick ring behind
+the medallion, roofed house markers, and a warm halo on the square the player to move is standing on.
+
 ## Saves
 
 Four slots, all in `localStorage`, all reachable from **Menu → Saves**:
@@ -122,7 +127,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `settings`.
+`money`, `sound`, `look`, `settings`.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
@@ -133,8 +138,9 @@ leaving the deed with the bank, and no auction reaching a save), the music arran
 (metadata, `pending` clearing, delete, refusing finished games, and the autosave following every turn
 and every close over its one slot), the direction and the geometry of
 every money flow (player to player between the squares they stand on, payer to the board centre,
-centre to the receiver) and the settings gates
-(motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
+centre to the receiver), the look of the sheet (both token sets carrying the same names, no undefined or
+dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests) and the
+settings gates (motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
 
 ## Releases
 
