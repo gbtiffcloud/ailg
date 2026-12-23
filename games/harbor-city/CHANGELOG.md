@@ -9,6 +9,72 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.6.0] — 2026-12-23
+
+Landing on a street nobody owns used to change a line of text at the top of the screen and put two
+buttons in the action bar. Now the deed itself flips up into the middle of the board, carrying the
+rent ladder, the price and a Buy button you can read before you commit.
+
+### Added
+
+- **The deed card.** Landing on an unowned street, line or utility flips a card into the screen from
+  underneath: it arrives edge-on showing the Harbor City back, spins through 360° and lands face up,
+  the group colour glowing around the frame. The front carries the property's symbol and name, its
+  group in the corner, the price, the full rent ladder (with the level you would be paying
+  highlighted), the build and mortgage figures, and a note about what the deed is worth as part of a
+  set — completing a colour, holding both utilities, or adding a line.
+- **The choice lives on the card.** `Skip` and `Buy $60` are on the card itself, so the decision is
+  made where the information is. The buttons stay inert until the flip lands, so a tap meant to
+  hurry the animation along cannot buy a street by accident. Dismissing the card spins it away
+  upwards while the scrim fades.
+- **Priced against your cash.** When you cannot cover the price the Buy button is replaced by a
+  muted `Need $50 more`, which states the shortfall instead of leaving you to work it out, and Skip
+  is the only way on.
+- **`deedRentCells(i, houses)`** is now shared by the deed decks in the portfolio and the new card,
+  so the two cannot drift apart.
+- **`closeOfferCard()`** is called from `resolveAction`, `startGame` and `resumeSnapshot`, so the card
+  can never be left floating over a new match or a loaded save.
+
+### Changed
+
+- While the card is up the action bar shows `Choose on the deed card` instead of a second pair of
+  Buy and Pass buttons, which were previously the only way to answer the prompt and were hidden
+  behind the card anyway. The action-bar pair still appears if the card cannot be drawn at all, so
+  the game is playable on a browser without the Web Animations API.
+
+### Fixed
+
+- **Money left and arrived at the wrong place.** `fxPoint()` treated every number it was given as a
+  board square, but `fxMoney()` was handing it player ids — so a note paid by player 0 flew out of
+  GO, player 1's flew out of Dockside Row, player 2's out of the Civic Fund square, and so on down
+  the bottom edge. Rent, purchases, tax, fees, bail, card money, GO salary and mortgages were all
+  drawn from the wrong square, which read as "money always comes from GO".
+  - `fxPoint(target)` now resolves `'bank'` to the board centre and anything else as a **player**,
+    returning the point of the square that player is standing on.
+  - `fxTilePoint(idx)` is the explicit square lookup, and every caller that meant a square —
+    `fxBurst`, `fxLand`, `fxDeed`, `fxSale`, `fxGoBonus`, `fxJailCar`, `fxJailLand`, the purchase
+    card's ring and the stereo panning of the step, deal, sale and demolition sounds — now uses it.
+    A square is no longer reachable by accident through a player id, or the other way round.
+  - Points carry the square they resolved to, so the checks can assert geometry and not just
+    plumbing.
+- **The amount chip followed the wrong end.** Paying the bank used to print `−$50` at the centre of
+  the board, where the money had just arrived. It now prints `−$50` on the payer as the notes leave
+  them; a payout prints `+$50` on the receiver. The ring at the source is gold when the centre is
+  paying and red when a player is.
+
+### Verified
+
+- `node tools/check.mjs` — passes, version matches this changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass, plus a new `offer`
+  suite: the card exists for an unowned street and carries the name, price, rent ladder and both
+  buttons; the flip has a back face; the action bar no longer repeats the choice; **Buy** hands the
+  deed over and charges exactly the price; **Skip** on a card the player cannot afford leaves the
+  owner empty and the cash untouched; the card closes on every exit.
+- The `money` suite now records the square under each end of every flow with two players standing on
+  tiles 7 and 23: rent draws 7→23 and back 23→7, a tax bill draws 7→centre, a payout and the GO
+  bonus draw centre→7, a fee draws 7→centre. Restoring the old resolver makes it fail with
+  `rent drew 0->1, expected 7->23` — the reported symptom, reproduced and then closed.
+
 ## [0.5.0] — 2026-12-23
 
 Money used to appear from, and vanish to, nowhere in several places. Now every coin in the game

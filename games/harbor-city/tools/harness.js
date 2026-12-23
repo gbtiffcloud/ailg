@@ -183,10 +183,15 @@ const epilogue = `
 ;globalThis.__fx = { money:0, jail:0, go:0, sale:0, card:0, text:0, burst:0, turn:0 };
 const __wrap = (name, fn) => (...a) => { globalThis.__fx[name]++; return fn(...a); };
 globalThis.__moneyFlows = [];
+const __fxPointRaw = fxPoint;
 fxMoney = (function(orig){
   return function(from, to, amount){
+    const a = __fxPointRaw(from), b = __fxPointRaw(to);
     globalThis.__fx.money++;
-    globalThis.__moneyFlows.push({ from: from, to: to, amount: amount });
+    globalThis.__moneyFlows.push({
+      from: from, to: to, amount: amount,
+      fromTile: a ? a.tile : null, toTile: b ? b.tile : null
+    });
     return orig(from, to, amount);
   };
 })(fxMoney);
@@ -229,6 +234,7 @@ fxTurn = __wrap('turn', fxTurn);
   fromBank, toBank, fxGoBonus, charge,
   moneyFlows: () => globalThis.__moneyFlows.slice(),
   clearFlows: () => { globalThis.__moneyFlows.length = 0; },
+  fxPoint, fxTilePoint,
   HC_VERSION,
   keepAwake,
   audioStarts: () => globalThis.__audioStarts(),
@@ -241,7 +247,11 @@ fxTurn = __wrap('turn', fxTurn);
   deedTop: () => Object.assign({}, portfolioTop),
   setDeedTop(k, v){ portfolioTop[k] = v; },
   sheetBody: () => document.querySelector('#sheetbody').innerHTML,
-  propIndexes(t){ return TILES.map((x,i) => x.t === t ? i : -1).filter(i => i >= 0); }
+  propIndexes(t){ return TILES.map((x,i) => x.t === t ? i : -1).filter(i => i >= 0); },
+  offerPurchase,
+  offerCardOpen: () => !!offerCard,
+  offerMarkup: () => (offerCard && offerCard.markup ? offerCard.markup() : ''),
+  closeOfferCard, deedOfferHTML
 };
 `;
 vm.runInThisContext(script + epilogue, { filename: 'harbor-city-game.js' });
@@ -304,6 +314,27 @@ async function moneyTest() {
   const B = st.players[1];
   A.cash = 1500;
   B.cash = 1500;
+  A.pos = 7;
+  B.pos = 23;
+
+  const pa = h.fxPoint(A.id);
+  const ta = h.fxTilePoint(A.pos);
+  if (!pa || !ta) failures.push('money: no point for a player on the board');
+  else {
+    if (pa.tile !== A.pos) failures.push('money: player ' + A.id + ' resolves to tile ' + pa.tile + ', not their own tile ' + A.pos);
+    if (pa.x !== ta.x || pa.y !== ta.y) failures.push('money: a player point is not where that player stands');
+  }
+  const centre = h.fxPoint('bank');
+  if (!centre) failures.push('money: the bank has no point');
+  else if (centre.tile !== null) failures.push('money: the bank resolved to tile ' + centre.tile + ' instead of the board centre');
+
+  const legs = (label, from, to) => {
+    const f = flows();
+    if (!f.length) { failures.push('money: ' + label + ' animated nothing'); return; }
+    if (f[0].fromTile !== from || f[0].toTile !== to) {
+      failures.push('money: ' + label + ' drew ' + f[0].fromTile + '->' + f[0].toTile + ', expected ' + from + '->' + to);
+    }
+  };
 
   h.clearFlows();
   await h.charge(A, B, 100);
@@ -312,7 +343,12 @@ async function moneyTest() {
   else if (f[0].from !== A.id || f[0].to !== B.id || f[0].amount !== 100) {
     failures.push('money: rent flow wrong ' + JSON.stringify(f[0]));
   }
+  legs('rent', A.pos, B.pos);
   if (A.cash !== 1400 || B.cash !== 1600) failures.push('money: rent cash ' + A.cash + '/' + B.cash);
+
+  h.clearFlows();
+  await h.charge(B, A, 30);
+  legs('rent back', B.pos, A.pos);
 
   h.clearFlows();
   await h.charge(A, null, 50);
@@ -321,6 +357,7 @@ async function moneyTest() {
   else if (f[0].from !== A.id || f[0].to !== 'bank' || f[0].amount !== 50) {
     failures.push('money: payment to bank should run player->bank, got ' + JSON.stringify(f[0]));
   }
+  legs('a tax bill', A.pos, null);
 
   h.clearFlows();
   h.fromBank(A, 200);
@@ -328,6 +365,7 @@ async function moneyTest() {
   if (!f.length || f[0].from !== 'bank' || f[0].to !== A.id || f[0].amount !== 200) {
     failures.push('money: bank payout should run bank->player, got ' + JSON.stringify(f[0] || null));
   }
+  legs('a payout', null, A.pos);
 
   h.clearFlows();
   h.toBank(A, 40);
@@ -335,6 +373,7 @@ async function moneyTest() {
   if (!f.length || f[0].from !== A.id || f[0].to !== 'bank' || f[0].amount !== 40) {
     failures.push('money: payment to bank should run player->bank, got ' + JSON.stringify(f[0] || null));
   }
+  legs('a fee', A.pos, null);
 
   h.clearFlows();
   h.fxGoBonus(A);
@@ -342,8 +381,9 @@ async function moneyTest() {
   if (!f.length || f[0].from !== 'bank' || f[0].to !== A.id) {
     failures.push('money: GO bonus should run bank->player, got ' + JSON.stringify(f[0] || null));
   }
+  legs('the GO bonus', null, A.pos);
 
-  return 'rent player->player, bank either way, GO from the centre';
+  return 'rent player<->player at their own tiles, bank flows to and from the centre, GO from the centre';
 }
 
 async function slotsTest() {
@@ -556,6 +596,47 @@ async function deedDeckTest() {
   h.cycleDeck('rail', 1);
   if (h.deedTop()['rail'] !== 5) failures.push('deeds: single-card deck moved -> ' + h.deedTop()['rail']);
   return decks + ' decks, swipe cycles + wraps, badges ok';
+}
+
+async function offerTest() {
+  h.startGame([{ name: 'You', human: true }, { name: 'Cpu', human: false }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  const st = h.getState();
+  const me = st.players[0];
+  me.cash = 500;
+
+  const buying = h.offerPurchase(me, 1);
+  await new Promise(r => realSetTimeout(r, 10));
+  if (!h.offerCardOpen()) { failures.push('offer: no deed card for an unowned street'); return null; }
+  if (st.pending !== 'buy') failures.push('offer: pending should be buy, got ' + st.pending);
+  const card = h.offerMarkup();
+  if (!/Dockside Row/.test(card)) failures.push('offer: card is missing the property name');
+  if (!/\$60/.test(card)) failures.push('offer: card is missing the price');
+  if (!/fxDeedFace back/.test(card)) failures.push('offer: card has no back face to flip from');
+  if (!/data-act="buy"/.test(card)) failures.push('offer: no buy button on the card');
+  if (!/data-act="pass"/.test(card)) failures.push('offer: no skip button on the card');
+  if (!/1 house/.test(card) || !/Hotel/.test(card)) failures.push('offer: rent ladder missing from the card');
+  if (h.actionButtons().some(b => b.act === 'buy')) failures.push('offer: duplicate buy button in the action bar');
+
+  h.act('buy');
+  await Promise.race([buying, new Promise(r => realSetTimeout(r, 300))]);
+  if (st.owner[1] !== me.id) failures.push('offer: buy did not hand over Dockside Row');
+  if (me.cash !== 440) failures.push('offer: buy left cash at ' + me.cash);
+  if (h.offerCardOpen()) failures.push('offer: card stayed open after buying');
+
+  me.cash = 10;
+  const skipping = h.offerPurchase(me, 3);
+  await new Promise(r => realSetTimeout(r, 10));
+  const poor = h.offerMarkup();
+  if (/data-act="buy"/.test(poor)) failures.push('offer: card offers a buy the player cannot pay for');
+  if (!/Need \$50 more/.test(poor)) failures.push('offer: card is missing the shortfall');
+  h.act('pass');
+  await Promise.race([skipping, new Promise(r => realSetTimeout(r, 300))]);
+  if (st.owner[3] !== null) failures.push('offer: skip bought a property anyway');
+  if (me.cash !== 10) failures.push('offer: skip changed the cash to ' + me.cash);
+  if (h.offerCardOpen()) failures.push('offer: card stayed open after skipping');
+
+  return 'flip card carries the deed, buy and skip resolve, a shortfall blocks the buy';
 }
 
 async function runGame(tag, cfg, maxTicks) {
@@ -771,6 +852,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'deeds') {
     const out = await deedDeckTest();
     if (out) console.log('deeds: ' + out);
+  }
+  if (mode === 'all' || mode === 'offer') {
+    const out = await offerTest();
+    if (out) console.log('offer: ' + out);
   }
   if (mode === 'all' || mode === 'human') {
     for (let g = 0; g < 6; g++) {
