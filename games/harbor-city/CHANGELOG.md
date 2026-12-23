@@ -9,6 +9,48 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.10.0] — 2026-12-23
+
+0.9.0 gave the page one palette and a dark look; the board itself was still flat furniture. Tiles were a
+two-stop gradient with a solid colour chip for the group, the corners wore a plain white disc, the
+medallion sat on rings and nothing else, and the frame was a stack of shadows with no depth. This entry
+is the board's own art pass, drawn in CSS with the same tokens so it works in both looks.
+
+### Added
+
+- **A brass moulding on the frame.** `#board` now stacks a brass ring, a `--brass-deep` bevel, the navy
+  and near-black rails and the drop shadow, so the ring reads as moulded rather than outlined.
+- **A paper sheen on every tile.** `.tile` paints a radial highlight (`--tile-sheen`) over its two-tone
+  base, which is nearly transparent in dark so the faces stay flat there on purpose.
+- **A compass tick ring behind the medallion.** `#center:before` draws a `repeating-conic-gradient` of
+  1° ticks every 15°, masked to a ring between 63% and 73% of the centre, tinted with `--rose`.
+- **Brass bezels** on the four corner crests (`.tile.corner > .cico`, on `--brass-2` in light and
+  `--brass` in dark) and around the harbour medallion (`.hc-badge`).
+- **Roofed house markers**: 5px squares with a 1.5px roof radius and a wider 10px hotel.
+- **A halo on the square you stand on**: `.tile.here` keeps its gold inset ring and adds a 12px warm
+  glow, so the live square reads at a glance without moving anything.
+
+### Changed
+
+- **Colour-group bars are beveled, not flat.** `.tile > .bar:after` is now a 160° white-to-black
+  gradient, so every group colour — set inline per tile — picks up a highlight and a shaded edge without
+  any per-group CSS.
+- **`#center` gained a positioning context.** Its tick ring needs `#center:before`, so the centre's
+  stacking is explicit (`z-index:1` on the ring, content above it).
+
+### Verified
+
+- A new harness mode, `look`, audits the sheet as data: both token blocks carry the same names, no
+  `var(--x)` is read that nothing defines (bar the three the script supplies: `--oc`, `--pc`, `--dc`), no
+  token is defined and never read, and the frame moulding, tile sheen, bar bevel, compass ring, brass
+  crest and 5px house markers are all present. `node tools/harness.js look` prints
+  `41 tokens on both looks, board moulding, tile sheen, compass ring, brass crests`.
+- Reverting the sheen, the 160° bevel and the conic ring fails it with
+  `tokens defined but never read: --tile-sheen, --rose`, `tile faces lost the paper sheen`,
+  `group bars lost their bevel` and `centre compass ring missing`; restored, it passes.
+- `check.mjs` passes (311 rules, 179 KB of 400) and the full suite still prints
+  ALL SIMULATIONS PASSED.
+
 ## [0.9.0] — 2026-12-23
 
 The board was a warm harbour and everything around it was not. The ring sat in cream, sea-glass green

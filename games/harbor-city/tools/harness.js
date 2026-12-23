@@ -941,6 +941,46 @@ async function fitTest() {
     'px, largest=' + Math.max(...sizes).toFixed(2) + 'px, widest fill=' + worst.toFixed(2) + ' of available');
 }
 
+async function lookTest() {
+  const sheet = (html.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || '';
+  if (!sheet) { failures.push('look: no stylesheet found'); return null; }
+
+  const defined = new Set();
+  (sheet.match(/--[\w-]+(?=\s*:)/g) || []).forEach(v => defined.add(v));
+  const used = new Set();
+  (sheet.match(/var\(\s*(--[\w-]+)/g) || []).forEach(v => used.add(v.replace(/var\(\s*/, '')));
+  const fromScript = ['--oc', '--pc', '--dc'];
+  const undef = [...used].filter(v => !defined.has(v) && fromScript.indexOf(v) < 0);
+  if (undef.length) failures.push('look: stylesheet reads undefined tokens: ' + undef.join(', '));
+  const dead = [...defined].filter(v => !used.has(v) && fromScript.indexOf(v) < 0);
+  if (dead.length) failures.push('look: tokens defined but never read: ' + dead.join(', '));
+
+  const dark = (sheet.match(/html\[data-theme="dark"\]\{([\s\S]*?)\}/) || [])[1] || '';
+  if (!dark) failures.push('look: no dark token block');
+  const root = (sheet.match(/:root\{([\s\S]*?)\}/) || [])[1] || '';
+  const rootNames = (root.match(/--[\w-]+(?=\s*:)/g) || []);
+  const darkNames = (dark.match(/--[\w-]+(?=\s*:)/g) || []);
+  const missing = rootNames.filter(v => darkNames.indexOf(v) < 0);
+  if (missing.length) failures.push('look: dark theme misses ' + missing.join(', '));
+
+  const frame = (sheet.match(/#board\{[\s\S]*?\}\n/) || [''])[0];
+  ['var(--brass)', 'var(--brass-deep)', 'var(--frame-3)'].forEach(t => {
+    if (frame.indexOf(t) < 0) failures.push('look: board frame lost its ' + t + ' moulding');
+  });
+  const tile = (sheet.match(/\.tile\{[\s\S]*?\}/) || [''])[0];
+  if (tile.indexOf('var(--tile-sheen)') < 0) failures.push('look: tile faces lost the paper sheen');
+  const bar = (sheet.match(/\.tile>\.bar:after\{[\s\S]*?\}/) || [''])[0];
+  if (bar.indexOf('160deg') < 0) failures.push('look: group bars lost their bevel');
+  const compass = (sheet.match(/#center:before\{[\s\S]*?\}/) || [''])[0];
+  if (compass.indexOf('repeating-conic-gradient') < 0) failures.push('look: centre compass ring missing');
+  const crest = (sheet.match(/\.tile\.corner>\.cico\{[\s\S]*?\}/) || [''])[0];
+  if (crest.indexOf('var(--brass-2)') < 0) failures.push('look: corner crest lost its brass bezel');
+  const house = (sheet.match(/\.houses i\{[\s\S]*?\}/) || [''])[0];
+  if (!/width:5px/.test(house)) failures.push('look: house markers shrank below 5px');
+
+  return defined.size + ' tokens on both looks, board moulding, tile sheen, compass ring, brass crests';
+}
+
 async function housesTest() {
   h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
   await new Promise(r => realSetTimeout(r, 20));
@@ -1060,6 +1100,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'slots') {
     const out = await slotsTest();
     if (out) console.log('slots: ' + out);
+  }
+  if (mode === 'all' || mode === 'look') {
+    const out = await lookTest();
+    if (out) console.log('look: ' + out);
   }
   if (mode === 'all' || mode === 'settings') {
     const out = await settingsTest();
