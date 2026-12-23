@@ -330,6 +330,7 @@ async function settingsTest() {
   S.toggleHaptics();
   try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('settings: haptics not persisted'); } catch(e){}
 
+  await h.keepAwake(false);
   const w0 = h.wake();
   await h.keepAwake(true);
   const w1 = h.wake();

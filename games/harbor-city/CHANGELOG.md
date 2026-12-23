@@ -58,6 +58,10 @@ and it respects a phone's motion, haptics and screen-time preferences.
 
 ### Fixed
 
+- **Harness independence.** The new settings suite assumed no wake lock was held when it ran,
+  but an earlier mode in the same process can leave one — CI caught this on the first run
+  (it passed locally, failed in Actions). The suite now releases any existing lock before
+  asserting the request, so it no longer depends on test order or on how a random game ended.
 - **Music and effects are gated behind the new settings** rather than hard-coded: calm mode
   short-circuits the effect functions before they spawn any DOM, instead of animating them
   invisibly, which is what keeps the frame budget honest on older devices.
