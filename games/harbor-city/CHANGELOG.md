@@ -9,6 +9,64 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.11.0] — 2026-12-23
+
+The computers kept to themselves. They bought, they built, they auctioned — and they never once made an
+offer, never lifted a mortgage they had taken, and judged whatever you offered them with a yardstick that
+priced the last street of a colour group at half its price. A player could buy a set out of a computer's
+hand for pocket change, and a computer stuck with a mortgaged deed left it dead for the rest of the match.
+
+This entry gives them a valuation they share and a seat at the trading table.
+
+### Added
+
+- **Computers make offers.** `aiTradeIdeas()` walks the board for the deeds a computer is one or two
+  streets short of, prices what it would gain at `propValue()` against what the other side gives up at
+  `blockValue()`, and builds a deal — a spare deed first, cash only from a clear surplus. `aiFindTrade()`
+  takes the best one, `aiTryTrade()` runs at the start of every computer turn.
+- **Offers reach you.** When the computer's target is the human it sets `state.pending = 'trade'`, puts
+  the offer on the sheet with Accept and Decline (`askSheet`), and the action bar reads *Trade offer on
+  the sheet*. Accept and `executeTrade()` moves the deeds and the cash both ways; decline and the deal is
+  remembered for eight rounds (`tradeMemory`, cleared with every new game) so it is not repeated at you.
+- **`propValue()`** — one valuation for every decision: a deed that completes a colour group is worth
+  2.6× its price, a partner in a group 1.45×, a rival's street 1.15×, a stray 0.9×, mortgages 0.6×, and
+  rails compound at 0.4× per line held.
+- **`blockValue()`** — what a deed is worth to the player *giving it up*: 1.2× price for a street, 1.35×
+  for a line or utility, 0.6× mortgaged. A blocking tile is not worth a buildable set to the player who
+  holds it, and the computer's offer reflects that asymmetry.
+- **Mortgages get lifted.** `aiUnmortgage()` runs before building: when cash is comfortable it lifts the
+  cheapest mortgage first, complete colour groups ahead of the rest, so a mortgaged deed stops being dead
+  money. Computers previously never did this — `canUnmortgage()` was reachable only from the deed UI.
+
+### Changed
+
+- **Computers judge your offers with their own valuation.** `submitTrade()` used a local `tradeValue()`
+  that added half a street's price for completing a set; partners now use `tradeAcceptable()` and
+  `blockValue()`, so the last street of a set costs what it is worth. Fleecing a computer out of a set is
+  no longer cheap.
+- **Trading is a multiplayer move.** In a two-player game a deal can only hand your only rival an asset,
+  so `aiFindTrade()` returns nothing when two players are left: measured over 60 seeded duels, a computer
+  that traded lost ground (31/60 against 35/60 for the old logic, with 27 bankruptcies against 16). With
+  three or more at the table it trades — about four deals a game at four players.
+
+### Verified
+
+- New harness mode **`ai`** drives the whole thing on a constructed board: a set-completing deed is valued
+  above its price, a $300 computer takes it, a $60 computer does not, a stray deed is refused at the
+  reserve, a full set and $900 builds evenly (14 houses) without spending past the reserve, the offer for
+  the street it needs names the right deed and offers cash, `executeTrade()` completes the set, no offer
+  is made out of a built group, a declined offer is remembered and not re-proposed, and the offer opens a
+  sheet that says `Trade offer` with answer buttons.
+- `tools/check.mjs` passes (186 KB of 400, version matches the changelog) and `harness.js all` prints
+  ALL SIMULATIONS PASSED, including four-handed games that now close 4 deals per match.
+- Strength was measured, not assumed: a seeded, byte-identical replay (200 games, alternating seats) put
+  the reworked decisions at parity with the shipped ones — 34/60 wins against 35/60 — while the computer
+  built slightly more (10.1 houses against 9.8) and still never trades in a duel. Earlier drafts that
+  traded in duels, or that bid up to deny a rival at auction, measured clearly worse (25/60 and 23/60) and
+  were reverted. The measurements came from a throwaway probe that seeds `Math.random` per game and
+  alternates seats; `pump()` now yields on `setImmediate` instead of a 4 ms timer, which made those
+  replays byte-identical from run to run (they used to drift by ±8 games per hundred).
+
 ## [0.10.0] — 2026-12-23
 
 0.9.0 gave the page one palette and a dark look; the board itself was still flat furniture. Tiles were a
