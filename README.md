@@ -30,7 +30,21 @@ A second knowledge base (**AI for Web Development & MCP**, 12 modules, 56 chapte
 | `Docs/ARCHITECTURE.md` | C++ systems, data flow, extension guide |
 | `Docs/SETUP.md` | From zero to running the game (written for UE beginners) |
 | `Docs/CONTENT-PIPELINE.md` | How the Drive knowledge base syncs into the game |
+| `games/` | Playable browser games published by GitHub Pages (see [Games](#games)) |
 | `AGENTS.md` | Instructions for coding agents working on this repo |
+
+## Games
+
+Small, self-contained browser games live in `games/` and are served by GitHub Pages. Each one
+is a single HTML file with no build step, carrying its own verification scripts and changelog.
+
+| Game | Play | What it is |
+|---|---|---|
+| **Harbor City** | <https://gbtiffcloud.github.io/ailg/games/harbor-city/> | A mobile-first property trading board game for 2–6 players on one device. Original setting, procedural audio, no dependencies. See [`games/harbor-city/README.md`](games/harbor-city/README.md). |
+| **Pac Heroes** | <https://gbtiffcloud.github.io/ailg/games/pac-heroes/> | Pac-style arcade game. |
+
+Verification for the games runs in CI (`.github/workflows/games.yml`) on any pull request that
+touches `games/**`.
 
 ## Quick start (the short version)
 
