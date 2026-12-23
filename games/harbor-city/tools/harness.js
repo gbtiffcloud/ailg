@@ -182,7 +182,14 @@ const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const epilogue = `
 ;globalThis.__fx = { money:0, jail:0, go:0, sale:0, card:0, text:0, burst:0, turn:0 };
 const __wrap = (name, fn) => (...a) => { globalThis.__fx[name]++; return fn(...a); };
-fxMoney = __wrap('money', fxMoney);
+globalThis.__moneyFlows = [];
+fxMoney = (function(orig){
+  return function(from, to, amount){
+    globalThis.__fx.money++;
+    globalThis.__moneyFlows.push({ from: from, to: to, amount: amount });
+    return orig(from, to, amount);
+  };
+})(fxMoney);
 fxJailCar = __wrap('jail', fxJailCar);
 fxGoBonus = __wrap('go', fxGoBonus);
 fxSale = __wrap('sale', fxSale);
@@ -219,6 +226,9 @@ fxTurn = __wrap('turn', fxTurn);
   SETTINGS,
   slots: { read: slotRead, write: slotWriteAll, save: saveSlot, load: readSlot, del: deleteSlot, defs: SLOT_DEFS },
   saveGame, loadGame,
+  fromBank, toBank, fxGoBonus, charge,
+  moneyFlows: () => globalThis.__moneyFlows.slice(),
+  clearFlows: () => { globalThis.__moneyFlows.length = 0; },
   HC_VERSION,
   keepAwake,
   audioStarts: () => globalThis.__audioStarts(),
@@ -283,6 +293,57 @@ async function pump(tag, maxTicks) {
   const st = h.getState();
   failures.push(`${tag}: did not finish; pending=${st && st.pending} running=${h.isRunning()}`);
   return st;
+}
+
+async function moneyTest() {
+  const flows = () => h.moneyFlows();
+  h.startGame([{ name: 'A', human: true }, { name: 'B', human: true }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  const st = h.getState();
+  const A = st.players[0];
+  const B = st.players[1];
+  A.cash = 1500;
+  B.cash = 1500;
+
+  h.clearFlows();
+  await h.charge(A, B, 100);
+  let f = flows();
+  if (f.length !== 1) failures.push('money: rent made ' + f.length + ' flows, expected 1');
+  else if (f[0].from !== A.id || f[0].to !== B.id || f[0].amount !== 100) {
+    failures.push('money: rent flow wrong ' + JSON.stringify(f[0]));
+  }
+  if (A.cash !== 1400 || B.cash !== 1600) failures.push('money: rent cash ' + A.cash + '/' + B.cash);
+
+  h.clearFlows();
+  await h.charge(A, null, 50);
+  f = flows();
+  if (!f.length) failures.push('money: payment to the bank animated nothing');
+  else if (f[0].from !== A.id || f[0].to !== 'bank' || f[0].amount !== 50) {
+    failures.push('money: payment to bank should run player->bank, got ' + JSON.stringify(f[0]));
+  }
+
+  h.clearFlows();
+  h.fromBank(A, 200);
+  f = flows();
+  if (!f.length || f[0].from !== 'bank' || f[0].to !== A.id || f[0].amount !== 200) {
+    failures.push('money: bank payout should run bank->player, got ' + JSON.stringify(f[0] || null));
+  }
+
+  h.clearFlows();
+  h.toBank(A, 40);
+  f = flows();
+  if (!f.length || f[0].from !== A.id || f[0].to !== 'bank' || f[0].amount !== 40) {
+    failures.push('money: payment to bank should run player->bank, got ' + JSON.stringify(f[0] || null));
+  }
+
+  h.clearFlows();
+  h.fxGoBonus(A);
+  f = flows();
+  if (!f.length || f[0].from !== 'bank' || f[0].to !== A.id) {
+    failures.push('money: GO bonus should run bank->player, got ' + JSON.stringify(f[0] || null));
+  }
+
+  return 'rent player->player, bank either way, GO from the centre';
 }
 
 async function slotsTest() {
@@ -690,6 +751,10 @@ const mode = process.argv[2] || 'all';
   }
   if (mode === 'all' || mode === 'doubles') {
     await doublesTest();
+  }
+  if (mode === 'all' || mode === 'money') {
+    const out = await moneyTest();
+    if (out) console.log('money: ' + out);
   }
   if (mode === 'all' || mode === 'slots') {
     const out = await slotsTest();
