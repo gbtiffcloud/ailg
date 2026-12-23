@@ -173,4 +173,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+const buildStamp = document.getElementById('build-stamp');
+console.log('[pac-heroes] build', buildStamp?.textContent ?? 'unknown');
+
 buildMenu();

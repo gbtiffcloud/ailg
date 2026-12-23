@@ -4,6 +4,9 @@ import { Ghost, Hero } from './entities';
 import { GHOSTS, HeroSpec } from './level';
 
 const WALL_H = 1.15;
+const HERO_SCALE = 1.3;
+const GHOST_SCALE = 1.12;
+const HERO_FOOT_OFFSET = 0.385;
 
 export function worldX(col: number, cols: number): number {
   return col - (cols - 1) / 2;
@@ -84,11 +87,13 @@ export class World {
     this.buildPowerPellets();
 
     this.heroMesh = buildHero(heroSpec);
+    this.heroMesh.scale.setScalar(HERO_SCALE);
     this.scene.add(this.heroMesh);
 
     for (let i = 0; i < 4; i++) {
       const view = new GhostView();
       view.setColor(GHOSTS[i].color);
+      view.group.scale.setScalar(GHOST_SCALE);
       this.ghostViews.push(view);
       this.scene.add(view.group);
     }
@@ -262,7 +267,7 @@ export class World {
     this.lastHeroX = hx;
 
     this.heroMesh.visible = heroAlive && (!invulnerable || Math.floor(this.time * 12) % 2 === 0);
-    this.heroMesh.position.set(hx, 0.42, hz);
+    this.heroMesh.position.set(hx, HERO_FOOT_OFFSET * HERO_SCALE + 0.035, hz);
     if (hero.moving) {
       const target = Math.atan2(-hero.dir.x, -hero.dir.y);
       this.heroMesh.rotation.y = lerpAngle(this.heroMesh.rotation.y, target, 0.25);
