@@ -85,23 +85,24 @@ function walk(rig: HeroRig, t: number): Pose {
   const stride = Math.sin(t * 13);
   const lift = Math.abs(Math.sin(t * 13));
 
-  p.hipL = stride * 0.8;
-  p.hipR = -stride * 0.8;
-  p.kneeL = Math.max(0, -stride) * 0.95;
-  p.kneeR = Math.max(0, stride) * 0.95;
+  p.hipL = stride * 0.95;
+  p.hipR = -stride * 0.95;
+  p.kneeL = Math.max(0, -stride) * 1.15;
+  p.kneeR = Math.max(0, stride) * 1.15;
 
-  p.shoulderL = -stride * 0.7;
-  p.shoulderR = stride * 0.7;
-  p.shoulderLz = 0.2;
-  p.shoulderRz = -0.2;
-  p.elbowL = -0.3 - Math.max(0, stride) * 0.4;
-  p.elbowR = -0.3 - Math.max(0, -stride) * 0.4;
+  p.shoulderL = -stride * 0.95;
+  p.shoulderR = stride * 0.95;
+  p.shoulderLz = 0.14;
+  p.shoulderRz = -0.14;
+  p.elbowL = -0.45 - Math.max(0, stride) * 0.5;
+  p.elbowR = -0.45 - Math.max(0, -stride) * 0.5;
 
-  p.bodyY += lift * 0.018;
-  p.bodyPitch = 0.06 + stride * 0.02;
-  p.bodyRoll = stride * 0.05;
-  p.headX = -0.04 + stride * 0.03;
-  p.capeX = 0.22 + Math.sin(t * 5.5) * 0.07;
+  p.bodyY += lift * 0.022;
+  p.bodyPitch = 0.12;
+  p.bodyRoll = -stride * 0.07;
+  p.headX = -0.06 + stride * 0.03;
+  p.headY = stride * 0.05;
+  p.capeX = 0.26 + Math.sin(t * 5.5) * 0.08;
   return p;
 }
 

@@ -143,6 +143,27 @@ if (mode === 'board') {
   camera.lookAt(heroX, 0.55, heroZ);
   camera.fov = 40;
   camera.updateProjectionMatrix();
+} else if (mode === 'run') {
+  root.children.length = 0;
+  const stage = new THREE.MeshStandardMaterial({ color: 0x1b2848 });
+  addMesh(new THREE.PlaneGeometry(20, 12), stage, { x: 0, y: -0.02, z: 0 }, { x: -Math.PI / 2, y: 0, z: 0 });
+
+  const spec = level.HEROES[Number(process.argv[3] ?? 0)];
+  const phases = 6;
+  for (let i = 0; i < phases; i++) {
+    const rig = characters.buildHero(spec);
+    const t = (i / phases) * (Math.PI * 2) / 11;
+    anim.animateHero(rig, 'walk', t, 1, spec.powerKind);
+    rig.group.scale.setScalar(1.15);
+    rig.group.position.set(-2.9 + i * 1.15, 0.02, 0);
+    rig.group.rotation.y = Math.PI * 0.62;
+    root.add(rig.group);
+  }
+  root.updateMatrixWorld(true);
+  camera.position.set(0, 1.9, 9.6);
+  camera.lookAt(0, 0.75, 0);
+  camera.fov = 44;
+  camera.updateProjectionMatrix();
 } else if (mode === 'cast') {
   root.children.length = 0;
   const stage = new THREE.MeshStandardMaterial({ color: 0x16244d });

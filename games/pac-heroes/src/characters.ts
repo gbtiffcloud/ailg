@@ -90,7 +90,7 @@ function armChain(
   gauntlet: THREE.Material | null,
 ): { shoulder: THREE.Group; elbow: THREE.Group } {
   const shoulder = new THREE.Group();
-  shoulder.position.set(side * 0.175 * scale, 0.66 * scale, 0);
+  shoulder.position.set(side * 0.163 * scale, 0.17 * scale, 0);
   parent.add(shoulder);
 
   const upper = limb(0.048 * scale, 0.11 * scale, mats.suit);
@@ -138,24 +138,24 @@ function legChain(
   hip.position.set(side * 0.076 * scale, 0, 0);
   parent.add(hip);
 
-  const thigh = limb(0.056 * scale, 0.11 * scale, mats.thigh);
-  thigh.position.y = -0.075 * scale;
+  const thigh = limb(0.054 * scale, 0.145 * scale, mats.thigh);
+  thigh.position.y = -0.09 * scale;
   hip.add(thigh);
 
   const knee = new THREE.Group();
-  knee.position.y = -0.16 * scale;
+  knee.position.y = -0.195 * scale;
   hip.add(knee);
 
-  const shin = limb(0.048 * scale, 0.1 * scale, mats.dark);
-  shin.position.y = -0.06 * scale;
+  const shin = limb(0.046 * scale, 0.13 * scale, mats.dark);
+  shin.position.y = -0.075 * scale;
   knee.add(shin);
 
   const boot = plate(0.1 * scale, 0.055 * scale, 0.17 * scale, mats.accent);
-  boot.position.set(0, -0.135 * scale, -0.025 * scale);
+  boot.position.set(0, -0.16 * scale, -0.03 * scale);
   knee.add(boot);
 
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * scale, 0.05 * scale, 0.045 * scale, 14), mats.accent);
-  cuff.position.y = -0.1 * scale;
+  cuff.position.y = -0.125 * scale;
   knee.add(cuff);
 
   return { hip, knee };
@@ -192,7 +192,7 @@ export function buildHero(spec: HeroSpec): HeroRig {
   const mats = { suit, accent, dark, thigh: spec.shape === 'brute' ? skin : dark };
 
   const body = new THREE.Group();
-  body.position.y = 0.34 * scale;
+  body.position.y = 0.4 * scale;
   group.add(body);
 
   const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.108 * scale, 0.095 * scale, 0.085 * scale, 24), dark);
@@ -224,7 +224,7 @@ export function buildHero(spec: HeroSpec): HeroRig {
 
   const head = new THREE.Group();
   head.position.y = 0.238 * scale;
-  head.scale.setScalar(1.3);
+  head.scale.setScalar(1.06);
   body.add(head);
 
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.098 * scale, 32, 24), spec.shape === 'brute' ? skin : suit);
@@ -452,13 +452,13 @@ export function buildHero(spec: HeroSpec): HeroRig {
   }
 
   const aura = new THREE.Mesh(
-    new THREE.TorusGeometry(0.2 * scale, 0.009, 6, 44),
+    new THREE.TorusGeometry(0.16 * scale, 0.005, 5, 40),
     new THREE.MeshStandardMaterial({
       color: spec.accent,
       emissive: new THREE.Color(spec.accent),
-      emissiveIntensity: 1.6,
+      emissiveIntensity: 0.7,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.28,
     }),
   );
   aura.rotation.x = Math.PI / 2;
@@ -479,7 +479,7 @@ export function buildHero(spec: HeroSpec): HeroRig {
     kneeR: hipDefR.knee,
     cape,
     aura,
-    baseBodyY: 0.34 * scale,
+    baseBodyY: 0.4 * scale,
   };
 
   group.userData.rig = rig;
