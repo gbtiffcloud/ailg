@@ -286,7 +286,10 @@ async function pump(tag, maxTicks) {
 async function settingsTest() {
   const S = h.SETTINGS;
   if (!S) { failures.push('settings: SETTINGS missing'); return null; }
-  if (h.HC_VERSION !== '0.2.0') failures.push('settings: unexpected version ' + h.HC_VERSION);
+  const expectedVersion = (html.match(/<meta name="hc-version" content="([^"]+)"/) || [])[1];
+  if (h.HC_VERSION !== expectedVersion) {
+    failures.push('settings: version ' + h.HC_VERSION + ' does not match the meta tag (' + expectedVersion + ')');
+  }
   if (!/^\d+\.\d+\.\d+$/.test(h.HC_VERSION)) failures.push('settings: version is not semver');
 
   if (S.motion() !== 'full') failures.push('settings: motion should default to full, got ' + S.motion());
