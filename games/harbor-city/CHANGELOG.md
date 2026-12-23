@@ -9,6 +9,65 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.9.0] — 2026-12-23
+
+The board was a warm harbour and everything around it was not. The ring sat in cream, sea-glass green
+and brass, while the chrome above and below it was a different design: Tailwind blues on the chips and
+the piece buttons, near-black navy on the settings buttons, a red that belonged to no other colour on the
+page, and a `theme-color` of `#080d16` painting the phone's status bar black over a light game. There
+was one palette, hardcoded, and no way to ask for a dark board on a phone at night. This entry is the
+refit: one set of tokens, two themes, and the chrome brought back onto the board's own colours.
+
+### Added
+
+- **Design tokens.** Every colour, shadow and radius in the sheet is now a custom property on `:root`
+  (`--paper`, `--surface`, `--ink`, `--sea`, `--brass`, `--tile`, `--center`, `--frame`, `--sh-1..3`),
+  with a second set, the same 38 names, on `html[data-theme="dark"]`.
+- **A dark look, and a switch for it.** `SETTINGS.theme()` returns `auto` / `light` / `dark`, defaults
+  to `auto`, and persists to `hc.theme`. `SETTINGS.applyTheme()` resolves `auto` against
+  `prefers-color-scheme`, sets `data-theme` on the document element and repaints
+  `<meta name="theme-color">` (`#fffdf7` or `#152a37`) so the browser chrome follows the board. A
+  `matchMedia` change listener keeps `auto` honest when the OS flips at sunset, and **Menu → Look**
+  cycles the three.
+- **`theme-color` in the head** now ships as the light paper colour instead of `#080d16`, so the very
+  first paint is already right before any script runs.
+
+### Changed
+
+- **The chrome is on the palette.** Chips and piece buttons take the sea green instead of `#1d4ed8`;
+  the settle buttons take ink on paper (inverting themselves in dark); sheets, rows, save rows, deed
+  cards and inputs all sit on `--surface` with the shared shadow scale. The card sheet and the win
+  banner carry a 3px brass rule along the top, the same brass as the board frame.
+- **Small type got bigger.** Tile labels cap at 7.4px (6.4px with an icon) instead of 6.6 / 5.6, corner
+  labels at 6.6px, the centre status line at `clamp(8.6px,2.5vw,11px)` instead of `7.2/9.6`, deed rent
+  rows at 10.5px, panel body text at 13px. The fitter still shrinks anything too wide to fit.
+- **Player and group colours were retuned** away from the web-default blues and purples, and the pale
+  sky group is a deeper `#79c3da` so the deed card header carries white type.
+- **The deed card header has a real scrim**: a 178° white-to-black gradient over the group colour, so
+  the name reads on every group, pale ones included.
+
+### Fixed
+
+- **Money, gains and losses were washed out on a dark board** — the fx layer now draws on tokens
+  (`--gain`, `--lose`, `--surface`) instead of fixed greens and whites.
+- **The setup sheet used a hardcoded `#16233b`** for seat names, which went invisible in dark; it is a
+  `.seatname` class on `--ink` now.
+
+### Verified
+
+- `tools/harness.js settings` gained the look: default `auto` resolving light with no dark media,
+  `auto → light → dark → auto`, `hc.theme` persisted, `theme-color` repainting `#fffdf7 → #152a37`,
+  and both token blocks present in the sheet. Reverting the dark block or the meta sync fails it with
+  `dark stylesheet tokens missing` / `theme-color did not follow the dark page`.
+- `check.mjs` still passes (310 rules, braces balanced, 178 KB of 400), and the whole suite passes with
+  tile labels now fitting up to 7.40px.
+- Every `var(--x)` in the sheet resolves: the only undefined names are `--oc`, `--pc` and `--dc`, which
+  the script supplies per tile and per player.
+- Body text was measured against its surface. Light theme: ink 14.5:1, ink-2 7.6:1, ink-3 4.9:1 (was
+  3.4:1 on the old `#8d9bb0`), sea 5.9:1, gain 5.1:1. Dark: ink 13.0:1, ink-2 8.8:1, ink-3 5.5:1,
+  sea 6.4:1, gain 7.5:1. Only the red call-to-action gradient and the `--ink-3` on `--surface-2` pairs
+  stay under 4.5:1, both at sizes and weights where the large-text floor applies.
+
 ## [0.8.0] — 2026-12-23
 
 The Autosave said "the start of every turn" and did not do it. `saveGame()` was only ever called from

@@ -17,6 +17,8 @@ to Harbor City.
 - Landing on an unowned deed flips that property's card into the screen — symbol, colour group, price
   and the whole rent ladder on the front — with Buy and Skip on the card itself. Skip it and the deed
   goes to auction at once (see [Auctions](#auctions)).
+- A light and a dark palette, both drawn from one set of CSS custom properties, so the board
+  follows the device theme until you pin one in the menu (see [Settings](#settings)).
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
   so there are no audio files to download and the game works offline.
 - The match saves automatically at the start of each turn, and can be parked in any of three
@@ -52,8 +54,20 @@ Menu (top left) holds the player-facing preferences. All of them persist in `loc
 | Volume | 100% / 135% / 60% | Master level; the mix is limited just under 0 dBFS. |
 | Motion | full / calm | Calm disables shake, flashes, the siren strobe and speed lines, and caps particles. Defaults to calm when the OS asks for reduced motion. |
 | Haptics | on / off | Vibration on dice, steps, money, jail and bankruptcy where the platform supports it. |
+| Look | auto / light / dark | `auto` follows the device's light or dark setting and keeps following it; the other two pin the board. Stored in `hc.theme`. |
 
 A game in progress holds a screen wake lock so the phone does not dim mid-turn.
+
+## Look
+
+Every colour in the sheet is a custom property on `:root`, with a second set on
+`html[data-theme="dark"]`: paper, surfaces, ink, the brass and sea accents, tile faces, the board
+frame, shadows and radius. `SETTINGS.applyTheme()` resolves `auto` against
+`prefers-color-scheme`, writes `data-theme` on the document element, and repaints
+`<meta name="theme-color">` to match so the browser chrome follows the board.
+
+Changing the look is a repaint, not a rebuild: nothing about the match, the saves or the
+`pending` prompt changes when the theme does.
 
 ## Saves
 
@@ -120,7 +134,7 @@ leaving the deed with the bank, and no auction reaching a save), the music arran
 and every close over its one slot), the direction and the geometry of
 every money flow (player to player between the squares they stand on, payer to the board centre,
 centre to the receiver) and the settings gates
-(motion, haptics, wake lock).
+(motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
 
 ## Releases
 
