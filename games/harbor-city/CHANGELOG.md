@@ -9,6 +9,48 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.8.0] — 2026-12-23
+
+The Autosave said "the start of every turn" and did not do it. `saveGame()` was only ever called from
+`startGame()`, so the slot kept the board as it looked before the first roll, and closing the tab
+kept nothing else. It now follows the match, and leaving the page writes it again.
+
+### Added
+
+- **A save on the way out.** `pagehide`, `beforeunload` and a `visibilitychange` to hidden all flush
+  the match into the Autosave (`flushAutoSave()`), so closing the tab, switching apps on a phone or
+  having the page unloaded keeps what has been done. One key — the last autosave is overwritten,
+  never appended — and manual Slots 1–3 are left alone.
+- **`flushAutoSave()`** refuses when no match is running or the match is over, so the setup screen
+  and a finished game cannot write over the save they found.
+
+### Fixed
+
+- **The Autosave only ever held the board before the first roll.** `saveGame()` now runs at the
+  start of every turn in `playTurn()`, as the Saves panel and the README always claimed.
+- **`saveGame()` reports its result** (`true`/`false`) and refuses a finished match, so the flush
+  path and the Saves panel now agree on what "saved" means.
+
+### Changed
+
+- **Close-time autosaves resume mid-turn.** A snapshot is still sanitised — `pending`, `rentMult`,
+  `rentOverride` and `auction` cleared — so no half-finished buy, rent, card or auction prompt can
+  come back. What changed is the resume point: closing mid-turn now keeps everything already bought,
+  paid, sold and mortgaged, and that player rolls again, instead of the turn being lost. The README
+  and the menu note say so.
+
+### Verified
+
+- `node tools/check.mjs` — passes, version matches this changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass, plus an extended
+  `slots` suite: the autosave is rewritten as the match goes on without any close event; a paused
+  human turn is then flushed through `pagehide`, and the same slot comes back with the live round
+  and cash and `pending` cleared; backgrounding the page saves too; no extra slot appears; a finished
+  match leaves the last save untouched. `beforeunload` and `visibilitychange` handlers must both be
+  registered. Deleting the `saveGame()` call from `playTurn()` fails it with *the autosave was never
+  rewritten as the match went on*; deleting the close handlers fails it with *no pagehide handler*
+  and *close saved round 1 instead of 8*.
+
 ## [0.7.0] — 2026-12-23
 
 Passing on a deed used to end the matter: the card spun away and the street sat unowned until
