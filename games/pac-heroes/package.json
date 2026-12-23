@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs",
     "test": "node scripts/prebuild.mjs && node --test tests/game.test.mjs",
     "typecheck": "tsc --noEmit",
-    "validate": "node scripts/validate.mjs"
+    "validate": "node scripts/validate.mjs",
+    "preview": "node scripts/preview.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.160.0",

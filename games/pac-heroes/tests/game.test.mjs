@@ -15,6 +15,8 @@ const { Game } = await import('../scripts/.game.mjs');
 const { Grid } = await import('../scripts/.grid.mjs');
 const { Ghost } = await import('../scripts/.entities.mjs');
 const characters = await import('../scripts/.characters.mjs');
+const anim = await import('../scripts/.anim.mjs');
+const { Vfx } = await import('../scripts/.vfx.mjs');
 const THREE = await import('three');
 const level = await import('../scripts/.level.mjs');
 
@@ -47,8 +49,13 @@ function makeUi(log = {}) {
 
 function makeView() {
   const calls = { pellets: 0, powers: 0, resets: 0 };
+  const events = [];
   return {
     calls,
+    events,
+    emit(event) {
+      events.push(event);
+    },
     resize() {},
     render() {},
     cycleCamera: () => 0,
@@ -607,4 +614,85 @@ test('villain heads can be turned to face the camera', () => {
 
   characters.faceCamera(rig, { x: 0, z: -10 }, 1);
   assert.ok(Math.abs(wrap(rig.head.rotation.y)) < 1e-3, 'a camera in front needs no turn');
+});
+
+test('using a special fires a cast animation event and a banish event', () => {
+  const { game, view } = newGame(0);
+  playable(game);
+  for (const ghost of game.ghosts) {
+    ghost.state = 'active';
+    ghost.place(game.hero.tx, game.hero.ty - 2);
+  }
+  game.powerCharge = level.TUNING.powerMax;
+  game.firePower();
+
+  const cast = view.events.find((e) => e.type === 'cast');
+  assert.ok(cast, 'firing a special must tell the view to play the cast animation');
+  assert.equal(cast.power, 'repulsor');
+
+  assert.ok(
+    view.events.some((e) => e.type === 'banish'),
+    'banished villains must raise an effect at their tile',
+  );
+});
+
+test('death and respawn tell the view to animate the hero', () => {
+  const { game, view } = newGame(1);
+  playable(game);
+  const ghost = game.ghosts[0];
+  ghost.state = 'active';
+  ghost.frightened = false;
+  ghost.place(game.hero.tx, game.hero.ty);
+  run(game, 2);
+
+  assert.ok(view.events.some((e) => e.type === 'death'), 'a lost life plays the death animation');
+  run(game, Math.ceil(level.TUNING.deathTime / DT) + 4);
+  assert.ok(view.events.some((e) => e.type === 'spawn'), 'a respawn plays the spawn animation');
+});
+
+test('every animation clip poses the rig and reports when it is done', () => {
+  for (const heroIndex of [0, 1, 2, 3]) {
+    const rig = characters.buildHero(level.HEROES[heroIndex]);
+    const power = level.HEROES[heroIndex].powerKind;
+
+    anim.animateHero(rig, 'idle', 0.3, 1 / 60, power);
+    const idleShoulder = rig.shoulderL.rotation.z;
+
+    anim.animateHero(rig, 'cast', 0.05, 1 / 60, power);
+    const windup = rig.shoulderL.rotation.x;
+    for (let i = 0; i < 40; i++) anim.animateHero(rig, 'cast', 0.25 + i * 0.01, 1 / 60, power);
+    const strike = rig.shoulderL.rotation.x;
+    assert.notEqual(strike.toFixed(3), windup.toFixed(3), `${level.HEROES[heroIndex].name}'s cast must move its arms`);
+
+    anim.animateHero(rig, 'death', 0.6, 1 / 60, power);
+    assert.ok(Math.abs(rig.body.rotation.y) > 0.4, 'the death clip spins the body');
+
+    for (let i = 0; i < 30; i++) anim.animateHero(rig, 'walk', 0.5 + i * 0.02, 1 / 60, power);
+    assert.ok(Math.abs(rig.hipL.rotation.x) > 0.1, 'the walk clip swings the legs');
+    assert.ok(Math.abs(idleShoulder) > 0);
+  }
+
+  assert.equal(anim.heroClipFinished('cast', 0.1), false);
+  assert.equal(anim.heroClipFinished('cast', 0.7), true);
+  assert.equal(anim.heroClipFinished('eat', 0.3), true);
+  assert.equal(anim.heroClipFinished('walk', 99), false);
+});
+
+test('effects are created, animate and clean themselves up', () => {
+  const parent = new THREE.Group();
+  const vfx = new Vfx(parent);
+
+  vfx.ring({ x: 0, y: 0, z: 0 }, 0x66ccff);
+  vfx.burst({ x: 0, y: 0.7, z: 0 }, 0xff8844, 8, 2);
+  vfx.pillar({ x: 1, y: 0, z: 1 }, 0xffffff);
+  vfx.beam({ x: 0, y: 0.7, z: 0 }, { x: 0, y: 0.7, z: -4 }, 0x99eeff);
+  vfx.frost({ x: 2, y: 0, z: 2 });
+
+  assert.equal(vfx.active, 6, 'frost adds a ring plus its shards');
+  assert.ok(parent.children.length > 0, 'effects must be attached to the scene');
+
+  for (let i = 0; i < 200; i++) vfx.update(1 / 60);
+
+  assert.equal(vfx.active, 0, 'all effects expire');
+  assert.equal(parent.children.length, 0, 'expired effects are removed from the scene');
 });

@@ -38,6 +38,8 @@ await build({
 
 const THREE = await import('three');
 const characters = await import('./.characters.mjs');
+const anim = await import('./.anim.mjs');
+const { Vfx } = await import('./.vfx.mjs');
 const { PALETTE, CAMERA } = await import('./.palette.mjs');
 const { Grid } = await import('./.grid.mjs');
 const level = await import('./.level.mjs');
@@ -141,6 +143,45 @@ if (mode === 'board') {
   camera.lookAt(heroX, 0.55, heroZ);
   camera.fov = 40;
   camera.updateProjectionMatrix();
+} else if (mode === 'cast') {
+  root.children.length = 0;
+  const stage = new THREE.MeshStandardMaterial({ color: 0x16244d });
+  addMesh(new THREE.PlaneGeometry(16, 12), stage, { x: 0, y: -0.02, z: 0 }, { x: -Math.PI / 2, y: 0, z: 0 });
+
+  const vfx = new Vfx(root);
+  const effects = ['repulsor', 'shield', 'thunder', 'smash'];
+
+  level.HEROES.forEach((spec, i) => {
+    const rig = characters.buildHero(spec);
+    for (let f = 0; f < 24; f++) anim.animateHero(rig, 'cast', 0.05 + f * 0.01, 1 / 60, spec.powerKind);
+    rig.group.scale.setScalar(1.5);
+    rig.group.position.set(-3.3 + i * 2.2, 0.02, 0);
+    rig.group.rotation.y = Math.PI;
+    root.add(rig.group);
+
+    const at = { x: -3.3 + i * 2.2, y: 0.05, z: 0 };
+    if (effects[i] === 'repulsor') {
+      vfx.ring(at, 0x9ff6ff, 1.15, 0.5);
+      vfx.burst({ x: at.x, y: 0.8, z: 0 }, 0x9ff6ff, 16, 1.9);
+    } else if (effects[i] === 'shield') {
+      vfx.ring(at, 0x6fa8ff, 1.5, 0.55);
+      vfx.burst({ x: at.x, y: 0.7, z: 0 }, 0x9fc4ff, 12, 2.2);
+    } else if (effects[i] === 'thunder') {
+      vfx.pillar(at, 0xbfe9ff, 1.7, 0.4);
+      vfx.ring(at, 0x8ff0ff, 2.1, 0.6);
+    } else {
+      vfx.ring(at, 0x8ef0a0, 1.7, 0.55);
+      vfx.burst({ x: at.x, y: 0.2, z: 0 }, 0x9dff9d, 18, 2.4);
+    }
+  });
+
+  for (let f = 0; f < 10; f++) vfx.update(1 / 60);
+  root.updateMatrixWorld(true);
+
+  camera.position.set(0, 3.2, 12.5);
+  camera.lookAt(0, 0.85, 0);
+  camera.fov = 58;
+  camera.updateProjectionMatrix();
 } else if (mode === 'faces') {
   root.children.length = 0;
   const floor2 = new THREE.MeshStandardMaterial({ color: 0x16244d });
@@ -208,7 +249,10 @@ for (const child of root.children) {
     if (!pos) return;
     const idx = geo.index;
     const mat = Array.isArray(node.material) ? node.material[0] : node.material;
-    const base = mat.color ?? new THREE.Color(0x888888);
+    let base = mat.color ?? new THREE.Color(0x888888);
+    if (mat.transparent && mat.opacity !== undefined && mat.opacity < 1) {
+      base = base.clone().multiplyScalar(mat.opacity);
+    }
     const em = mat.emissive ?? new THREE.Color(0x000000);
     const emI = mat.emissiveIntensity ?? 1;
     const mw = node.matrixWorld;

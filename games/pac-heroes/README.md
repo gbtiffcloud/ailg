@@ -70,7 +70,10 @@ that pivots on the chaser's position, and a shy one that breaks off when it gets
 | `src/entities.ts` | Grid-locked movement for the hero and the four villain personalities |
 | `src/game.ts` | Rules and state machine: scoring, fright, phases, lives, levels. No rendering |
 | `src/render.ts` | The Three.js stage: instanced maze, pellets, lighting, shadows, three camera rigs |
-| `src/characters.ts` | Character rigs: articulated heroes and villain faces, plus their walk and float poses |
+| `src/characters.ts` | Character rigs: articulated heroes and villain faces, plus their float poses |
+| `src/anim.ts` | Animation clips and state machine: idle, walk, eat, cast, death, spawn |
+| `src/vfx.ts` | Ability effects: shockwaves, sparks, pillars, beams, frost rings |
+| `src/palette.ts` | The single source of truth for colours, lights, camera and scales |
 | `src/input.ts` | Keyboard, swipe, D-pad and toolbar wiring |
 | `src/audio.ts` | WebAudio sound effects, generated - no audio files |
 | `src/main.ts` | DOM shell: menu, HUD, overlays, hero selection |
@@ -113,7 +116,20 @@ with hollow sockets and teeth.
 
 Two things make this read as "solid" rather than flat: a PMREM environment map generated from a procedural room,
 which gives the armour something to reflect, and a shadow-casting key light (1024px on phones, 2048 on desktop)
-with ACES filmic tone mapping.
+with ACES filmic tone mapping. Additive bloom on top makes the neon rims, stone pellets and ability effects glow.
+
+### Animation
+
+Heroes run a clip-based state machine in `src/anim.ts`, not rigid part rotation: idle breathing, a walk cycle
+with counter-swinging arms and a bobbing torso, a chomp on every pellet, a per-hero cast animation (repulsor arms
+thrust forward, shield sweep, hammer raised then slammed, Hulk crouch and pound), a death spin and a spawn rise.
+Clips blend into each other, so state changes never snap.
+
+### Ability effects
+
+`src/vfx.ts` is a small pooled effect system built from the same geometry as everything else: expanding shockwave
+rings, shard bursts with gravity, a light pillar for thunder, beams for the repulsor, and frost rings with shards.
+Every effect expires and disposes itself. All of it is additive glow, so bloom catches it.
 
 If you ever want downloaded GLB characters instead, note the trade: free CC0 humanoid packs (Kenney, Quaternius,
 Kay Lousberg) do not look like Avengers, and no Avengers model is licensed for redistribution. Swapping in generic

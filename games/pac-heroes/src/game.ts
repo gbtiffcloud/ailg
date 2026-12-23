@@ -1,9 +1,18 @@
 import { Grid } from './grid';
 import { Ghost, GhostContext, Hero, makeGhosts } from './entities';
-import { HeroSpec, TUNING, Vec } from './level';
+import { HeroSpec, PowerKind, TUNING, Vec } from './level';
 import { Sfx } from './audio';
 
+export type GameEvent =
+  | { type: 'cast'; power: PowerKind }
+  | { type: 'banish'; index: number; x: number; y: number; color: number }
+  | { type: 'fright'; x: number; y: number }
+  | { type: 'eat' }
+  | { type: 'death' }
+  | { type: 'spawn' };
+
 export interface GameView {
+  emit(event: GameEvent): void;
   resize(): void;
   render(): void;
   cycleCamera(): number;
@@ -170,6 +179,7 @@ export class Game {
     this.powerCharge = 0;
     this.ui.power(0, false);
     this.sfx.power();
+    this.world.emit({ type: 'cast', power: this.spec.powerKind });
     return true;
   }
 
@@ -268,6 +278,7 @@ export class Game {
       this.gainPower(TUNING.powerPerPellet);
       this.chopAlt = !this.chopAlt;
       this.sfx.chomp(this.chopAlt);
+      this.world.emit({ type: 'eat' });
     }
 
     if (this.grid.powers.has(id)) {
@@ -278,6 +289,7 @@ export class Game {
       this.chain = 0;
       this.gainPower(TUNING.powerPerStone);
       this.sfx.power();
+      this.world.emit({ type: 'fright', x: col, y: row });
       for (const ghost of this.ghosts) {
         if (ghost.state === 'active') ghost.reversePending = true;
       }
@@ -296,6 +308,7 @@ export class Game {
     ghost.state = 'dead';
     this.addScore(points);
     this.sfx.banish(this.ghosts.indexOf(ghost));
+    this.world.emit({ type: 'banish', index: this.ghosts.indexOf(ghost), x: ghost.tx, y: ghost.ty, color: ghost.spec.color });
   }
 
   private tickTimers(dt: number): void {
@@ -359,6 +372,7 @@ export class Game {
     this.lives = Math.max(0, this.lives - 1);
     this.ui.lives(this.lives);
     this.sfx.death();
+    this.world.emit({ type: 'death' });
     this.ui.flash();
     this.ui.banner('OUCH!', `${this.spec.name} was caught`);
   }
@@ -408,6 +422,7 @@ export class Game {
     this.ghostMode = 'scatter';
     this.modeTimer = TUNING.modeSchedule[0].time;
     this.ui.fright(false, 0);
+    this.world.emit({ type: 'spawn' });
   }
 
   private resetRound(): void {

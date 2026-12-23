@@ -4,7 +4,13 @@ import { Grid } from './grid';
 import { Ghost, Hero } from './entities';
 import { GHOSTS, HeroSpec } from './level';
 import { CAMERA, PALETTE } from './palette';
-import { buildHero, buildVillain, faceCamera, HeroRig, poseHero, poseVillain, styleVillain, VillainRig } from './characters';
+import { animateHero, HeroAnim, heroClipFinished } from './anim';
+import { Vfx } from './vfx';
+import { PowerKind } from './level';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { buildHero, buildVillain, faceCamera, HeroRig, poseVillain, styleVillain, VillainRig } from './characters';
 
 const WALL_H = PALETTE.wallHeight;
 const HERO_SCALE = PALETTE.heroScale;
@@ -55,6 +61,14 @@ function makeFloorTexture(): THREE.Texture {
   return tex;
 }
 
+export type ViewEvent =
+  | { type: 'cast'; power: PowerKind }
+  | { type: 'banish'; index: number; x: number; y: number; color: number }
+  | { type: 'fright'; x: number; y: number }
+  | { type: 'eat' }
+  | { type: 'death' }
+  | { type: 'spawn' };
+
 export interface PeletHandle {
   mesh: THREE.InstancedMesh;
   hide(index: number): void;
@@ -80,9 +94,18 @@ export class World {
   private time = 0;
   private lastHeroX = 0;
   private snapNext = true;
+  private composer: EffectComposer;
+  private bloom: UnrealBloomPass;
+  private vfx: Vfx;
+  private heroPower: PowerKind;
+  private heroAnim: HeroAnim = 'idle';
+  private heroAnimTime = 0;
+  private heroAlive = true;
+  private composerEnabled = true;
 
   constructor(canvas: HTMLCanvasElement, grid: Grid, heroSpec: HeroSpec) {
     this.grid = grid;
+    this.heroPower = heroSpec.powerKind;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -148,8 +171,73 @@ export class World {
     this.prepareShadows(this.heroRig.group);
     for (const rig of this.villainRigs) this.prepareShadows(rig.group);
 
+    this.vfx = new Vfx(this.scene);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    const size = new THREE.Vector2(window.innerWidth, window.innerHeight);
+    this.bloom = new UnrealBloomPass(size, 0.62, 0.55, 0.82);
+    this.composer.addPass(this.bloom);
+
     this.resize();
   }
+
+  emit(event: ViewEvent): void {
+    const heroic = (anim: HeroAnim, time = 0): void => {
+      this.heroAnim = anim;
+      this.heroAnimTime = time;
+    };
+
+    switch (event.type) {
+      case 'cast': {
+        heroic('cast');
+        const hx = worldX(this.heroTileX, this.grid.cols);
+        const hz = worldZ(this.heroTileY, this.grid.rows);
+        const at = { x: hx, y: 0.05, z: hz };
+        if (event.power === 'repulsor') {
+          this.vfx.ring(at, 0x9ff6ff, 1.15, 0.5);
+          this.vfx.burst({ x: hx, y: 0.8, z: hz }, 0x9ff6ff, 16, 1.9, 0.5);
+          this.vfx.beam({ x: hx, y: 0.75, z: hz }, { x: hx, y: 0.75, z: hz - 3 }, 0x8ff0ff, 0.26);
+        } else if (event.power === 'shield') {
+          this.vfx.ring(at, 0x6fa8ff, 1.5, 0.55);
+          this.vfx.burst({ x: hx, y: 0.7, z: hz }, 0x9fc4ff, 14, 2.2, 0.5);
+        } else if (event.power === 'thunder') {
+          this.vfx.pillar({ x: hx, y: 0.05, z: hz }, 0xbfe9ff, 1.7, 0.4);
+          this.vfx.ring(at, 0x8ff0ff, 2.1, 0.6);
+        } else {
+          this.vfx.ring(at, 0x8ef0a0, 1.7, 0.55);
+          this.vfx.burst({ x: hx, y: 0.2, z: hz }, 0x9dff9d, 18, 2.4, 0.55);
+        }
+        break;
+      }
+      case 'banish':
+        this.vfx.burst(
+          { x: worldX(event.x, this.grid.cols), y: 0.7, z: worldZ(event.y, this.grid.rows) },
+          event.color,
+          12,
+          1.9,
+          0.45,
+        );
+        break;
+      case 'fright':
+        this.vfx.ring({ x: worldX(event.x, this.grid.cols), y: 0.05, z: worldZ(event.y, this.grid.rows) }, 0x4a6bff, 1.8, 0.6);
+        break;
+      case 'eat':
+        if (this.heroAnim === 'idle' || this.heroAnim === 'walk') heroic('eat');
+        break;
+      case 'death':
+        this.heroAlive = false;
+        heroic('death');
+        this.vfx.burst({ x: worldX(this.heroTileX, this.grid.cols), y: 0.7, z: worldZ(this.heroTileY, this.grid.rows) }, 0xff5a3c, 16, 2.2, 0.7);
+        break;
+      case 'spawn':
+        this.heroAlive = true;
+        heroic('spawn');
+        break;
+    }
+  }
+
+  private heroTileX = 0;
+  private heroTileY = 0;
 
   private prepareShadows(root: THREE.Object3D): void {
     root.traverse((child) => {
@@ -367,7 +455,9 @@ export class World {
     if (Math.abs(hx - this.lastHeroX) > 6) this.snapNext = true;
     this.lastHeroX = hx;
 
-    this.heroRig.group.visible = heroAlive && (!invulnerable || Math.floor(this.time * 12) % 2 === 0);
+    this.heroTileX = hero.tx;
+    this.heroTileY = hero.ty;
+    this.heroRig.group.visible = heroAlive && this.heroAlive && (!invulnerable || Math.floor(this.time * 12) % 2 === 0);
     this.heroRig.group.position.set(hx, 0.02, hz);
     this.heroLight.position.set(hx, 1.1, hz);
     this.heroLight.visible = heroAlive;
@@ -455,7 +545,19 @@ export class World {
       stone.rotation.x += dt * 0.7;
     }
 
-    poseHero(this.heroRig, this.time, heroMoving);
+    this.heroAnimTime += dt;
+    const locked = this.heroAnim === 'cast' || this.heroAnim === 'death' || this.heroAnim === 'spawn';
+    if (!locked) {
+      const next: HeroAnim = heroMoving ? 'walk' : 'idle';
+      if (this.heroAnim !== 'eat' || heroClipFinished('eat', this.heroAnimTime)) this.heroAnim = next;
+      if (this.heroAnim === 'eat') this.heroAnimTime = this.heroAnimTime;
+    }
+    if (heroClipFinished(this.heroAnim, this.heroAnimTime)) {
+      this.heroAnim = heroMoving ? 'walk' : 'idle';
+      this.heroAnimTime = 0;
+    }
+    animateHero(this.heroRig, this.heroAnim, this.heroAnimTime, dt, this.heroPower);
+    this.vfx.update(dt);
     this.heroRig.aura.rotation.z += dt * 1.8;
     this.heroRig.aura.scale.setScalar(1 + Math.sin(this.time * 3) * 0.05);
 
@@ -476,10 +578,23 @@ export class World {
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.fitFov();
+    if (this.composer) {
+      this.composer.setSize(w, h);
+      this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    }
   }
 
   render(): void {
-    this.renderer.render(this.scene, this.camera);
+    if (!this.composerEnabled) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    try {
+      this.composer.render();
+    } catch {
+      this.composerEnabled = false;
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }
 

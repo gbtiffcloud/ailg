@@ -5,6 +5,8 @@ const entries = [
   ['src/entities.ts', 'scripts/.entities.mjs'],
   ['src/render.ts', 'scripts/.render.mjs'],
   ['src/characters.ts', 'scripts/.characters.mjs'],
+  ['src/anim.ts', 'scripts/.anim.mjs'],
+  ['src/vfx.ts', 'scripts/.vfx.mjs'],
 ];
 for (const [entryPoints, outfile] of entries) {
   await build({ entryPoints: [entryPoints], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent' });
