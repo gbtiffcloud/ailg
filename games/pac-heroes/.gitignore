@@ -1,0 +1,5 @@
+node_modules/
+dist/
+scripts/.*.mjs
+npm-debug.log*
+.DS_Store

@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#04060e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>PAC-HEROES 3D</title>
+    <style>
+      :root {
+        --ink: #eaf1ff;
+        --dim: #8ea3c8;
+        --neon: #67d4ff;
+        --gold: #ffe9a8;
+        --bg: #04060e;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 30%, #0d1738 0%, #04060e 65%);
+        color: var(--ink);
+        font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+      }
+      canvas#game {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      #flash {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle, rgba(255, 60, 90, 0.55), rgba(255, 0, 40, 0) 65%);
+        opacity: 0;
+      }
+      #flash.on {
+        animation: flash 0.5s ease-out;
+      }
+      @keyframes flash {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+        }
+      }
+      #hud {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 8px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 8px;
+        align-items: start;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        pointer-events: none;
+        background: linear-gradient(180deg, rgba(4, 6, 14, 0.85), rgba(4, 6, 14, 0));
+      }
+      #hud .col {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      #hud .col.mid {
+        align-items: center;
+      }
+      #hud .col.right {
+        align-items: flex-end;
+      }
+      #hud .label {
+        color: var(--dim);
+        font-size: 9px;
+        letter-spacing: 0.18em;
+      }
+      #hud .value {
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: var(--ink);
+        text-shadow: 0 0 12px rgba(103, 212, 255, 0.55);
+      }
+      #lives {
+        display: flex;
+        gap: 5px;
+        height: 12px;
+        align-items: center;
+      }
+      #lives .pip {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--gold);
+        box-shadow: 0 0 10px rgba(255, 233, 168, 0.8);
+      }
+      #fright {
+        width: 96px;
+        height: 6px;
+        border-radius: 99px;
+        background: rgba(120, 150, 220, 0.22);
+        overflow: hidden;
+        margin-top: 2px;
+        border: 1px solid rgba(120, 150, 220, 0.3);
+      }
+      #fright-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #67d4ff, #4a6bff);
+        transition: width 0.12s linear;
+      }
+      #fright.live {
+        border-color: rgba(103, 212, 255, 0.85);
+        box-shadow: 0 0 14px rgba(103, 212, 255, 0.6);
+      }
+      #banner {
+        position: fixed;
+        top: 34%;
+        left: 0;
+        right: 0;
+        text-align: center;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+      #banner.hidden {
+        opacity: 0;
+      }
+      #banner-main {
+        margin: 0;
+        font-size: clamp(22px, 7vw, 44px);
+        letter-spacing: 0.14em;
+        text-shadow: 0 0 24px rgba(103, 212, 255, 0.85), 0 0 60px rgba(74, 107, 255, 0.5);
+      }
+      #banner-sub {
+        margin: 8px 0 0;
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        color: var(--dim);
+        text-transform: uppercase;
+      }
+      #menu,
+      #over,
+      #pause {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: calc(env(safe-area-inset-top, 0px) + 24px) 20px
+          calc(env(safe-area-inset-bottom, 0px) + 24px);
+        text-align: center;
+        background: radial-gradient(circle at 50% 35%, rgba(23, 40, 96, 0.92), rgba(4, 6, 14, 0.97) 70%);
+        backdrop-filter: blur(3px);
+        z-index: 20;
+        overflow-y: auto;
+      }
+      #over,
+      #pause {
+        z-index: 30;
+      }
+      .hidden {
+        display: none !important;
+      }
+      h1.title {
+        margin: 0;
+        font-size: clamp(26px, 9vw, 54px);
+        letter-spacing: 0.1em;
+        line-height: 1.05;
+        text-shadow: 0 0 26px rgba(103, 212, 255, 0.9);
+      }
+      h1.title span {
+        color: var(--gold);
+        text-shadow: 0 0 26px rgba(255, 233, 168, 0.85);
+      }
+      .tagline {
+        margin: 0;
+        max-width: 34ch;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--dim);
+      }
+      #roster {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        width: min(430px, 100%);
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto auto;
+        gap: 2px 8px;
+        align-items: center;
+        padding: 12px;
+        border-radius: 14px;
+        border: 1px solid rgba(120, 150, 220, 0.35);
+        background: linear-gradient(160deg, rgba(20, 30, 66, 0.95), rgba(8, 12, 26, 0.95));
+        color: var(--ink);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      }
+      .hero:active {
+        transform: scale(0.97);
+      }
+      .hero:hover {
+        border-color: var(--accent);
+        box-shadow: 0 0 22px rgba(103, 212, 255, 0.28);
+      }
+      .hero-dot {
+        grid-row: span 2;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--hero);
+        box-shadow: 0 0 16px var(--hero), inset 0 0 8px rgba(255, 255, 255, 0.4);
+      }
+      .hero strong {
+        font-size: 13px;
+        letter-spacing: 0.06em;
+      }
+      .hero em {
+        font-size: 10px;
+        font-style: normal;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        text-transform: uppercase;
+      }
+      .keys {
+        font-size: 10px;
+        line-height: 1.7;
+        letter-spacing: 0.08em;
+        color: var(--dim);
+        max-width: 40ch;
+      }
+      .keys b {
+        color: var(--ink);
+      }
+      .footnote {
+        font-size: 9px;
+        letter-spacing: 0.06em;
+        color: rgba(142, 163, 200, 0.65);
+        max-width: 42ch;
+        line-height: 1.6;
+      }
+      #pad {
+        position: fixed;
+        right: calc(env(safe-area-inset-right, 0px) + 14px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+        display: grid;
+        grid-template-columns: repeat(3, 54px);
+        grid-template-rows: repeat(3, 54px);
+        gap: 6px;
+        z-index: 15;
+        touch-action: none;
+      }
+      #pad button {
+        border: 1px solid rgba(120, 150, 220, 0.4);
+        background: rgba(10, 16, 36, 0.72);
+        color: var(--neon);
+        border-radius: 12px;
+        font-size: 18px;
+        font-family: inherit;
+        backdrop-filter: blur(2px);
+      }
+      #pad button:active {
+        background: rgba(60, 110, 220, 0.6);
+      }
+      #pad [data-dir='up'] {
+        grid-area: 1 / 2;
+      }
+      #pad [data-dir='left'] {
+        grid-area: 2 / 1;
+      }
+      #pad [data-dir='right'] {
+        grid-area: 2 / 3;
+      }
+      #pad [data-dir='down'] {
+        grid-area: 3 / 2;
+      }
+      .toolbar {
+        position: fixed;
+        left: calc(env(safe-area-inset-left, 0px) + 14px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+        display: flex;
+        gap: 8px;
+        z-index: 15;
+      }
+      .toolbar button,
+      .card button {
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(120, 150, 220, 0.4);
+        background: rgba(10, 16, 36, 0.78);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        cursor: pointer;
+      }
+      .toolbar button:active,
+      .card button:active {
+        background: rgba(60, 110, 220, 0.6);
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        padding: 26px 22px;
+        border-radius: 18px;
+        border: 1px solid rgba(120, 150, 220, 0.35);
+        background: linear-gradient(165deg, rgba(18, 28, 62, 0.96), rgba(6, 10, 22, 0.98));
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+        max-width: 380px;
+        width: 100%;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: clamp(16px, 5vw, 22px);
+        letter-spacing: 0.1em;
+      }
+      .card p {
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        color: var(--dim);
+      }
+      .card .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      @media (max-width: 420px) {
+        #pad {
+          grid-template-columns: repeat(3, 48px);
+          grid-template-rows: repeat(3, 48px);
+        }
+      }
+      @media (hover: none) {
+        .keys {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="flash"></div>
+
+    <header id="hud">
+      <div class="col">
+        <span class="label">SCORE</span>
+        <span class="value" id="score">00000</span>
+        <span class="label">BEST <span id="high">00000</span></span>
+      </div>
+      <div class="col mid">
+        <span class="label">LEVEL <span id="level">1</span></span>
+        <div id="fright"><div id="fright-fill"></div></div>
+      </div>
+      <div class="col right">
+        <span class="label">LIVES</span>
+        <div id="lives"></div>
+      </div>
+    </header>
+
+    <div id="banner" class="hidden">
+      <h1 id="banner-main"></h1>
+      <p id="banner-sub"></p>
+    </div>
+
+    <nav id="pad" class="hidden">
+      <button type="button" data-dir="up" aria-label="Up">▲</button>
+      <button type="button" data-dir="left" aria-label="Left">◀</button>
+      <button type="button" data-dir="right" aria-label="Right">▶</button>
+      <button type="button" data-dir="down" aria-label="Down">▼</button>
+    </nav>
+
+    <div class="toolbar" id="tools">
+      <button type="button" data-action="camera">CAM</button>
+      <button type="button" data-action="pause">II</button>
+      <button type="button" id="mute">SOUND ON</button>
+    </div>
+
+    <div id="menu">
+      <h1 class="title">PAC<span>-</span>HEROES <span>3D</span></h1>
+      <p class="tagline">
+        Clear the grid. Eat every energy pellet. Grab an Infinity Stone to turn the tables and banish the
+        villains. Pick your Avenger.
+      </p>
+      <div id="roster"></div>
+      <p class="keys">
+        <b>Swipe</b> or use the D-pad to move &middot; <b>CAM</b> cycles the camera &middot; <b>II</b> pauses
+      </p>
+      <p class="footnote">
+        Unofficial fan project for personal play. Marvel characters are the property of their respective
+        owners; no commercial use.
+      </p>
+    </div>
+
+    <div id="over" class="hidden">
+      <div class="card">
+        <h2 id="over-hero">GAME OVER</h2>
+        <p id="over-score">Score 00000</p>
+        <p id="over-high">Best 00000</p>
+        <div class="row">
+          <button type="button" id="again">PLAY AGAIN</button>
+          <button type="button" id="switch">CHANGE HERO</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause" class="hidden">
+      <div class="card">
+        <h2>PAUSED</h2>
+        <p>Everything is frozen, including the villains.</p>
+        <div class="row">
+          <button type="button" id="resume">RESUME</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /*__BUNDLE__*/
+    </script>
+  </body>
+</html>
