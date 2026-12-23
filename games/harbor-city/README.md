@@ -16,7 +16,8 @@ to Harbor City.
 - Turn-based play with animated token movement around the ring.
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
   so there are no audio files to download and the game works offline.
-- The match saves automatically at the start of each turn and can be resumed.
+- The match saves automatically at the start of each turn, and can be parked in any of three
+  manual save slots (see [Saves](#saves)).
 
 ## Settings
 
@@ -31,6 +32,26 @@ Menu (top left) holds the player-facing preferences. All of them persist in `loc
 | Haptics | on / off | Vibration on dice, steps, money, jail and bankruptcy where the platform supports it. |
 
 A game in progress holds a screen wake lock so the phone does not dim mid-turn.
+
+## Saves
+
+Four slots, all in `localStorage`, all reachable from **Menu → Saves**:
+
+| Slot | Written by | Notes |
+|---|---|---|
+| Autosave | the game, at the start of every turn | what "resume" uses; overwritten silently |
+| Slot 1–3 | you | overwritten only when you tap Save here |
+
+The panel shows each slot's round, how many players are still in, their names and how long ago it
+was written, with **Load**, **Delete** and **Save here**.
+
+A slot is always a snapshot of *the start of a turn*: it is deep-copied with `pending`,
+`rentMult` and `rentOverride` cleared, so loading can never restore a half-finished buy, rent or
+card prompt. Loading replaces the match in progress.
+
+Storage keys: `hc.slots.v1` holds every slot as `{label, meta, snap}`. The older single-key save
+(`harborcity.save.v1`) is migrated into the Autosave slot once at startup and then deleted. If
+storage is unavailable or full, saving reports it with a toast rather than failing silently.
 
 ## Developing
 
@@ -58,12 +79,13 @@ external assets or URLs, no `fetch`), that the script parses, that stylesheet br
 that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
-`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `sound`, `settings`.
+`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `slots`, `sound`, `settings`.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
 full CPU games through to bankruptcy, human-turn games, deed-deck grouping and swipe cycling,
-the music arrangement shape, AudioContext suspend/close recovery, and the settings gates
+the music arrangement shape, AudioContext suspend/close recovery, the save-slot round trip
+(metadata, `pending` clearing, delete, refusing finished games) and the settings gates
 (motion, haptics, wake lock).
 
 ## Releases
