@@ -251,7 +251,18 @@ fxTurn = __wrap('turn', fxTurn);
   offerPurchase,
   offerCardOpen: () => !!offerCard,
   offerMarkup: () => (offerCard && offerCard.markup ? offerCard.markup() : ''),
-  closeOfferCard, deedOfferHTML
+  closeOfferCard, deedOfferHTML,
+  auctionDeed, auctionValue, auctionBidChoices,
+  auctionView(){
+    if(!state.auction) return null;
+    const a = state.auction;
+    return {
+      i: a.i, bid: a.bid, leader: a.leader, turn: a.turn, order: a.order.slice(), out: a.out.slice(),
+      minBid: a.bid > 0 ? a.bid + AUCTION_STEP : AUCTION_OPEN,
+      live: a.order.filter(id => a.out.indexOf(id) < 0)
+    };
+  },
+  auctionAnswer: v => resolveAction(v)
 };
 `;
 vm.runInThisContext(script + epilogue, { filename: 'harbor-city-game.js' });
@@ -298,6 +309,13 @@ async function pump(tag, maxTicks) {
     else if (s.pending === 'endturn') h.act('end');
     else if (s.pending === 'again') h.act(Math.random() < 0.5 ? 'roll' : 'end');
     else if (s.pending === 'buy') h.act(Math.random() < 0.75 ? 'buy' : 'pass');
+    else if (s.pending === 'auction') {
+      const v = h.auctionView();
+      if (!v) { failures.push(`${tag}: auction pending with no auction state`); return s; }
+      const bidder = s.players.find(x => x.id === v.turn);
+      if (bidder && bidder.cash >= v.minBid && Math.random() < 0.55) h.auctionAnswer({ bid: v.minBid });
+      else h.auctionAnswer('withdraw');
+    }
     else if (s.pending === 'jail') h.act(Math.random() < 0.5 ? 'bail' : 'roll');
   }
   const st = h.getState();
@@ -631,12 +649,132 @@ async function offerTest() {
   if (/data-act="buy"/.test(poor)) failures.push('offer: card offers a buy the player cannot pay for');
   if (!/Need \$50 more/.test(poor)) failures.push('offer: card is missing the shortfall');
   h.act('pass');
-  await Promise.race([skipping, new Promise(r => realSetTimeout(r, 300))]);
-  if (st.owner[3] !== null) failures.push('offer: skip bought a property anyway');
-  if (me.cash !== 10) failures.push('offer: skip changed the cash to ' + me.cash);
   if (h.offerCardOpen()) failures.push('offer: card stayed open after skipping');
+  let auctioned = null;
+  for (let w = 0; w < 80 && !auctioned; w++) {
+    await new Promise(r => realSetTimeout(r, 10));
+    auctioned = h.auctionView();
+  }
+  if (!auctioned) failures.push('offer: skipping did not send the deed to auction');
+  else if (auctioned.i !== 3) failures.push('offer: auctioned tile ' + auctioned.i + ' instead of 3');
+  h.auctionAnswer('withdraw');
+  await Promise.race([skipping, new Promise(r => realSetTimeout(r, 2500))]);
+  const cpu = st.players[1];
+  if (st.owner[3] !== cpu.id) failures.push('offer: the computer did not take the skipped deed at auction');
+  if (me.cash !== 10) failures.push('offer: skip changed the cash to ' + me.cash);
+  if (h.sheetOpen()) failures.push('offer: auction sheet left open');
 
-  return 'flip card carries the deed, buy and skip resolve, a shortfall blocks the buy';
+  return 'flip card carries the deed, buy resolves, a shortfall blocks the buy, a skip auctions the deed';
+}
+
+async function auctionTest() {
+  const wait = ms => new Promise(r => realSetTimeout(r, ms));
+  const reset = async (cash, cpuCash) => {
+    h.startGame([{ name: 'You', human: true }, { name: 'Cpu', human: false }]);
+    await wait(40);
+    const st = h.getState();
+    st.players[0].cash = cash;
+    st.players[1].cash = cpuCash;
+    return st;
+  };
+  const openAuction = async (cash, cpuCash) => {
+    const st = await reset(cash, cpuCash);
+    const run = h.offerPurchase(st.players[0], 1);
+    await wait(10);
+    h.act('pass');
+    for (let w = 0; w < 120 && !h.auctionView(); w++) await wait(10);
+    for (let w = 0; w < 120 && !h.sheetOpen(); w++) await wait(10);
+    return { st, run, view: h.auctionView() };
+  };
+
+  // 1. A pass opens an auction, and no bid offered can exceed the bidder's cash.
+  let { st, run, view } = await openAuction(25, 0);
+  let me = st.players[0];
+  if (!view) {
+    failures.push('auction: passing on a deed did not open an auction');
+    return null;
+  }
+  if (view.i !== 1) failures.push('auction: auctioned tile ' + view.i + ' instead of 1');
+  if (view.bid !== 0 || view.leader !== null) failures.push('auction: the opening lot already has a bid');
+  if (h.offerCardOpen()) failures.push('auction: the deed card stayed open over the auction');
+  if (!h.sheetOpen()) failures.push('auction: the bidder was never shown a sheet');
+  const labels = h.sheetButtons().map(b => b.textContent);
+  const bidLabels = labels.filter(t => /^Bid \$/.test(t));
+  if (!bidLabels.length) failures.push('auction: no bid buttons; buttons=' + JSON.stringify(labels));
+  if (!bidLabels.some(t => t === 'Bid $10')) failures.push('auction: no opening bid of $10; buttons=' + JSON.stringify(bidLabels));
+  bidLabels.forEach(t => {
+    const n = Number(String(t).replace(/[^0-9]/g, ''));
+    if (n > me.cash) failures.push('auction: a bid button offers ' + t + ' against $' + me.cash);
+  });
+  if (!labels.some(t => /No bid/.test(t))) failures.push('auction: no way to decline the opening bid');
+
+  // A bid above the bidder's cash is refused, not honoured.
+  h.auctionAnswer({ bid: 9999 });
+  await Promise.race([run, wait(3000)]);
+  if (st.owner[1] !== null) failures.push('auction: an unaffordable bid took the deed');
+  if (me.cash !== 25) failures.push('auction: a refused bid moved cash to ' + me.cash);
+  if (st.auction !== null) failures.push('auction: the auction state outlived the auction');
+  if (st.pending === 'auction') failures.push('auction: the game stayed stuck on the auction prompt');
+  if (h.sheetOpen()) failures.push('auction: the sheet stayed open after the auction');
+
+  // 2. Nobody bids: the deed stays with the bank.
+  ({ st, run, view } = await openAuction(500, 0));
+  me = st.players[0];
+  if (!view) failures.push('auction: no auction for the unsold case');
+  else {
+    h.auctionAnswer('withdraw');
+    await Promise.race([run, wait(3000)]);
+    if (st.owner[1] !== null) failures.push('auction: a deed nobody bid on was sold anyway');
+    if (me.cash !== 500) failures.push('auction: withdrawing on the opening bid moved cash to ' + me.cash);
+    if (st.auction !== null) failures.push('auction: the auction state outlived an unsold lot');
+  }
+
+  // 3. A lone bid at the opening figure wins and pays exactly that.
+  ({ st, run, view } = await openAuction(500, 0));
+  me = st.players[0];
+  if (!view) failures.push('auction: no auction for the lone-bid case');
+  else {
+    h.auctionAnswer({ bid: view.minBid });
+    await Promise.race([run, wait(4000)]);
+    if (st.owner[1] !== me.id) failures.push('auction: the only bid did not take the deed');
+    const paid = 500 - me.cash;
+    if (paid !== view.minBid) failures.push('auction: winning bid charged ' + paid + ' instead of ' + view.minBid);
+    if (!st.log.some(l => /won .* at auction for/.test(l))) failures.push('auction: the win was not logged');
+  }
+
+  // 4. A computer player takes the deed the human withdraws from, within its own valuation.
+  ({ st, run, view } = await openAuction(500, 200));
+  me = st.players[0];
+  const cpu = st.players[1];
+  if (!view) failures.push('auction: no auction with a funded computer player');
+  else {
+    const cap = h.auctionValue(cpu, 1);
+    h.auctionAnswer('withdraw');
+    await Promise.race([run, wait(4000)]);
+    if (st.owner[1] !== cpu.id) failures.push('auction: the computer did not take the deed the human passed on');
+    const paid = 200 - cpu.cash;
+    if (!(paid > 0 && paid <= cap)) failures.push('auction: the computer paid ' + paid + ' against a valuation of ' + cap);
+    if (me.cash !== 500) failures.push('auction: withdrawing cost the human ' + (500 - me.cash));
+  }
+
+  // 5. An auction in flight never reaches a save.
+  ({ st, run, view } = await openAuction(500, 0));
+  if (!view) failures.push('auction: no auction to check the save against');
+  else {
+    if (!st.auction) failures.push('auction: no auction state while bids are open');
+    h.slots.save('s1');
+    const back = h.slots.load('s1');
+    if (!back) failures.push('auction: a save taken during an auction could not be loaded');
+    else {
+      if (back.auction !== null) failures.push('auction: a save kept a live auction');
+      if (back.pending !== null) failures.push('auction: a save kept a live prompt');
+    }
+    h.slots.del('s1');
+    h.auctionAnswer('withdraw');
+    await Promise.race([run, wait(3000)]);
+  }
+
+  return 'a pass auctions the deed, bids stay inside cash, the last bidder pays, an empty auction leaves the deed with the bank, saves carry no auction';
 }
 
 async function runGame(tag, cfg, maxTicks) {
@@ -680,6 +818,7 @@ async function doublesTest() {
       if (st.pending === 'roll') h.act('roll');
       else if (st.pending === 'buy') h.act('pass');
       else if (st.pending === 'endturn') h.act('end');
+      else if (st.pending === 'auction') h.auctionAnswer('withdraw');
     }
     if (!atAgain) { failures.push('doubles: never reached the roll-again state'); return; }
     const btns = h.actionButtons();
@@ -796,6 +935,7 @@ async function fxTest() {
   if (h.fxCounts().jail <= j0.jail) failures.push('fx: jail produced no animation');
   if (a.pos !== 10 || !a.inJail) failures.push('fx: jail did not move the token to Detention');
 
+  st.owner.fill(b.id);
   const k0 = h.fxCounts();
   await h.drawCard(a, 'f');
   if (h.fxCounts().card <= k0.card) failures.push('fx: drawing a card produced no card animation');
@@ -856,6 +996,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'offer') {
     const out = await offerTest();
     if (out) console.log('offer: ' + out);
+  }
+  if (mode === 'all' || mode === 'auction') {
+    const out = await auctionTest();
+    if (out) console.log('auction: ' + out);
   }
   if (mode === 'all' || mode === 'human') {
     for (let g = 0; g < 6; g++) {
