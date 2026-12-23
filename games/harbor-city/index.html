@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<meta name="hc-version" content="0.3.0">
+<meta name="hc-version" content="0.4.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -203,6 +203,18 @@ body{display:flex;justify-content:center;background:
   box-shadow:0 1px 0 rgba(0,0,0,.06)}
 .deed-btn:disabled{opacity:.3}
 .deed-price{margin-left:auto;font-size:11px;font-weight:900;color:#8d9bb0;letter-spacing:.04em}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:15px;background:#f7f4e9;
+  margin-bottom:8px;box-shadow:inset 0 0 0 1px rgba(20,40,70,.05)}
+.srow.empty{background:#fbfaf3;box-shadow:none;border:1px dashed #ddd5c2}
+.smeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.smeta b{font-size:12.5px;font-weight:900;color:#1b2430}
+.smeta span{font-size:10.5px;color:#5a6b85;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smeta i{font-size:9.5px;font-style:normal;font-weight:800;color:#9aa9c0;letter-spacing:.02em}
+.sacts{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+.sbtn{min-height:30px;min-width:74px;padding:0 10px;border-radius:9px;border:0;background:#1b2430;color:#fff;
+  font-family:inherit;font-size:11px;font-weight:900;line-height:1}
+.sbtn.ghost{background:#ece7d8;color:#22334d}
+.sbtn:disabled{opacity:.35}
 .ptile{display:flex;align-items:center;gap:8px;padding:8px;border-radius:15px;background:#f7f4e9;margin-bottom:7px}
 .ptile .meta{flex:1;min-width:0}
 .ptile .meta b{display:block;font-size:12px;color:#1b2430}
@@ -578,30 +590,106 @@ function newState(cfg, rounds){
   };
 }
 
-function saveGame(){
+const SLOT_KEY = 'hc.slots.v1';
+const SLOT_DEFS = [
+  {id:'auto', label:'Autosave', auto:true},
+  {id:'s1', label:'Slot 1'},
+  {id:'s2', label:'Slot 2'},
+  {id:'s3', label:'Slot 3'}
+];
+
+function slotRead(){
   try{
-    const snap = JSON.parse(JSON.stringify(state));
-    snap.pending = null;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(snap));
-  }catch(e){}
+    const raw = localStorage.getItem(SLOT_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  }catch(e){ return {}; }
+}
+
+function slotWriteAll(all){
+  try{ localStorage.setItem(SLOT_KEY, JSON.stringify(all)); return true; }
+  catch(e){ return false; }
+}
+
+function snapshotOf(){
+  const snap = JSON.parse(JSON.stringify(state));
+  snap.pending = null;
+  snap.rentMult = 1;
+  snap.rentOverride = null;
+  return snap;
+}
+
+function slotSummary(snap){
+  const alive = snap.players.filter(p => !p.bankrupt);
+  return {
+    savedAt: Date.now(),
+    round: snap.round,
+    turn: snap.turn,
+    players: alive.map(p => p.name),
+    humans: alive.filter(p => p.human).length,
+    alive: alive.length,
+    worth: alive.reduce((sum, p) => sum + p.cash, 0)
+  };
+}
+
+function saveSlot(id, label){
+  if(!state || state.over) return false;
+  const all = slotRead();
+  const snap = snapshotOf();
+  all[id] = {label: label || id, meta: slotSummary(snap), snap: snap};
+  return slotWriteAll(all);
+}
+
+function readSlot(id){
+  const e = slotRead()[id];
+  if(!e || !e.snap || !Array.isArray(e.snap.players) || e.snap.over) return null;
+  const snap = JSON.parse(JSON.stringify(e.snap));
+  snap.pending = null;
+  snap.rentMult = 1;
+  snap.rentOverride = null;
+  return snap;
+}
+
+function slotMeta(id){
+  const e = slotRead()[id];
+  return e && e.meta ? e.meta : null;
+}
+
+function deleteSlot(id){
+  const all = slotRead();
+  if(!all[id]) return false;
+  delete all[id];
+  return slotWriteAll(all);
+}
+
+function saveGame(){
+  if(!state) return;
+  saveSlot('auto', 'Autosave');
 }
 
 function loadGame(){
-  try{
-    const raw = localStorage.getItem(SAVE_KEY);
-    if(!raw) return null;
-    const s = JSON.parse(raw);
-    if(!s || !s.players || s.over) return null;
-    s.pending = null;
-    s.rentMult = 1;
-    s.rentOverride = null;
-    return s;
-  }catch(e){ return null; }
+  return readSlot('auto');
 }
 
 function clearSave(){
-  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  deleteSlot('auto');
 }
+
+(function migrateLegacySave(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return;
+    const all = slotRead();
+    if(!all.auto){
+      const snap = JSON.parse(raw);
+      if(snap && Array.isArray(snap.players) && !snap.over){
+        all.auto = {label:'Autosave', meta: slotSummary(snap), snap: snap};
+        slotWriteAll(all);
+      }
+    }
+    localStorage.removeItem(SAVE_KEY);
+  }catch(e){}
+})();
 
 function wait(){
   return new Promise(res => { waiter = {res, gen}; });
@@ -3024,9 +3112,8 @@ function startGame(cfg){
   gameLoop();
 }
 
-function resumeGame(){
-  const snap = loadGame();
-  if(!snap){ toast('No saved game'); return; }
+function resumeSnapshot(snap){
+  if(!snap){ toast('That slot is empty'); return; }
   closeSheet();
   waiter = null;
   gen++;
@@ -3037,6 +3124,12 @@ function resumeGame(){
   render();
   log('Resumed · ' + cur().name + ' to play');
   gameLoop();
+}
+
+function resumeGame(){
+  const snap = loadGame();
+  if(!snap){ toast('No saved game'); return; }
+  resumeSnapshot(snap);
 }
 
 function setupScreen(){
@@ -3441,6 +3534,26 @@ $('#sheet').addEventListener('click', e => {
   }
   const deedEl = e.target.closest('[data-deed]');
   if(deedEl){ deedAction(deedEl.dataset.deed, Number(deedEl.dataset.i)); return; }
+  const slotEl = e.target.closest('[data-slot]');
+  if(slotEl){
+    const id = slotEl.dataset.slot;
+    const what = slotEl.dataset.do;
+    const def = SLOT_DEFS.filter(d => d.id === id)[0] || {id: id, label: id};
+    if(what === 'save'){
+      if(!state || state.over){ toast('No game in progress'); return; }
+      if(saveSlot(id, def.label)) toast('Saved to ' + def.label);
+      else toast('Could not save — storage is full');
+      if(savesDraw) savesDraw();
+    } else if(what === 'load'){
+      const snap = readSlot(id);
+      if(!snap){ toast('That slot is empty'); return; }
+      resumeSnapshot(snap);
+    } else if(what === 'del'){
+      if(deleteSlot(id)) toast(def.label + ' cleared');
+      if(savesDraw) savesDraw();
+    }
+    return;
+  }
   const topEl = e.target.closest('[data-top]');
   if(topEl && sheetSource === 'portfolio'){
     const deck = topEl.closest('.deck-body');
@@ -3653,6 +3766,49 @@ function toggleHaptics(){
   toast(SETTINGS.toggleHaptics() ? 'Haptics on' : 'Haptics off');
 }
 
+let savesDraw = null;
+
+function relTime(ts){
+  const m = Math.round(Math.max(0, Date.now() - ts) / 60000);
+  if(m < 1) return 'just now';
+  if(m < 60) return m + ' min ago';
+  const h = Math.round(m / 60);
+  if(h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+  const d = Math.round(h / 24);
+  return d + (d === 1 ? ' day ago' : ' days ago');
+}
+
+function savesHTML(){
+  const all = slotRead();
+  const live = !!state && !state.over;
+  return '<p class="note">A slot holds the match from the start of a turn, so loading one never drops you into a half-finished action.</p>' +
+    SLOT_DEFS.map(def => {
+      const e = all[def.id];
+      const m = e && e.meta;
+      const title = def.auto ? 'Autosave' : def.label;
+      const detail = m
+        ? 'Round ' + m.round + ' · ' + m.alive + ' playing · ' + m.players.join(', ')
+        : 'Empty';
+      const sub = m ? 'saved ' + relTime(m.savedAt)
+        : (def.auto ? 'written at the start of every turn' : 'no save yet');
+      const acts = [];
+      if(m) acts.push('<button class="sbtn" data-slot="' + def.id + '" data-do="load">Load</button>');
+      if(m) acts.push('<button class="sbtn ghost" data-slot="' + def.id + '" data-do="del">Delete</button>');
+      if(!def.auto){
+        acts.push('<button class="sbtn' + (m ? ' ghost' : '') + '" data-slot="' + def.id + '" data-do="save"' +
+          (live ? '' : ' disabled') + '>Save here</button>');
+      }
+      return '<div class="srow' + (m ? '' : ' empty') + '">' +
+        '<div class="smeta"><b>' + title + '</b><span>' + detail + '</span><i>' + sub + '</i></div>' +
+        '<div class="sacts">' + acts.join('') + '</div></div>';
+    }).join('');
+}
+
+function savesScreen(){
+  sheetSource = 'saves';
+  savesDraw = openPanel('Saves', () => savesHTML(), []);
+}
+
 function menuScreen(){
   const lines = state ? state.log.slice(-14).map(l => '<div class="row"><span>' + l + '</span></div>').join('') : '';
   const acts = state ? [
@@ -3662,6 +3818,7 @@ function menuScreen(){
     {label:'Volume: ' + Math.round(SND.volume() * 100) + '%', onclick: () => { toggleLevel(); menuScreen(); }},
     {label:'Motion: ' + (SETTINGS.calm() ? 'calm' : 'full'), onclick: () => { toggleMotion(); menuScreen(); }},
     {label:'Haptics: ' + (SETTINGS.haptics() ? 'on' : 'off'), onclick: () => { toggleHaptics(); menuScreen(); }},
+    {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},
     {label:'New game', onclick:() => setupScreen()}
   ] : [];
