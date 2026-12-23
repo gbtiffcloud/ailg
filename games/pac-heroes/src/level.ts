@@ -21,7 +21,7 @@ export const LAYOUT: string[] = [
   '######.##.###--###.##.######',
   '######.##.#      #.##.######',
   '######.##.# 1234 #.##.######',
-  '######....#      #....######',
+  '      ....#      #....      ',
   '######.##.#      #.##.######',
   '######.##.########.##.######',
   '######.##.....H....##.######',
@@ -46,10 +46,14 @@ export interface Vec {
 
 export type HeroShape = 'armored' | 'shield' | 'hammer' | 'brute';
 
+export type PowerKind = 'repulsor' | 'shield' | 'thunder' | 'smash';
+
 export interface HeroSpec {
   id: string;
   name: string;
-  power: string;
+  powerName: string;
+  powerKind: PowerKind;
+  powerHint: string;
   color: number;
   accent: number;
   shape: HeroShape;
@@ -66,7 +70,9 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'ironman',
     name: 'Iron Man',
-    power: 'Repulsor',
+    powerName: 'Repulsor Blast',
+    powerKind: 'repulsor',
+    powerHint: 'Banishes the two closest villains, through walls',
     color: 0xc0261f,
     accent: 0xf0b429,
     shape: 'armored',
@@ -75,7 +81,9 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'captain',
     name: 'Captain America',
-    power: 'Vibranium',
+    powerName: 'Shield Ricochet',
+    powerKind: 'shield',
+    powerHint: 'Banishes every villain in your row or column',
     color: 0x2b4fa8,
     accent: 0xe9edf5,
     shape: 'shield',
@@ -84,7 +92,9 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'thor',
     name: 'Thor',
-    power: 'Thunder',
+    powerName: 'Thunder Strike',
+    powerKind: 'thunder',
+    powerHint: 'Freezes every villain for 6s. Frozen villains are edible',
     color: 0x8f7fd6,
     accent: 0xf5f3ff,
     shape: 'hammer',
@@ -93,7 +103,9 @@ export const HEROES: HeroSpec[] = [
   {
     id: 'hulk',
     name: 'Hulk',
-    power: 'Smash',
+    powerName: 'Smash',
+    powerKind: 'smash',
+    powerHint: 'Banishes villains within 5 tiles, unstoppable for 4s',
     color: 0x3f9d4a,
     accent: 0x7d4bd6,
     shape: 'brute',
@@ -130,6 +142,13 @@ export const TUNING = {
   readyTime: 2.2,
   deathTime: 1.35,
   clearTime: 1.9,
+  powerMax: 40,
+  powerPerPellet: 1,
+  powerPerStone: 8,
+  powerBanishScore: 100,
+  freezeDuration: 6,
+  smashRadius: 5,
+  invulnDuration: 4,
   modeSchedule: [
     { mode: 'scatter', time: 7 },
     { mode: 'chase', time: 20 },

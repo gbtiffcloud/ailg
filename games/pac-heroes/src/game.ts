@@ -11,9 +11,16 @@ export interface GameView {
   resetPellets(): void;
   hidePellet(id: number): void;
   hidePower(col: number, row: number): void;
-  animate(dt: number, frightened: boolean): void;
+  animate(dt: number, frightened: boolean, heroMoving: boolean): void;
   updateCamera(hero: Hero, dt: number, snap?: boolean): void;
-  syncActors(hero: Hero, heroAlive: boolean, ghosts: Ghost[], frightened: boolean, flash: boolean): void;
+  syncActors(
+    hero: Hero,
+    heroAlive: boolean,
+    ghosts: Ghost[],
+    frightened: boolean,
+    flash: boolean,
+    invulnerable: boolean,
+  ): void;
 }
 
 export type GameState = 'ready' | 'play' | 'dying' | 'clear' | 'gameover' | 'paused';
@@ -24,6 +31,7 @@ export interface Ui {
   level(value: number): void;
   lives(value: number): void;
   fright(active: boolean, ratio: number): void;
+  power(ratio: number, ready: boolean): void;
   banner(main: string, sub: string): void;
   hideBanner(): void;
   gameover(score: number, high: number, heroName: string): void;
@@ -45,6 +53,9 @@ export class Game {
 
   private frightTimer = 0;
   private chain = 0;
+  private powerCharge = 0;
+  private freezeTimer = 0;
+  private invulnTimer = 0;
   private stateTimer = TUNING.readyTime;
   private modeIndex = 0;
   private modeTimer = TUNING.modeSchedule[0].time;
@@ -71,6 +82,7 @@ export class Game {
     this.ui.level(1);
     this.ui.lives(this.lives);
     this.ui.fright(false, 0);
+    this.ui.power(0, false);
   }
 
   start(): void {
@@ -119,6 +131,48 @@ export class Game {
     this.hero.requestDir(dir);
   }
 
+  get powerRatio(): number {
+    return this.powerCharge / TUNING.powerMax;
+  }
+
+  get powerReady(): boolean {
+    return this.powerCharge >= TUNING.powerMax && this.state === 'play';
+  }
+
+  firePower(): boolean {
+    if (this.state !== 'play' || this.powerCharge < TUNING.powerMax) return false;
+    const heroTile = { x: Math.round(this.hero.worldX), y: Math.round(this.hero.worldY) };
+    const active = this.ghosts.filter((g) => g.state === 'active');
+    const dist = (g: Ghost): number => (g.tx - heroTile.x) ** 2 + (g.ty - heroTile.y) ** 2;
+
+    switch (this.spec.powerKind) {
+      case 'repulsor':
+        active
+          .slice()
+          .sort((a, b) => dist(a) - dist(b))
+          .slice(0, 2)
+          .forEach((g) => this.banish(g, TUNING.powerBanishScore));
+        break;
+      case 'shield':
+        active
+          .filter((g) => g.tx === heroTile.x || g.ty === heroTile.y)
+          .forEach((g) => this.banish(g, TUNING.powerBanishScore));
+        break;
+      case 'thunder':
+        this.freezeTimer = TUNING.freezeDuration;
+        break;
+      default:
+        active.filter((g) => dist(g) <= TUNING.smashRadius ** 2).forEach((g) => this.banish(g, TUNING.powerBanishScore));
+        this.invulnTimer = TUNING.invulnDuration;
+        break;
+    }
+
+    this.powerCharge = 0;
+    this.ui.power(0, false);
+    this.sfx.power();
+    return true;
+  }
+
   cycleCamera(): number {
     return this.world.cycleCamera();
   }
@@ -152,8 +206,8 @@ export class Game {
     const frighted = this.frightTimer > 0;
     const flash = frighted && this.frightTimer < 2.2 && Math.floor(this.frightTimer * 5) % 2 === 0;
     const heroVisible = this.state !== 'dying' && this.state !== 'gameover';
-    this.world.syncActors(this.hero, heroVisible, this.ghosts, frighted, flash);
-    this.world.animate(dt, frighted);
+    this.world.syncActors(this.hero, heroVisible, this.ghosts, frighted, flash, this.invulnTimer > 0);
+    this.world.animate(dt, frighted, this.hero.moving);
     this.world.updateCamera(this.hero, dt);
     this.world.render();
   }
@@ -175,9 +229,11 @@ export class Game {
     for (const ghost of this.ghosts) {
       ghost.ctx = ctx;
       ghost.frightened = this.frightTimer > 0 && ghost.state === 'active';
+      ghost.frozen = this.freezeTimer > 0;
       ghost.tick(dt);
     }
 
+    this.tickTimers(dt);
     this.checkCollisions();
     if (this.grid.allCollectiblesEaten()) this.beginClear();
   }
@@ -209,6 +265,7 @@ export class Game {
       this.grid.pellets.delete(id);
       this.world.hidePellet(id);
       this.addScore(TUNING.pelletScore);
+      this.gainPower(TUNING.powerPerPellet);
       this.chopAlt = !this.chopAlt;
       this.sfx.chomp(this.chopAlt);
     }
@@ -219,12 +276,36 @@ export class Game {
       this.addScore(TUNING.powerScore);
       this.frightTimer = this.frightDuration();
       this.chain = 0;
+      this.gainPower(TUNING.powerPerStone);
       this.sfx.power();
       for (const ghost of this.ghosts) {
         if (ghost.state === 'active') ghost.reversePending = true;
       }
       this.ui.fright(true, 1);
     }
+  }
+
+  private gainPower(amount: number): void {
+    if (this.powerCharge >= TUNING.powerMax) return;
+    this.powerCharge = Math.min(TUNING.powerMax, this.powerCharge + amount);
+    this.ui.power(this.powerRatio, this.powerCharge >= TUNING.powerMax);
+  }
+
+  private banish(ghost: Ghost, points: number): void {
+    if (ghost.state !== 'active') return;
+    ghost.state = 'dead';
+    this.addScore(points);
+    this.sfx.banish(this.ghosts.indexOf(ghost));
+  }
+
+  private tickTimers(dt: number): void {
+    if (this.freezeTimer > 0) {
+      this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+      if (this.freezeTimer === 0) {
+        for (const ghost of this.ghosts) ghost.frozen = false;
+      }
+    }
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
   }
 
   private tickFright(dt: number): void {
@@ -251,6 +332,7 @@ export class Game {
   }
 
   private checkCollisions(): void {
+    if (this.invulnTimer > 0) return;
     const hx = this.hero.worldX;
     const hy = this.hero.worldY;
     for (const ghost of this.ghosts) {
@@ -258,7 +340,7 @@ export class Game {
       const dx = ghost.worldX - hx;
       const dy = ghost.worldY - hy;
       if (dx * dx + dy * dy > 0.55 * 0.55) continue;
-      if (this.frightTimer > 0) {
+      if (this.frightTimer > 0 || ghost.frozen) {
         const points = TUNING.ghostChain[Math.min(this.chain, TUNING.ghostChain.length - 1)];
         this.chain++;
         ghost.state = 'dead';
@@ -320,6 +402,8 @@ export class Game {
     this.ghosts.forEach((ghost, i) => ghost.reset(this.grid.ghostStarts[i], TUNING.ghostReleaseAt[i] ?? 0));
     this.frightTimer = 0;
     this.chain = 0;
+    this.freezeTimer = 0;
+    this.invulnTimer = 0;
     this.modeIndex = 0;
     this.ghostMode = 'scatter';
     this.modeTimer = TUNING.modeSchedule[0].time;
@@ -328,6 +412,10 @@ export class Game {
 
   private resetRound(): void {
     this.score = 0;
+    this.powerCharge = 0;
+    this.freezeTimer = 0;
+    this.invulnTimer = 0;
+    this.ui.power(0, false);
     this.lives = TUNING.lives;
     this.level = 1;
     this.grid.resetCollectibles();

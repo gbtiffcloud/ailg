@@ -16,6 +16,7 @@ export class Grid {
   readonly heroStart: Vec = { x: 1, y: 1 };
   readonly ghostStarts: Vec[] = [];
   readonly houseDoor: Vec = { x: 0, y: 0 };
+  readonly tunnelRows: number[] = [];
 
   constructor(layout: string[] = LAYOUT) {
     this.rows = layout.length;
@@ -46,15 +47,30 @@ export class Grid {
     for (let slot = 0; slot < 4; slot++) {
       if (!this.ghostStarts[slot]) this.ghostStarts[slot] = { ...this.heroStart };
     }
+
+    for (let y = 0; y < this.rows; y++) {
+      if (this.terrain[y][0] !== WALL || this.terrain[y][this.cols - 1] !== WALL) {
+        this.tunnelRows.push(y);
+      }
+    }
+  }
+
+  wrapX(x: number): number {
+    const span = this.cols;
+    return ((x % span) + span) % span;
+  }
+
+  isTunnelRow(y: number): boolean {
+    return this.tunnelRows.includes(y);
   }
 
   index(x: number, y: number): number {
-    return y * this.cols + x;
+    return y * this.cols + this.wrapX(x);
   }
 
   at(x: number, y: number): string {
-    if (y < 0 || y >= this.rows || x < 0 || x >= this.cols) return WALL;
-    return this.terrain[y][x];
+    if (y < 0 || y >= this.rows) return WALL;
+    return this.terrain[y][this.wrapX(x)];
   }
 
   isWall(x: number, y: number): boolean {
@@ -128,6 +144,13 @@ export class Grid {
 
   validate(): string[] {
     const problems: string[] = [];
+    for (let y = 0; y < this.rows; y++) {
+      const left = this.terrain[y][0] !== WALL;
+      const right = this.terrain[y][this.cols - 1] !== WALL;
+      if (left !== right) problems.push(`row ${y} opens the tunnel on one side only`);
+      if ((left || right) && !this.tunnelRows.includes(y)) problems.push(`row ${y} tunnel not registered`);
+    }
+    if (this.tunnelRows.length === 0) problems.push('maze has no side tunnel');
     for (let y = 0; y < this.rows; y++) {
       if (this.terrain[y].length !== this.cols) {
         problems.push(`row ${y} has ${this.terrain[y].length} columns, expected ${this.cols}`);

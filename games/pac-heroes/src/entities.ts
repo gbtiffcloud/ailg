@@ -9,8 +9,13 @@ export abstract class Actor {
   speed = 6;
   worldX = 0;
   worldY = 0;
+  wrapped = false;
 
-  constructor(x: number, y: number) {
+  constructor(
+    protected grid: Grid,
+    x: number,
+    y: number,
+  ) {
     this.tx = x;
     this.ty = y;
     this.worldX = x;
@@ -38,6 +43,7 @@ export abstract class Actor {
   }
 
   update(dt: number): void {
+    this.wrapped = false;
     let budget = this.speed * dt;
     if (this.progress === 0) this.decide();
     let guard = 0;
@@ -48,8 +54,10 @@ export abstract class Actor {
       this.progress += step;
       budget -= step;
       if (this.progress >= 1 - 1e-9) {
-        this.tx += this.dir.x;
+        const nextX = this.tx + this.dir.x;
+        this.tx = this.grid.wrapX(nextX);
         this.ty += this.dir.y;
+        this.wrapped = this.tx !== nextX;
         this.progress = 0;
         this.decide();
       }
@@ -59,12 +67,10 @@ export abstract class Actor {
 }
 
 export class Hero extends Actor {
-  private grid: Grid;
   private pending: Vec | null = null;
 
   constructor(grid: Grid, start: Vec) {
-    super(start.x, start.y);
-    this.grid = grid;
+    super(grid, start.x, start.y);
     this.speed = TUNING.heroSpeed;
   }
 
@@ -101,8 +107,8 @@ export type GhostState = 'house' | 'active' | 'dead';
 export class Ghost extends Actor {
   readonly spec: GhostSpec;
   readonly index: number;
-  private grid: Grid;
   state: GhostState = 'house';
+  frozen = false;
   releaseIn: number;
   frightened = false;
   reversePending = false;
@@ -111,8 +117,7 @@ export class Ghost extends Actor {
   bob = 0;
 
   constructor(grid: Grid, spec: GhostSpec, index: number, start: Vec) {
-    super(start.x, start.y);
-    this.grid = grid;
+    super(grid, start.x, start.y);
     this.spec = spec;
     this.index = index;
     this.releaseIn = TUNING.ghostReleaseAt[index] ?? 0;
@@ -131,6 +136,7 @@ export class Ghost extends Actor {
     this.place(start.x, start.y);
     this.state = 'house';
     this.frightened = false;
+    this.frozen = false;
     this.reversePending = false;
     this.releaseIn = releaseIn;
     this.speed = this.baseSpeed;
@@ -236,6 +242,11 @@ export class Ghost extends Actor {
       this.speed = TUNING.frightenedSpeed;
     } else {
       this.speed = this.baseSpeed * (this.ctx?.speedScale ?? 1);
+    }
+
+    if (this.frozen && this.state === 'active') {
+      this.bob += dt * 3;
+      return;
     }
 
     this.update(dt);

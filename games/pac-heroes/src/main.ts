@@ -19,6 +19,8 @@ const pad = document.getElementById('pad') as HTMLElement;
 const paused = document.getElementById('pause') as HTMLDivElement;
 const flash = document.getElementById('flash') as HTMLDivElement;
 const frightBar = document.getElementById('fright-fill') as HTMLDivElement;
+const powerBtn = document.getElementById('power') as HTMLButtonElement;
+const powerLabel = powerBtn.querySelector('.power-label') as HTMLSpanElement;
 const sfx = new Sfx();
 
 let game: Game | null = null;
@@ -49,6 +51,13 @@ const ui: Ui = {
   fright: (active, ratio) => {
     frightBar.style.width = `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`;
     frightBar.parentElement?.classList.toggle('live', active);
+  },
+  power: (ratio, ready) => {
+    const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+    powerBtn.style.setProperty('--charge', `${pct}%`);
+    powerBtn.classList.toggle('ready', ready);
+    powerBtn.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    powerBtn.dataset.charge = String(pct);
   },
   banner: (main, sub) => {
     bannerMain.textContent = main;
@@ -82,6 +91,7 @@ const controls: ControlTarget = {
     if (name === 'restart') {
       if (game && game.state === 'gameover') restartSame();
     }
+    if (name === 'power') game?.firePower();
   },
   unlock: () => sfx.unlock(),
 };
@@ -96,7 +106,8 @@ function buildMenu(): void {
     card.type = 'button';
     card.style.setProperty('--hero', `#${hero.color.toString(16).padStart(6, '0')}`);
     card.style.setProperty('--accent', `#${hero.accent.toString(16).padStart(6, '0')}`);
-    card.innerHTML = `<span class="hero-dot"></span><strong>${hero.name}</strong><em>${hero.power}</em>`;
+    card.title = hero.powerHint;
+    card.innerHTML = `<span class="hero-dot"></span><strong>${hero.name}</strong><em>${hero.powerName}</em>`;
     card.addEventListener('click', () => pick(hero));
     roster.appendChild(card);
   });
@@ -106,6 +117,9 @@ function pick(hero: HeroSpec): void {
   menu.classList.add('hidden');
   over.classList.add('hidden');
   pad.classList.remove('hidden');
+  powerBtn.classList.remove('hidden');
+  powerBtn.style.setProperty('--accent', `#${hero.accent.toString(16).padStart(6, '0')}`);
+  powerLabel.textContent = hero.powerName;
   sfx.unlock();
   const grid = new Grid();
   let world: World;

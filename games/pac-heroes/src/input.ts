@@ -2,7 +2,7 @@ import { Vec } from './level';
 
 export interface ControlTarget {
   steer(dir: Vec): void;
-  action(name: 'camera' | 'pause' | 'restart'): void;
+  action(name: 'camera' | 'pause' | 'restart' | 'power'): void;
   unlock(): void;
 }
 
@@ -38,7 +38,12 @@ export function bindControls(target: ControlTarget, surface: HTMLElement): void 
       target.action('pause');
       return;
     }
-    if (event.key === ' ') {
+    if (event.key === ' ' || event.key === 'Shift') {
+      event.preventDefault();
+      target.action('power');
+      return;
+    }
+    if (event.key === 'Enter') {
       event.preventDefault();
       target.action('restart');
     }
@@ -112,6 +117,7 @@ export function bindControls(target: ControlTarget, surface: HTMLElement): void 
       if (action === 'camera') target.action('camera');
       if (action === 'pause') target.action('pause');
       if (action === 'restart') target.action('restart');
+      if (action === 'power') target.action('power');
     });
   });
 }

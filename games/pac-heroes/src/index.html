@@ -274,6 +274,64 @@
         z-index: 15;
         touch-action: none;
       }
+      #power {
+        position: fixed;
+        left: calc(env(safe-area-inset-left, 0px) + 16px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        border: none;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        z-index: 16;
+        font-family: inherit;
+        color: var(--ink);
+        touch-action: none;
+        background: conic-gradient(
+          var(--accent, #67d4ff) var(--charge, 0%),
+          rgba(120, 150, 220, 0.16) var(--charge, 0%)
+        );
+        filter: saturate(0.55);
+        transition: filter 0.2s ease;
+      }
+      #power::after {
+        content: '';
+        position: absolute;
+        inset: 7px;
+        border-radius: 50%;
+        background: rgba(6, 10, 22, 0.94);
+        border: 1px solid rgba(120, 150, 220, 0.35);
+      }
+      #power .power-label {
+        position: relative;
+        z-index: 1;
+        font-size: 8px;
+        letter-spacing: 0.1em;
+        line-height: 1.3;
+        text-align: center;
+        padding: 0 12px;
+        color: var(--dim);
+        text-transform: uppercase;
+      }
+      #power.ready {
+        filter: none;
+        box-shadow: 0 0 26px rgba(103, 212, 255, 0.5);
+        animation: powerPulse 1.5s ease-in-out infinite;
+      }
+      #power.ready .power-label {
+        color: var(--ink);
+        text-shadow: 0 0 12px currentColor;
+      }
+      #power.ready:active {
+        transform: scale(0.94);
+      }
+      @keyframes powerPulse {
+        50% {
+          box-shadow: 0 0 42px rgba(103, 212, 255, 0.95);
+        }
+      }
       #pad button {
         border: 1px solid rgba(120, 150, 220, 0.4);
         background: rgba(10, 16, 36, 0.72);
@@ -397,6 +455,10 @@
       <button type="button" data-dir="down" aria-label="Down">▼</button>
     </nav>
 
+    <button type="button" id="power" class="hidden" data-action="power" aria-label="Special power">
+      <span class="power-label">Special</span>
+    </button>
+
     <div class="toolbar" id="tools">
       <button type="button" data-action="camera">CAM</button>
       <button type="button" data-action="pause">II</button>
@@ -406,12 +468,14 @@
     <div id="menu">
       <h1 class="title">PAC<span>-</span>HEROES <span>3D</span></h1>
       <p class="tagline">
-        Clear the grid. Eat every energy pellet. Grab an Infinity Stone to turn the tables and banish the
-        villains. Pick your Avenger.
+        Clear the grid and eat every energy pellet. Every pellet you collect charges your hero's Special -
+        Iron Man's repulsor, Cap's shield, Thor's thunder, Hulk's smash. Infinity Stones frighten the
+        villains. The side tunnels loop you across the grid.
       </p>
       <div id="roster"></div>
       <p class="keys">
-        <b>Swipe</b> or use the D-pad to move &middot; <b>CAM</b> cycles the camera &middot; <b>II</b> pauses
+        <b>Swipe</b> or D-pad to move &middot; <b>Special</b> button fires your power once charged (or
+        <b>Space</b>) &middot; <b>CAM</b> cycles the camera &middot; <b>II</b> pauses
       </p>
       <p class="footnote">
         Unofficial fan project for personal play. Marvel characters are the property of their respective
@@ -435,6 +499,7 @@
       <div class="card">
         <h2>PAUSED</h2>
         <p>Everything is frozen, including the villains.</p>
+        <p>Space fires your special. Enter restarts after a loss.</p>
         <div class="row">
           <button type="button" id="resume">RESUME</button>
         </div>
