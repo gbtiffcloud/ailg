@@ -9,6 +9,47 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.6.1] — 2026-12-23
+
+The deed card arrived, but you could not read it. On every screen the card was drawn inside a
+vertical strip 52 pixels wide, so a flip that should land face up in the middle of the board landed
+as a sliver of coloured edge with the name, the price, the rent ladder and the Buy button cut off
+behind it. The game itself was fine — you could still buy, because the buttons were there, just
+invisible — which is why this shipped.
+
+### Fixed
+
+- **The deed card was 52 pixels wide on every screen.** The stylesheet named two different things
+  `.fxDeed`. One is the little paper badge that flies from the bank to a square when you buy
+  something, sized `52px` with a 9px coloured top edge, a 7px radius and 7px type. The other is the
+  full-screen overlay the card is drawn in. Both rules have the same specificity, so the later one —
+  the overlay — won the properties it actually mentioned (`position`, `padding`, `background`) and
+  silently inherited the rest from the badge: its `width`, its border, its radius, its font size and
+  its centring. Nothing in the overlay ever set a width, so the badge's `width:52px` applied, and the
+  330px card inside was clipped to it. The badge is now `.fxDeedTag`, in the stylesheet and in
+  `fxDeed()`'s one line that names the class, and the overlay owns `.fxDeed` alone. Both effects are
+  unchanged: the card fills the screen, and the paper badge still flies on a sale.
+- **The static checks can see a duplicate class rule now.** `tools/check.mjs` counts the class
+  selectors declared at the top of the stylesheet (at-rules excluded, so the `@media (max-height)`
+  and `prefers-reduced-motion` overrides are not counted) and fails when one is declared twice,
+  naming it: *"class declared more than once at the top of the stylesheet: `.fxDeed` — merge the
+  rules, or give one a name of its own"*. Reverting the rename makes it fail, which is the point —
+  the bug was invisible to every check this project had.
+
+### Verified
+
+- `node tools/check.mjs` — passes, version matches this changelog, 72 top-level class rules each
+  declared once. Reintroducing the old `.fxDeed` rule on the badge fails the new check.
+- `node --max-old-space-size=900 tools/harness.js all` — every simulation still passes.
+- In Chromium, driven through the real `fxDeedOffer()` path at 390×844, 500×760 and 900×800: the
+  overlay now measures exactly the viewport width, the card stage the expected `min(330px, 88vw)`
+  (330px at all three), the card face is no larger than the viewport, and the overlay reports no
+  leaked `border-radius`, `border-top` or `font-size`. Before the fix the same probe measured a
+  52px overlay, `border-radius:7px`, `border-top:9px` and `font-size:7px` at every size, and
+  reported the overlay as overflowing horizontally.
+- The flying badge, sampled mid-flight in the same browser: computed `width:52px`, `border-top:9px`
+  in the street's own group colour, `border-radius:7px`, `font-size:7px`.
+
 ## [0.6.0] — 2026-12-23
 
 Landing on a street nobody owns used to change a line of text at the top of the screen and put two
