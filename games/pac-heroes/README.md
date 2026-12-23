@@ -1,9 +1,9 @@
 # PAC-HEROES 3D
 
-A 3D Pac-Man game you play in a browser, with an Avengers roster. The maze, side tunnels, pellet economy, power
-pellets, four villain personalities, scatter/chase phases, ghost house, fright chain and per-level speedup are
-faithful to Pac-Man. On top of that, each hero carries a signature power that charges as you eat. The characters
-are Avengers, picked at the start of a run.
+A 3D Pac-Man game you play in a browser, with a roster of spoof superheroes. The maze, side tunnels, pellet
+economy, power pellets, four villain personalities, scatter/chase phases, ghost house, fright chain and per-level
+speedup are faithful to Pac-Man. On top of that, each hero carries a signature power that charges as you eat. The
+heroes are knock-offs with kitchen equipment for gear, picked at the start of a run.
 
 It builds to **one self-contained HTML file** (Three.js inlined, no network calls, no assets) that runs from a
 phone, a desktop, or a `file://` path.
@@ -40,9 +40,9 @@ Three cameras: high follow (best for reading the maze), chase cam, and full-boar
 Heroes are player choices; villains are the ghosts. Both are defined in one place - `src/level.ts` - so a reskin is
 a data edit, not a code change.
 
-| Hero | Villains |
+| Heroes | Villains |
 | --- | --- |
-| Iron Man, Captain America, Thor, Hulk | Loki, Ultron, Thanos, Red Skull |
+| Rustbucket, Captain Colander, Sledgelord, Cranky Bulk | Bamboozle, Tinpot, The Great Grape, Bonehead |
 
 ### Hero specials
 
@@ -50,10 +50,10 @@ Each hero fires a different power from the same button, so the choice changes ho
 
 | Hero | Special | Effect |
 | --- | --- | --- |
-| Iron Man | Repulsor Blast | Banishes the two closest villains, walls ignored |
-| Captain America | Shield Ricochet | Banishes every villain sharing your row or column |
-| Thor | Thunder Strike | Freezes all villains for 6s; frozen villains can be taken |
-| Hulk | Smash | Banishes villains within 5 tiles and makes you untouchable for 4s |
+| Rustbucket | Rust Bolt | Banishes the two closest villains, walls ignored |
+| Captain Colander | Lid Ricochet | Banishes every villain sharing your row or column |
+| Sledgelord | Mallet Thunder | Freezes all villains for 6s; frozen villains can be taken |
+| Cranky Bulk | Tantrum | Banishes villains within 5 tiles and makes you untouchable for 4s |
 
 Powers are pure rules code in `firePower()` in `src/game.ts`; `src/level.ts` holds the tuning numbers
 (`powerMax`, `powerBanishScore`, `freezeDuration`, `smashRadius`, `invulnDuration`).
@@ -103,16 +103,18 @@ There are no model files, textures or downloads in this folder. Every character 
 at runtime, in `src/characters.ts`.
 
 Heroes are articulated rigs, not single blobs: hip -> knee and shoulder -> elbow pivot chains, so the walk cycle
-swings limbs from the joints and the torso bobs with the stride. Detail is layered per hero - Iron Man gets a
-dome helmet with a separate faceplate, glowing eye slits and an arc reactor; Captain America a cowl and a shield
-whose face has concentric rings and a five-point star; Thor a winged helm, a beard, a swaying three-panel cape and
-a hammer gripped in his forearm so it swings with his arm; Hulk a heavier frame, pectoral mass, hair and torn
-shorts.
+swings limbs from the joints and the torso bobs with the stride. The detail on top is the joke, and it has to land
+at 90px, so every gag is a silhouette change rather than a texture: Rustbucket wears an inverted bucket with a
+bent handle, rivets, a dent and a broken antenna, with tape over the chest, one oversized pauldron, one knee pad
+and a bare bulb where a power source should be; Captain Colander wears the colander - holes, rim and both handles -
+and carries a bin lid with a star painted on off-centre; Sledgelord's winged helm is a pair of rubber gloves, his
+cape is a striped bath towel and he swings a croquet mallet; Cranky Bulk is shoulders and fists in a layered tutu,
+with a bowler hat two sizes too small.
 
 Villains keep the classic ghost silhouette - a lathed bell with five drifting skirt lobes - but each wears its own
-head, so they read as characters instead of recolours: Loki's horned golden helm, Ultron's plated head with red
-glowing eyes and a toothed mouth, Thanos' purple skin with his ridged chin, and Red Skull's bare crimson skull
-with hollow sockets and teeth.
+head, so they read as characters instead of recolours: Bamboozle's bent coat-hanger antlers and paper crown,
+Tinpot's tin-can head with rolled ribs and a wind-up key in its back, The Great Grape's purple skin and shovel
+chin, and Bonehead's bare crimson skull with chipped teeth and a nightcap.
 
 Two things make this read as "solid" rather than flat: a PMREM environment map generated from a procedural room,
 which gives the armour something to reflect, and a shadow-casting key light (1024px on phones, 2048 on desktop)
@@ -121,8 +123,8 @@ with ACES filmic tone mapping. Additive bloom on top makes the neon rims, stone 
 ### Animation
 
 Heroes run a clip-based state machine in `src/anim.ts`, not rigid part rotation: idle breathing, a walk cycle
-with counter-swinging arms and a bobbing torso, a chomp on every pellet, a per-hero cast animation (repulsor arms
-thrust forward, shield sweep, hammer raised then slammed, Hulk crouch and pound), a death spin and a spawn rise.
+with counter-swinging arms and a bobbing torso, a chomp on every pellet, a per-hero cast animation (bolt arms
+thrust forward, lid sweep, mallet raised then slammed, tantrum crouch and pound), a death spin and a spawn rise.
 Clips blend into each other, so state changes never snap.
 
 ### Ability effects
@@ -131,15 +133,17 @@ Clips blend into each other, so state changes never snap.
 rings, shard bursts with gravity, a light pillar for thunder, beams for the repulsor, and frost rings with shards.
 Every effect expires and disposes itself. All of it is additive glow, so bloom catches it.
 
-If you ever want downloaded GLB characters instead, note the trade: free CC0 humanoid packs (Kenney, Quaternius,
-Kay Lousberg) do not look like Avengers, and no Avengers model is licensed for redistribution. Swapping in generic
-GLB humans means adding binary assets and a loader, and the licensing problem for the *characters* stays.
+If you ever want downloaded GLB characters instead, note the trade: the roster is deliberately not licensed
+character art, and no downloaded pack will match it. Swapping in generic GLB humans means adding binary assets and
+a loader for a worse fit.
 
 ## Credits and IP
 
 Pac-Man's mechanics are freely cloneable; the maze, pellets, ghost behaviours and scoring in this folder are an
-original implementation of them. Iron Man, Captain America, Thor, Hulk, Loki, Ultron, Thanos and Red Skull are
-Marvel characters, used here in a free, non-commercial fan project. Non-commercial use does not by itself grant a
-licence: this folder is not for sale, and if it is ever published beyond personal use, the characters should be
-swapped for original ones. Doing that is a single edit to `HEROES` and `GHOSTS` in `src/level.ts` plus the colors
-in `src/render.ts`.
+original implementation of them. The roster is parody of the genre rather than of any single franchise: Rustbucket,
+Captain Colander, Sledgelord, Cranky Bulk, Bamboozle, Tinpot, The Great Grape and Bonehead are invented characters,
+built from primitives in `src/characters.ts`, with no licensed name, design or logo reproduced.
+
+The whole roster lives in `HEROES` and `GHOSTS` in `src/level.ts`. A new hero is a data entry plus one branch in
+`buildHero`, keyed on its `shape`; a new villain is a data entry plus one branch in `buildVillain`, keyed on its
+`id`.

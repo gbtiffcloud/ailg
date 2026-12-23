@@ -44,7 +44,7 @@ export interface Vec {
   y: number;
 }
 
-export type HeroShape = 'armored' | 'shield' | 'hammer' | 'brute';
+export type HeroShape = 'bucket' | 'lid' | 'mallet' | 'brute';
 
 export type PowerKind = 'repulsor' | 'shield' | 'thunder' | 'smash';
 
@@ -68,56 +68,56 @@ export interface GhostSpec {
 
 export const HEROES: HeroSpec[] = [
   {
-    id: 'ironman',
-    name: 'Iron Man',
-    powerName: 'Repulsor Blast',
+    id: 'rustbucket',
+    name: 'Rustbucket',
+    powerName: 'Rust Bolt',
     powerKind: 'repulsor',
     powerHint: 'Banishes the two closest villains, through walls',
-    color: 0xc0261f,
-    accent: 0xf0b429,
-    shape: 'armored',
+    color: 0xb0602c,
+    accent: 0x9db0c2,
+    shape: 'bucket',
     bodyScale: 1,
   },
   {
-    id: 'captain',
-    name: 'Captain America',
-    powerName: 'Shield Ricochet',
+    id: 'colander',
+    name: 'Captain Colander',
+    powerName: 'Lid Ricochet',
     powerKind: 'shield',
     powerHint: 'Banishes every villain in your row or column',
-    color: 0x2b4fa8,
-    accent: 0xe9edf5,
-    shape: 'shield',
+    color: 0x3f6ea8,
+    accent: 0xc7d0dc,
+    shape: 'lid',
     bodyScale: 1,
   },
   {
-    id: 'thor',
-    name: 'Thor',
-    powerName: 'Thunder Strike',
+    id: 'sledgelord',
+    name: 'Sledgelord',
+    powerName: 'Mallet Thunder',
     powerKind: 'thunder',
     powerHint: 'Freezes every villain for 6s. Frozen villains are edible',
-    color: 0x8f7fd6,
-    accent: 0xf5f3ff,
-    shape: 'hammer',
+    color: 0x6f63a8,
+    accent: 0xd8b45c,
+    shape: 'mallet',
     bodyScale: 1.05,
   },
   {
-    id: 'hulk',
-    name: 'Hulk',
-    powerName: 'Smash',
+    id: 'cranky',
+    name: 'Cranky Bulk',
+    powerName: 'Tantrum',
     powerKind: 'smash',
     powerHint: 'Banishes villains within 5 tiles, unstoppable for 4s',
-    color: 0x3f9d4a,
-    accent: 0x7d4bd6,
+    color: 0x4f9d43,
+    accent: 0x8a5cd6,
     shape: 'brute',
     bodyScale: 1.22,
   },
 ];
 
 export const GHOSTS: GhostSpec[] = [
-  { id: 'loki', name: 'Loki', color: 0x2fae5a },
-  { id: 'ultron', name: 'Ultron', color: 0xc3ccda },
-  { id: 'thanos', name: 'Thanos', color: 0x8b5cf6 },
-  { id: 'skull', name: 'Red Skull', color: 0xb02a26 },
+  { id: 'bamboozle', name: 'Bamboozle', color: 0x2fae5a },
+  { id: 'tinpot', name: 'Tinpot', color: 0xc3ccda },
+  { id: 'grape', name: 'The Great Grape', color: 0x8b5cf6 },
+  { id: 'bonehead', name: 'Bonehead', color: 0xb02a26 },
 ];
 
 export const SCATTER_CORNERS: Vec[] = [

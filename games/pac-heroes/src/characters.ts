@@ -188,7 +188,6 @@ export function buildHero(spec: HeroSpec): HeroRig {
   const dark = armour(0x1a2233, 0.6, 0.45, 0.2);
   const skin = skinTone(spec.shape === 'brute' ? 0x76ad5c : 0xd0a07a);
   const hair = cloth(0x2a1f18);
-  const fabric = cloth(spec.shape === 'hammer' ? 0x6d1f2b : spec.color);
   const mats = { suit, accent, dark, thigh: spec.shape === 'brute' ? skin : dark };
 
   const body = new THREE.Group();
@@ -261,142 +260,231 @@ export function buildHero(spec: HeroSpec): HeroRig {
 
   let cape: THREE.Group | null = null;
 
-  if (spec.shape === 'armored') {
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.104 * scale, 32, 24, 0, Math.PI * 2, 0, 1.45), suit);
-    helmet.scale.set(1, 1.1, 0.98);
-    head.add(helmet);
+  if (spec.shape === 'bucket') {
+    const tape = cloth(0xc2bda9);
 
-    const faceplate = new THREE.Mesh(
-      new THREE.SphereGeometry(0.101 * scale, 32, 20, Math.PI * 1.28, Math.PI * 0.44, 0.85, 1.15),
-      accent,
-    );
-    faceplate.name = 'faceplate';
-    faceplate.scale.set(1, 1.08, 0.99);
-    head.add(faceplate);
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * scale, 0.115 * scale, 0.19 * scale, 24, 1, true), suit);
+    bucket.name = 'bucket';
+    bucket.position.y = 0.02 * scale;
+    head.add(bucket);
 
-    const seam = new THREE.Mesh(new THREE.TorusGeometry(0.086 * scale, 0.004 * scale, 6, 28, Math.PI), dark);
-    seam.rotation.x = Math.PI / 2;
-    seam.position.set(0, 0.05 * scale, -0.03 * scale);
-    head.add(seam);
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(0.1 * scale, 24), suit);
+    cap.rotation.x = -Math.PI / 2;
+    cap.position.y = 0.115 * scale;
+    head.add(cap);
 
-    const visor = new THREE.MeshStandardMaterial({ color: 0x8ff0ff, emissive: 0x66e2ff, emissiveIntensity: 3, roughness: 0.1 });
-    for (const side of [-1, 1]) {
-      const slit = plate(0.034 * scale, 0.009 * scale, 0.012 * scale, visor);
-      slit.name = 'visor';
-      slit.position.set(side * 0.037 * scale, 0.012 * scale, -0.086 * scale);
-      slit.rotation.z = side * 0.08;
-      head.add(slit);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.113 * scale, 0.008 * scale, 8, 26), accent);
+    rim.name = 'bucketRim';
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.072 * scale;
+    head.add(rim);
+
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1 * scale, 0.006 * scale, 6, 26, Math.PI), accent);
+    handle.name = 'bucketHandle';
+    handle.position.set(0.014 * scale, 0.112 * scale, 0);
+    handle.rotation.z = 0.44;
+    head.add(handle);
+
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.004 * scale, 0.005 * scale, 0.13 * scale, 8), dark);
+    antenna.name = 'antenna';
+    antenna.position.set(0.062 * scale, 0.175 * scale, 0.008 * scale);
+    antenna.rotation.z = -0.6;
+    head.add(antenna);
+
+    const antennaKnob = new THREE.Mesh(new THREE.SphereGeometry(0.015 * scale, 12, 10), accent);
+    antennaKnob.name = 'antennaKnob';
+    antennaKnob.position.set(0.098 * scale, 0.23 * scale, 0.008 * scale);
+    head.add(antennaKnob);
+
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.0075 * scale, 8, 6), accent);
+      rivet.name = 'rivet';
+      rivet.position.set(Math.cos(angle) * 0.113 * scale, -0.03 * scale, Math.sin(angle) * 0.113 * scale);
+      head.add(rivet);
     }
 
-    const reactorRing = new THREE.Mesh(new THREE.TorusGeometry(0.036 * scale, 0.008 * scale, 8, 24), accent);
-    reactorRing.name = 'reactor';
-    reactorRing.position.set(0, 0.152 * scale, -0.088 * scale);
-    body.add(reactorRing);
-    const reactorCore = new THREE.Mesh(new THREE.CircleGeometry(0.03 * scale, 28), glowMaterial(0x9ff6ff));
-    reactorCore.name = 'reactorCore';
-    reactorCore.position.set(0, 0.152 * scale, -0.093 * scale);
-    reactorCore.rotation.y = Math.PI;
-    body.add(reactorCore);
+    for (const side of [-1, 1]) {
+      const goggle = new THREE.Mesh(new THREE.TorusGeometry(0.033 * scale, 0.007 * scale, 8, 20), tape);
+      goggle.name = 'goggle';
+      goggle.position.set(side * 0.036 * scale, 0.012 * scale, -0.081 * scale);
+      head.add(goggle);
+    }
 
-    const repulsorRing = new THREE.Mesh(new THREE.CircleGeometry(0.02 * scale, 20), glowMaterial(0x9ff6ff));
-    repulsorRing.position.set(0, -0.098 * scale, -0.03 * scale);
-    repulsorRing.rotation.x = -Math.PI / 2;
-    body.add(repulsorRing);
+    const dent = new THREE.Mesh(new THREE.SphereGeometry(0.032 * scale, 12, 10), dark);
+    dent.name = 'dent';
+    dent.position.set(-0.058 * scale, 0.052 * scale, -0.062 * scale);
+    dent.scale.set(1, 0.55, 0.55);
+    head.add(dent);
+
+    for (const angle of [0.55, -0.6]) {
+      const strip = plate(0.032 * scale, 0.12 * scale, 0.004 * scale, tape);
+      strip.name = 'tape';
+      strip.position.set(0, 0.13 * scale, -0.093 * scale);
+      strip.rotation.z = angle;
+      body.add(strip);
+    }
+
+    const bulbCage = new THREE.Mesh(new THREE.TorusGeometry(0.032 * scale, 0.006 * scale, 6, 18), dark);
+    bulbCage.name = 'bulbCage';
+    bulbCage.position.set(0, 0.152 * scale, -0.09 * scale);
+    body.add(bulbCage);
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026 * scale, 16, 12), glowMaterial(0xffcf72));
+    bulb.name = 'bulb';
+    bulb.position.set(0, 0.152 * scale, -0.092 * scale);
+    body.add(bulb);
+  } else if (spec.shape === 'lid') {
+    const bowl = 0.114 * scale;
+    const browLift = 0.052 * scale;
+    const colander = new THREE.Mesh(new THREE.SphereGeometry(bowl, 28, 20, 0, Math.PI * 2, 0, Math.PI / 2), accent);
+    colander.name = 'colander';
+    colander.scale.set(1, 0.82, 1);
+    colander.position.y = browLift;
+    head.add(colander);
+
+    const colanderRim = new THREE.Mesh(new THREE.TorusGeometry(bowl, 0.008 * scale, 8, 32), accent);
+    colanderRim.name = 'colanderRim';
+    colanderRim.rotation.x = Math.PI / 2;
+    colanderRim.position.y = browLift;
+    head.add(colanderRim);
+
+    for (let i = 0; i < 10; i++) {
+      const inner = i < 4;
+      const angle = (inner ? i / 4 : (i - 4) / 6) * Math.PI * 2;
+      const cone = (inner ? 0.42 : 0.78) * Math.PI * 0.5;
+      const normal = new THREE.Vector3(Math.cos(angle) * Math.sin(cone), Math.cos(cone), Math.sin(angle) * Math.sin(cone));
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.011 * scale, 10), dark);
+      hole.name = 'hole';
+      hole.position.set(normal.x * bowl, normal.y * bowl * 0.82 + browLift, normal.z * bowl);
+      hole.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+      head.add(hole);
+    }
 
     for (const side of [-1, 1]) {
-      const panel = plate(0.055 * scale, 0.075 * scale, 0.02 * scale, dark);
-      panel.position.set(side * 0.062 * scale, 0.12 * scale, -0.078 * scale);
-      panel.rotation.z = side * 0.12;
-      body.add(panel);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.028 * scale, 0.006 * scale, 6, 16, Math.PI), accent);
+      handle.name = 'handle';
+      handle.position.set(side * (0.114 * scale), (0.052 + 0.002) * scale, 0);
+      handle.rotation.y = Math.PI / 2;
+      handle.rotation.z = side * 1.35;
+      head.add(handle);
     }
-  } else if (spec.shape === 'shield') {
-    const cowl = new THREE.Mesh(new THREE.SphereGeometry(0.103 * scale, 32, 24, 0, Math.PI * 2, 0, 1.25), suit);
-    cowl.scale.set(1, 1.08, 0.99);
-    head.add(cowl);
 
-    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.017 * scale, 0.045 * scale, 6), accent);
-    wing.position.set(0.062 * scale, 0.062 * scale, -0.03 * scale);
-    wing.rotation.z = -0.6;
-    head.add(wing);
+    const lid = new THREE.Group();
+    lid.position.set(0, 0.135 * scale, 0.1 * scale);
+    lid.rotation.x = -0.12;
+    body.add(lid);
 
-    const chin = plate(0.05 * scale, 0.028 * scale, 0.03 * scale, suit);
-    chin.position.set(0, -0.062 * scale, -0.062 * scale);
-    head.add(chin);
-
-    const shield = new THREE.Group();
-    shield.position.set(0, 0.135 * scale, 0.1 * scale);
-    shield.rotation.x = -0.12;
-    body.add(shield);
-
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.125 * scale, 0.125 * scale, 0.014 * scale, 40), accent);
-    disc.name = 'shield';
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.129 * scale, 0.129 * scale, 0.012 * scale, 40), accent);
+    disc.name = 'lid';
     disc.rotation.x = Math.PI / 2;
-    shield.add(disc);
+    lid.add(disc);
 
-    for (const [radius, mat] of [
-      [0.098, suit],
-      [0.068, accent],
-    ] as [number, THREE.Material][]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * scale, 0.007 * scale, 8, 40), mat);
-      ring.position.z = -0.009 * scale;
-      shield.add(ring);
-    }
+    const lidRim = new THREE.Mesh(new THREE.TorusGeometry(0.127 * scale, 0.007 * scale, 6, 40), dark);
+    lidRim.name = 'lidRim';
+    lidRim.position.z = -0.004 * scale;
+    lid.add(lidRim);
 
-    const star = new THREE.Mesh(new THREE.CircleGeometry(0.042 * scale, 5), glowMaterial(0xf2f6ff));
+    const star = new THREE.Mesh(
+      new THREE.CircleGeometry(0.048 * scale, 5),
+      new THREE.MeshStandardMaterial({ color: 0xd0452f, roughness: 0.68, metalness: 0.06 }),
+    );
     star.name = 'star';
-    star.position.z = -0.012 * scale;
-    star.rotation.y = Math.PI;
-    shield.add(star);
+    star.position.set(0.014 * scale, -0.012 * scale, 0.012 * scale);
+    star.rotation.set(0, 0, 0.24);
+    lid.add(star);
 
-    for (let i = 0; i < 3; i++) {
-      const pouch = plate(0.036 * scale, 0.038 * scale, 0.026 * scale, dark);
-      pouch.position.set((i - 1) * 0.045 * scale, 0.03 * scale, -0.086 * scale);
-      body.add(pouch);
-    }
-  } else if (spec.shape === 'hammer') {
+    const dent = new THREE.Mesh(new THREE.SphereGeometry(0.032 * scale, 12, 10), dark);
+    dent.name = 'dent';
+    dent.position.set(-0.062 * scale, 0.05 * scale, -0.006 * scale);
+    dent.scale.set(1, 1, 0.3);
+    lid.add(dent);
+  } else if (spec.shape === 'mallet') {
+    const glove = cloth(0xf0e39a);
+
     const helm = new THREE.Mesh(new THREE.SphereGeometry(0.105 * scale, 32, 24, 0, Math.PI * 2, 0, 1.3), accent);
     helm.name = 'helm';
     helm.scale.set(1, 1.1, 1);
     head.add(helm);
 
     for (const side of [-1, 1]) {
-      const wingGroup = new THREE.Group();
-      wingGroup.position.set(side * 0.088 * scale, 0.045 * scale, 0.005);
-      wingGroup.rotation.z = side * 0.55;
-      head.add(wingGroup);
-      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.026 * scale, 0.105 * scale, 8), accent);
-      wing.name = 'wing';
-      wing.position.y = 0.05 * scale;
-      wingGroup.add(wing);
+      const wing = new THREE.Group();
+      wing.position.set(side * 0.142 * scale, 0.012 * scale, 0.004);
+      wing.rotation.z = side * 0.5;
+      head.add(wing);
+
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.04 * scale, 14, 12), glove);
+      palm.name = 'wing';
+      palm.scale.set(1, 1.05, 0.5);
+      palm.position.set(side * 0.008 * scale, 0.036 * scale, 0);
+      wing.add(palm);
+
+      for (let f = 0; f < 4; f++) {
+        const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095 * scale, 0.05 * scale, 4, 8), glove);
+        finger.name = 'finger';
+        finger.position.set((f - 1.5) * 0.021 * scale, 0.082 * scale, 0);
+        finger.rotation.z = (f - 1.5) * 0.3;
+        wing.add(finger);
+      }
     }
 
-    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.062 * scale, 24, 16, 0, Math.PI * 2, 1.35, 0.9), cloth(0xb8823f));
+    const beard = new THREE.Mesh(
+      new THREE.SphereGeometry(0.062 * scale, 24, 16, 0, Math.PI * 2, 1.35, 0.9),
+      cloth(0xc08a44),
+    );
+    beard.name = 'beard';
     beard.position.set(0, -0.045 * scale, -0.045 * scale);
     beard.scale.set(1, 0.85, 0.8);
     head.add(beard);
 
+    const towel = cloth(0xe8eef6);
+    const stripe = cloth(0x8fa9c4);
     cape = new THREE.Group();
     cape.name = 'cape';
     cape.position.set(0, 0.19 * scale, 0.07 * scale);
     body.add(cape);
-    for (let i = 0; i < 3; i++) {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry((0.22 - i * 0.03) * scale, 0.14 * scale, 0.012 * scale), fabric);
-      panel.position.set(0, -i * 0.13 * scale, i * 0.012 * scale);
+
+    for (let i = 0; i < 2; i++) {
+      const width = (0.23 - i * 0.02) * scale;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(width, 0.17 * scale, 0.01 * scale), towel);
+      panel.name = 'towel';
+      panel.position.set(0, -i * 0.16 * scale, i * 0.01 * scale);
       panel.rotation.x = 0.06 + i * 0.03;
       cape.add(panel);
-    }
 
-    for (let i = 0; i < 3; i++) {
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry((0.055 - i * 0.014) * scale, (0.055 - i * 0.014) * scale, 0.008 * scale, 24), accent);
-      disc.position.set(0, (0.155 - i * 0.004) * scale, -0.088 * scale);
-      disc.rotation.x = Math.PI / 2;
-      body.add(disc);
+      for (let s = 0; s < 3; s++) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(width, 0.018 * scale, 0.004 * scale), stripe);
+        band.name = 'band';
+        band.position.set(0, (-0.045 - s * 0.05) * scale, -0.007 * scale);
+        cape.add(band);
+      }
     }
   } else {
+    const tulle = cloth(spec.accent);
+
     const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.101 * scale, 28, 20, 0, Math.PI * 2, 0, 0.95), hair);
     hairCap.name = 'hair';
     hairCap.scale.set(1, 1.15, 1);
     head.add(hairCap);
+
+    for (const side of [-1, 1]) {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.028 * scale, 0.07 * scale, 8), hair);
+      tuft.name = 'tuft';
+      tuft.position.set(side * 0.055 * scale, 0.1 * scale, 0.015 * scale);
+      tuft.rotation.z = side * 0.55;
+      head.add(tuft);
+    }
+
+    const bowlerBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.052 * scale, 0.052 * scale, 0.007 * scale, 22), cloth(0x23272f));
+    bowlerBrim.name = 'bowler';
+    bowlerBrim.position.set(0, 0.112 * scale, 0);
+    bowlerBrim.rotation.z = 0.14;
+    head.add(bowlerBrim);
+
+    const bowlerCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * scale, 0.04 * scale, 0.045 * scale, 20), cloth(0x23272f));
+    bowlerCrown.position.set(0, 0.136 * scale, 0);
+    bowlerCrown.rotation.z = 0.14;
+    head.add(bowlerCrown);
 
     for (const side of [-1, 1]) {
       const trap = new THREE.Mesh(new THREE.SphereGeometry(0.062 * scale, 20, 14), skin);
@@ -410,44 +498,74 @@ export function buildHero(spec: HeroSpec): HeroRig {
     pecs.scale.set(1.25, 0.7, 0.8);
     body.add(pecs);
 
-    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.112 * scale, 0.098 * scale, 0.11 * scale, 22), cloth(0x5c37a8));
-    shorts.name = 'shorts';
-    shorts.position.y = 0.0;
-    body.add(shorts);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.112 * scale, 0.185 * scale, 0.095 * scale, 26, 1, true), tulle);
+    skirt.name = 'tutu';
+    skirt.position.y = -0.008 * scale;
+    body.add(skirt);
+
+    for (let i = 0; i < 3; i++) {
+      const frill = new THREE.Mesh(new THREE.TorusGeometry((0.128 + i * 0.032) * scale, 0.012 * scale, 6, 26), tulle);
+      frill.name = 'frill';
+      frill.rotation.x = Math.PI / 2;
+      frill.position.y = (0.014 - i * 0.03) * scale;
+      body.add(frill);
+    }
   }
 
-  const shoulderDefL = armChain(body, -1, { suit: spec.shape === 'brute' ? skin : suit, accent, dark }, scale, spec.shape === 'armored' ? accent : null);
-  const shoulderDefR = armChain(body, 1, { suit: spec.shape === 'brute' ? skin : suit, accent, dark }, scale, spec.shape === 'armored' ? accent : null);
+  const shoulderDefL = armChain(body, -1, { suit: spec.shape === 'brute' ? skin : suit, accent, dark }, scale, spec.shape === 'bucket' ? accent : null);
+  const shoulderDefR = armChain(body, 1, { suit: spec.shape === 'brute' ? skin : suit, accent, dark }, scale, spec.shape === 'bucket' ? accent : null);
   const hipDefL = legChain(body, -1, mats, scale);
   const hipDefR = legChain(body, 1, mats, scale);
 
-  if (spec.shape === 'hammer') {
+  if (spec.shape === 'bucket') {
+    const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.082 * scale, 20, 14), accent);
+    pauldron.name = 'pauldron';
+    pauldron.scale.set(1.12, 0.66, 1.02);
+    pauldron.position.set(-0.016 * scale, 0.03 * scale, 0);
+    shoulderDefL.shoulder.add(pauldron);
+
+    const kneePad = plate(0.082 * scale, 0.062 * scale, 0.055 * scale, accent);
+    kneePad.name = 'kneePad';
+    kneePad.position.set(0, -0.142 * scale, -0.058 * scale);
+    hipDefR.knee.add(kneePad);
+
+    const patch = plate(0.05 * scale, 0.05 * scale, 0.016 * scale, armour(0x8a6a3f, 0.7, 0.5, 0.2));
+    patch.name = 'patch';
+    patch.position.set(0.074 * scale, 0.088 * scale, -0.076 * scale);
+    patch.rotation.z = 0.3;
+    body.add(patch);
+  }
+
+  if (spec.shape === 'mallet') {
     const grip = new THREE.Group();
     grip.position.set(0, -0.15 * scale, -0.02);
     grip.rotation.x = -1.35;
     shoulderDefR.elbow.add(grip);
 
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * scale, 0.016 * scale, 0.26 * scale, 12), cloth(0x6b4a2f));
-    handle.name = 'hammerHandle';
-    handle.position.y = -0.1 * scale;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * scale, 0.015 * scale, 0.3 * scale, 12), cloth(0x9c7a4a));
+    handle.name = 'malletHandle';
+    handle.position.y = -0.11 * scale;
     grip.add(handle);
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.017 * scale, 0.004, 6, 14), cloth(0x4a3320));
+      wrap.name = 'grip';
       wrap.rotation.x = Math.PI / 2;
-      wrap.position.y = (-0.19 + i * 0.028) * scale;
+      wrap.position.y = (-0.02 + i * 0.03) * scale;
       grip.add(wrap);
     }
 
-    const headBlock = new THREE.Mesh(new THREE.BoxGeometry(0.16 * scale, 0.105 * scale, 0.105 * scale), accent);
-    headBlock.name = 'hammer';
-    headBlock.position.y = -0.235 * scale;
-    grip.add(headBlock);
+    const mallet = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * scale, 0.05 * scale, 0.18 * scale, 20), cloth(0x8a5a2b));
+    mallet.name = 'mallet';
+    mallet.rotation.z = Math.PI / 2;
+    mallet.position.y = -0.27 * scale;
+    grip.add(mallet);
 
     for (const side of [-1, 1]) {
-      const face = new THREE.Mesh(new THREE.BoxGeometry(0.012 * scale, 0.085 * scale, 0.085 * scale), dark);
-      face.position.set(side * 0.084 * scale, -0.235 * scale, 0);
-      grip.add(face);
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.05 * scale, 0.006 * scale, 6, 20), cloth(0x5c3a1c));
+      hoop.rotation.y = Math.PI / 2;
+      hoop.position.set(side * 0.09 * scale, -0.27 * scale, 0);
+      grip.add(hoop);
     }
   }
 
@@ -597,104 +715,153 @@ export function buildVillain(spec: GhostSpec): VillainRig {
     head.add(pupil);
   };
 
-  const gold = armour(0xd8b44a, 0.95, 0.2, 0.8);
-  const steel = armour(0xb9c3d2, 0.95, 0.22, 0.8);
+  const wire = armour(0xb8c2cf, 0.95, 0.3, 0.35);
+  const tin = armour(0xb9c3d2, 0.9, 0.34, 0.3);
+  const brass = armour(0xd8b44a, 0.95, 0.22, 0.7);
+  const card = cloth(0xe4dcc0);
+  const bone = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.5 });
   const emberRed = new THREE.MeshStandardMaterial({ color: 0xff5a3c, emissive: 0xff3a1c, emissiveIntensity: 2.6, roughness: 0.2 });
+  const props: THREE.Object3D[] = [];
 
-  if (spec.id === 'loki') {
-    const browBand = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.028, 10, 30, Math.PI), gold);
-    browBand.rotation.x = Math.PI / 2;
-    browBand.rotation.z = Math.PI;
-    browBand.position.y = 0.2;
-    head.add(browBand);
-
+  if (spec.id === 'bamboozle') {
     for (const side of [-1, 1]) {
-      const hornGroup = new THREE.Group();
-      hornGroup.position.set(side * 0.19, 0.22, 0);
-      hornGroup.rotation.z = side * -0.5;
-      hornGroup.rotation.x = 0.18;
-      head.add(hornGroup);
+      const antler = new THREE.Group();
+      antler.position.set(side * 0.17, 0.18, 0);
+      antler.rotation.z = side * -0.3;
+      antler.rotation.y = side * 0.32;
+      head.add(antler);
 
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.42, 12), gold);
-      horn.position.y = 0.2;
-      horn.name = 'horn';
-      hornGroup.add(horn);
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.007, 6, 20, Math.PI * 1.35), wire);
+      loop.name = 'antler';
+      loop.position.y = 0.055;
+      antler.add(loop);
 
-      const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.16, 10), gold);
-      hornTip.position.y = 0.42;
-      hornGroup.add(hornTip);
+      const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.055, 8), wire);
+      hook.name = 'hook';
+      hook.position.set(side * 0.046, 0.116, 0);
+      hook.rotation.z = side * 1.1;
+      antler.add(hook);
+    }
+
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.152, 0.07, 14, 1, true), card);
+    crown.name = 'crown';
+    crown.position.y = 0.275;
+    crown.rotation.z = 0.1;
+    head.add(crown);
+
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const point = new THREE.Mesh(new THREE.ConeGeometry(0.023, 0.055, 4), card);
+      point.name = 'crownPoint';
+      point.position.set(Math.cos(angle) * 0.13, 0.335, Math.sin(angle) * 0.13);
+      point.rotation.z = -0.1;
+      head.add(point);
     }
 
     addEye(-1, 0.02, -0.29, 1);
     addEye(1, 0.02, -0.29, 1);
 
     const grin = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 18, Math.PI), socketMat);
+    grin.name = 'grin';
     grin.rotation.x = Math.PI;
-    grin.position.set(0, -0.11, -0.285);
+    grin.position.set(0, -0.11, -0.31);
     head.add(grin);
 
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 30), gold);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.02;
-    group.add(collar);
-  } else if (spec.id === 'ultron') {
-    const facePlate = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24, 0, Math.PI * 2, 0, 1.1), steel);
-    facePlate.scale.set(0.92, 1.0, 0.62);
-    facePlate.position.set(0, 0.02, -0.12);
-    facePlate.name = 'ultronHead';
-    head.add(facePlate);
+    const ruff = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.032, 8, 30), card);
+    ruff.name = 'ruff';
+    ruff.rotation.x = Math.PI / 2;
+    ruff.position.y = 0.135;
+    group.add(ruff);
+    props.push(ruff);
+  } else if (spec.id === 'tinpot') {
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.32, 24), tin);
+    can.name = 'tinHead';
+    can.position.set(0, 0.03, -0.09);
+    head.add(can);
 
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.06), steel);
-    brow.position.set(0, 0.135, -0.27);
-    brow.rotation.x = -0.2;
-    head.add(brow);
+    for (let i = 0; i < 3; i++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.211 - i * 0.007, 0.011, 6, 26), wire);
+      rib.name = 'rib';
+      rib.rotation.x = Math.PI / 2;
+      rib.position.set(0, -0.09 + i * 0.1, -0.09);
+      head.add(rib);
+    }
 
-    addEye(-1, 0.04, -0.3, 1.1, emberRed);
-    addEye(1, 0.04, -0.3, 1.1, emberRed);
+    for (let i = 0; i < 4; i++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.005, 5, 12), brass);
+      coil.name = 'spring';
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(0.13, 0.21 + i * 0.022, -0.06);
+      head.add(coil);
+    }
 
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.05, 0.04), socketMat);
-    mouth.position.set(0, -0.11, -0.285);
+    addEye(-1, 0.04, -0.31, 1.1, emberRed);
+    addEye(1, 0.04, -0.31, 0.85, brass);
+
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.04), socketMat);
+    mouth.name = 'mouth';
+    mouth.position.set(0, -0.11, -0.3);
     head.add(mouth);
 
     for (let i = 0; i < 4; i++) {
-      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.03), steel);
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.036, 0.03), tin);
       tooth.name = 'tooth';
-      tooth.position.set((i - 1.5) * 0.042, -0.11, -0.3);
+      tooth.position.set((i - 1.5) * 0.045, -0.11, -0.315);
       head.add(tooth);
     }
 
+    const windKey = new THREE.Group();
+    windKey.name = 'windKey';
+    windKey.position.set(0, 0.06, 0.26);
+    group.add(windKey);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.1, 10), brass);
+    shaft.rotation.x = Math.PI / 2;
+    windKey.add(shaft);
+
     for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 12), steel);
-      ear.rotation.z = Math.PI / 2;
-      ear.position.set(side * 0.29, 0.04, 0);
-      head.add(ear);
+      const blade = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 18, Math.PI), brass);
+      blade.name = 'keyBlade';
+      blade.rotation.x = Math.PI / 2;
+      blade.rotation.z = side > 0 ? 0 : Math.PI;
+      windKey.add(blade);
     }
-  } else if (spec.id === 'thanos') {
+    props.push(windKey);
+  } else if (spec.id === 'grape') {
     const skinMat = skinTone(0x9a6fc4);
     const face = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24, 0, Math.PI * 2, 0, 1.05), skinMat);
     face.scale.set(0.95, 1.0, 0.6);
     face.position.set(0, 0.02, -0.13);
     head.add(face);
 
-    const chin = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), skinMat);
+    const chin = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 18), skinMat);
     chin.name = 'chin';
-    chin.position.set(0, -0.19, -0.2);
-    chin.scale.set(1.35, 1.0, 1.0);
+    chin.scale.set(1.15, 0.52, 0.72);
+    chin.position.set(0, -0.196, -0.262);
+    chin.rotation.x = 0.24;
     head.add(chin);
 
     for (let i = 0; i < 3; i++) {
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i * 0.03, 0.012, 0.03), new THREE.MeshStandardMaterial({ color: 0x6f4a96, roughness: 0.7 }));
-      ridge.position.set(0, -0.16 - i * 0.03, -0.29 + i * 0.01);
+      const ridge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.17 - i * 0.035, 0.014, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0x6f4a96, roughness: 0.7 }),
+      );
+      ridge.name = 'ridge';
+      ridge.position.set(0, -0.15 - i * 0.032, -0.325 + i * 0.012);
       head.add(ridge);
     }
 
     addEye(-1, 0.05, -0.3, 1);
     addEye(1, 0.05, -0.3, 1);
 
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 10, 30), armour(0xd8b44a, 0.95, 0.22, 0.7));
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.1;
-    group.add(collar);
+    const mitt = new THREE.Mesh(
+      new THREE.SphereGeometry(0.062, 16, 12),
+      new THREE.MeshPhysicalMaterial({ color: 0x4f8a3d, roughness: 0.82, metalness: 0.05, sheen: 0.5, sheenColor: new THREE.Color(0x9ed08a) }),
+    );
+    mitt.name = 'mitt';
+    mitt.scale.set(1.15, 1.1, 1.05);
+    mitt.position.y = -0.19;
+    arms[0].add(mitt);
   } else {
     const skinMat = skinTone(0xb5342e);
     const face = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24, 0, Math.PI * 2, 0, 1.05), skinMat);
@@ -706,27 +873,41 @@ export function buildVillain(spec: GhostSpec): VillainRig {
     addEye(1, 0.05, -0.3, 1.12, socketMat);
 
     const nasal = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.05, 6), socketMat);
-    nasal.position.set(0, -0.03, -0.3);
+    nasal.name = 'nasal';
+    nasal.position.set(0, -0.03, -0.315);
     nasal.rotation.x = Math.PI;
     head.add(nasal);
 
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.5 }));
-    jaw.position.set(0, -0.14, -0.28);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), bone);
+    jaw.name = 'jaw';
+    jaw.position.set(0, -0.145, -0.315);
     head.add(jaw);
 
     for (let i = 0; i < 4; i++) {
-      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.03), new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.5 }));
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.036 + (i % 2) * 0.016, 0.03), bone);
       tooth.name = 'tooth';
-      tooth.position.set((i - 1.5) * 0.045, -0.11, -0.3);
+      tooth.position.set((i - 1.5) * 0.045, -0.108, -0.322);
+      tooth.rotation.z = (i - 1.5) * 0.12;
       head.add(tooth);
     }
 
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.34, 0.14, 30, 1, true), cloth(0x241f2c));
-    hood.position.y = -0.02;
-    group.add(hood);
+    const nightcap = new THREE.Group();
+    nightcap.name = 'nightcap';
+    nightcap.position.set(0, 0.215, -0.05);
+    head.add(nightcap);
+
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 18, 1, true), cloth(0x2f3f7a));
+    cone.position.y = 0.11;
+    cone.rotation.z = 0.34;
+    nightcap.add(cone);
+
+    const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 12), cloth(0xf2f2f2));
+    pompom.name = 'pompom';
+    pompom.position.set(-0.104, 0.262, 0);
+    nightcap.add(pompom);
   }
 
-  const shell = [...head.children.filter((child) => !eyes.includes(child as THREE.Mesh)), ...arms];
+  const shell = [...head.children.filter((child) => !eyes.includes(child as THREE.Mesh)), ...arms, ...props];
   return { group, body, lobes, head, shell, eyes, material, baseColor: new THREE.Color(spec.color) };
 }
 

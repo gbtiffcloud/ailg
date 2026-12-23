@@ -498,21 +498,30 @@ test('each hero carries its own signature gear', () => {
     return namedParts(rig.group);
   };
 
-  const ironman = partsFor(0);
-  assert.ok(ironman.includes('reactor') && ironman.includes('reactorCore'), 'Iron Man needs an arc reactor');
-  assert.equal(countOf(ironman, 'visor'), 2, 'Iron Man needs both eye slits');
-  assert.ok(ironman.includes('faceplate'));
+  const rustbucket = partsFor(0);
+  assert.ok(rustbucket.includes('bucket') && rustbucket.includes('bucketHandle'), 'Rustbucket wears a bucket');
+  assert.ok(rustbucket.includes('antenna') && rustbucket.includes('dent'), 'Rustbucket has a bent antenna and a dent');
+  assert.equal(countOf(rustbucket, 'goggle'), 2, 'Rustbucket needs both goggles');
+  assert.ok(rustbucket.includes('bulb') && rustbucket.includes('tape'), 'Rustbucket runs on a bulb and duct tape');
+  assert.equal(countOf(rustbucket, 'pauldron'), 1, 'Rustbucket has one oversized pauldron');
+  assert.equal(countOf(rustbucket, 'kneePad'), 1, 'Rustbucket only ever found one knee pad');
+  assert.ok(countOf(rustbucket, 'rivet') >= 6, 'the bucket is riveted');
 
-  const captain = partsFor(1);
-  assert.ok(captain.includes('shield') && captain.includes('star'), 'Captain America needs his shield and star');
+  const colander = partsFor(1);
+  assert.ok(colander.includes('colander') && colander.includes('lid'), 'Captain Colander wears a colander and carries a bin lid');
+  assert.ok(colander.includes('star'), 'the star is hand-painted on the lid');
+  assert.equal(countOf(colander, 'hole'), 10, 'the colander is full of holes');
+  assert.equal(countOf(colander, 'handle'), 2, 'the colander has both side handles');
 
-  const thor = partsFor(2);
-  assert.ok(thor.includes('hammer') && thor.includes('hammerHandle'), 'Thor needs his hammer');
-  assert.ok(thor.includes('cape'), 'Thor needs a cape');
-  assert.equal(countOf(thor, 'wing'), 2, 'Thor needs both helm wings');
+  const sledgelord = partsFor(2);
+  assert.ok(sledgelord.includes('mallet') && sledgelord.includes('malletHandle'), 'Sledgelord swings a croquet mallet');
+  assert.equal(countOf(sledgelord, 'wing'), 2, 'Sledgelord has a glove on each side of the helm');
+  assert.ok(sledgelord.includes('cape') && sledgelord.includes('beard'), 'Sledgelord has a towel cape and a beard');
 
-  const hulk = partsFor(3);
-  assert.ok(hulk.includes('hair') && hulk.includes('shorts'), 'Hulk needs hair and torn shorts');
+  const cranky = partsFor(3);
+  assert.ok(cranky.includes('hair') && cranky.includes('tutu'), 'Cranky Bulk has hair and a tutu');
+  assert.equal(countOf(cranky, 'frill'), 3, 'the tutu is layered');
+  assert.ok(cranky.includes('bowler'), 'Cranky wears a hat two sizes too small');
 });
 
 test('heroes walk with their limbs instead of sliding', () => {
@@ -550,11 +559,15 @@ test('each villain is a distinct character, not a recolour', () => {
     assert.ok(rig.eyes.length >= 2, `${spec.name} needs eyes`);
   }
 
-  assert.equal(countOf(partsById.loki, 'horn'), 2, 'Loki wears a horned helm');
-  assert.ok(partsById.ultron.includes('ultronHead'), 'Ultron has an armoured head');
-  assert.ok(partsById.thanos.includes('chin'), 'Thanos has his ridged chin');
-  assert.ok(partsById.skull.includes('tooth'), 'Red Skull shows teeth');
-  assert.equal(new Set([partsById.loki.length, partsById.thanos.length]).size >= 1, true);
+  assert.equal(countOf(partsById.bamboozle, 'antler'), 2, 'Bamboozle wears two bent coat-hanger antlers');
+  assert.ok(partsById.bamboozle.includes('crown'), 'Bamboozle has a paper crown');
+  assert.ok(partsById.tinpot.includes('tinHead'), 'Tinpot has a tin-can head');
+  assert.ok(partsById.tinpot.includes('windKey'), 'Tinpot needs winding up');
+  assert.ok(partsById.grape.includes('chin'), 'The Great Grape has a shovel chin');
+  assert.ok(partsById.grape.includes('mitt'), 'The Great Grape gardens in one glove');
+  assert.ok(partsById.bonehead.includes('tooth'), 'Bonehead shows teeth');
+  assert.ok(partsById.bonehead.includes('nightcap'), 'Bonehead wears a nightcap');
+  assert.ok(partsById.bonehead.includes('pompom'));
 });
 
 test('villains keep the classic ghost read and style by state', () => {

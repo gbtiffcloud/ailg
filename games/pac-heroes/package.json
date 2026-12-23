@@ -2,7 +2,7 @@
   "name": "pac-heroes-3d",
   "version": "1.0.0",
   "private": true,
-  "description": "PAC-HEROES 3D - a browser 3D Pac-Man mechanics game with an Avengers roster. Builds to one self-contained HTML file.",
+  "description": "PAC-HEROES 3D - a browser 3D Pac-Man mechanics game with a spoof superhero roster. Builds to one self-contained HTML file.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
