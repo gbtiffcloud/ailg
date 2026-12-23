@@ -9,6 +9,37 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.5.0] — 2026-12-23
+
+Money used to appear from, and vanish to, nowhere in several places. Now every coin in the game
+travels between the player and the board's centre, or player to player, matching who actually
+paid whom.
+
+### Changed
+
+- **Bank and Civic Fund flows run through the board centre.** Paying the bank, tax, a fee, bail,
+  a card penalty or repairs now sends notes from the player's tile into the middle of the board;
+  a payout from the bank, the Civic Fund or a card sends them the other way. Previously these
+  were corrected only because `charge()` routed them at `'bank'` — every other path (GO, card
+  collections, repairs credits, mortgage, selling a house, builds, unmortgage, trades) simply
+  changed a number with no motion at all.
+- **New `fromBank(p, amount)` / `toBank(p, amount)` helpers** beside `charge()`: they mutate cash
+  *and* spawn the matching flow, so a future money path cannot add a payment without an
+  animation. `charge()` itself keeps handing `(from, to, 'bank')` to the same renderer.
+- **Passing GO** now streams from the centre to the player. The separate `+$200` chip at the GO
+  tile was removed — the flow already ends in that label, and two of them overlapped.
+- **Card collections, repairs credits, mortgage payouts and house sales** all animate out of the
+  centre; **builds and unmortgages** animate into it.
+- **Trades** animate cash in both directions when both sides put money in.
+
+### Verified
+
+- `node tools/check.mjs` — passes, version matches this changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — all simulations pass, plus a new
+  `money` suite that records every `fxMoney` call and asserts the endpoints: rent runs
+  player → player, a bank charge runs player → `'bank'`, a payout runs `'bank'` → player, and the
+  GO bonus runs `'bank'` → player.
+
 ## [0.4.0] — 2026-12-23
 
 Long games can now be parked and picked up later, in more than one place.

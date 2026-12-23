@@ -79,13 +79,15 @@ external assets or URLs, no `fetch`), that the script parses, that stylesheet br
 that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
-`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `slots`, `sound`, `settings`.
+`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `slots`, `money`, `sound`,
+`settings`.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
 full CPU games through to bankruptcy, human-turn games, deed-deck grouping and swipe cycling,
 the music arrangement shape, AudioContext suspend/close recovery, the save-slot round trip
-(metadata, `pending` clearing, delete, refusing finished games) and the settings gates
+(metadata, `pending` clearing, delete, refusing finished games), the direction of every money
+flow (player to player, player to the board centre, centre to player) and the settings gates
 (motion, haptics, wake lock).
 
 ## Releases
