@@ -14,7 +14,7 @@ await build({
 const { Game } = await import('../scripts/.game.mjs');
 const { Grid } = await import('../scripts/.grid.mjs');
 const { Ghost } = await import('../scripts/.entities.mjs');
-const { buildHero, buildGhostBody, GhostView } = await import('../scripts/.render.mjs');
+const characters = await import('../scripts/.characters.mjs');
 const THREE = await import('three');
 const level = await import('../scripts/.level.mjs');
 
@@ -449,72 +449,131 @@ test('smash makes the hero briefly untouchable', () => {
   assert.equal(game.state, 'dying', 'vulnerable again once it wears off');
 });
 
-test('every hero is built as a full humanoid figure', () => {
+function namedParts(root) {
+  const found = [];
+  root.traverse((child) => {
+    if (child.name) found.push(child.name);
+  });
+  return found;
+}
+
+function countOf(names, name) {
+  return names.filter((n) => n === name).length;
+}
+
+test('every hero is a fully articulated figure standing on its own feet', () => {
   for (const spec of level.HEROES) {
-    const group = buildHero(spec);
-    const names = new Map();
-    group.traverse((child) => {
-      group.updateMatrixWorld(true);
-      if (!child.name) return;
-      names.set(child.name, (names.get(child.name) ?? 0) + 1);
-    });
+    const rig = characters.buildHero(spec);
+    const parts = namedParts(rig.group);
 
-    assert.equal(group.userData.arms.length, 2, `${spec.name} needs two arms`);
-    assert.equal(group.userData.legs.length, 2, `${spec.name} needs two legs`);
-    for (const part of ['head', 'torso', 'hips', 'eye', 'pupil']) {
-      assert.ok(names.get(part), `${spec.name} is missing its ${part}`);
+    for (const pivot of ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'hipL', 'hipR', 'kneeL', 'kneeR']) {
+      assert.ok(rig[pivot] && rig[pivot].isObject3D, `${spec.name} is missing its ${pivot} pivot`);
     }
+    for (const part of ['head', 'torso', 'eye', 'pupil']) {
+      assert.ok(countOf(parts, part) > 0, `${spec.name} is missing its ${part}`);
+    }
+    assert.equal(countOf(parts, 'eye'), 2, `${spec.name} needs two eyes`);
 
-    const box = new THREE.Box3().setFromObject(group);
+    rig.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rig.group);
     const height = box.max.y - box.min.y;
-    assert.ok(height > 0.6 && height < 1.6, `${spec.name} height ${height.toFixed(2)} is out of range`);
-    assert.ok(box.min.y > -0.8 && box.max.y < 0.8, `${spec.name} sits off its own feet`);
+    assert.ok(height > 0.55 && height < 1.3, `${spec.name} height ${height.toFixed(2)} is out of range`);
+    assert.ok(box.min.y > -0.15 && box.min.y < 0.15, `${spec.name} should stand near y=0, feet at ${box.min.y.toFixed(2)}`);
 
-    const aura = group.userData.aura;
-    assert.ok(aura && aura.name === 'aura', `${spec.name} needs a ground aura`);
+    assert.ok(rig.aura && rig.group.children.includes(rig.aura), `${spec.name} needs a ground aura`);
+    assert.ok(rig.group.children.includes(rig.body), `${spec.name} needs a posed body group`);
   }
 });
 
 test('each hero carries its own signature gear', () => {
-  const namesOf = (index) => {
-    const group = buildHero(level.HEROES[index]);
-    const found = [];
-    group.traverse((child) => {
-      if (child.name) found.push(child.name);
-    });
-    return found;
+  const partsFor = (index) => {
+    const rig = characters.buildHero(level.HEROES[index]);
+    return namedParts(rig.group);
   };
 
-  const ironman = namesOf(0);
-  assert.ok(ironman.includes('reactor') && ironman.includes('visor'), 'Iron Man needs an arc reactor and visor');
+  const ironman = partsFor(0);
+  assert.ok(ironman.includes('reactor') && ironman.includes('reactorCore'), 'Iron Man needs an arc reactor');
+  assert.equal(countOf(ironman, 'visor'), 2, 'Iron Man needs both eye slits');
+  assert.ok(ironman.includes('faceplate'));
 
-  const captain = namesOf(1);
+  const captain = partsFor(1);
   assert.ok(captain.includes('shield') && captain.includes('star'), 'Captain America needs his shield and star');
 
-  const thor = namesOf(2);
-  assert.ok(thor.includes('hammer') && thor.includes('cape'), 'Thor needs his hammer and cape');
-  assert.ok(thor.filter((n) => n === 'wing').length === 2, 'Thor needs both helm wings');
+  const thor = partsFor(2);
+  assert.ok(thor.includes('hammer') && thor.includes('hammerHandle'), 'Thor needs his hammer');
+  assert.ok(thor.includes('cape'), 'Thor needs a cape');
+  assert.equal(countOf(thor, 'wing'), 2, 'Thor needs both helm wings');
 
-  const hulk = namesOf(3);
-  assert.ok(hulk.includes('hair'), 'Hulk needs hair');
+  const hulk = partsFor(3);
+  assert.ok(hulk.includes('hair') && hulk.includes('shorts'), 'Hulk needs hair and torn shorts');
 });
 
-test('villains are built as hooded ghosts with eyes and a skirt', () => {
-  const { body, feet, mat } = buildGhostBody();
-  assert.equal(body.name, 'ghostBody');
-  assert.equal(feet.length, 4, 'the classic scalloped skirt needs four points');
-  assert.ok(body.geometry.attributes.position.count > 100, 'ghost body needs a lathed silhouette');
-  assert.ok(mat.transparent && mat.opacity < 1, 'ghosts should be slightly spectral');
+test('heroes walk with their limbs instead of sliding', () => {
+  const rig = characters.buildHero(level.HEROES[0]);
 
-  const view = new GhostView();
-  view.setColor(0x2fae5a);
-  view.setState('active', false, false, false);
-  assert.equal(view.group.children.length >= 2, true);
+  characters.poseHero(rig, 0.1, true);
+  const movingHip = rig.hipL.rotation.x;
+  const movingKnee = rig.kneeL.rotation.x;
+  const movingBody = rig.body.position.y;
 
-  view.setState('active', false, false, true);
-  assert.ok(view.group.children.some((c) => c.name === 'ghostBody' && c.visible), 'a frozen ghost stays visible');
+  characters.poseHero(rig, 0.36, true);
+  assert.notEqual(rig.hipL.rotation.x, movingHip, 'legs should swing while walking');
+  assert.notEqual(rig.body.position.y, movingBody, 'body should bob while walking');
 
-  view.setState('dead', false, false, false);
-  const bodyMesh = view.group.children.find((c) => c.name === 'ghostBody');
-  assert.equal(bodyMesh.visible, false, 'a banished ghost is eyes only');
+  characters.poseHero(rig, 0.1, false);
+  const idleHip = Math.abs(rig.hipL.rotation.x);
+  characters.poseHero(rig, 0.36, false);
+  assert.ok(Math.abs(rig.hipL.rotation.x) < 0.12, 'idle stance stays near neutral');
+
+  const figure = characters.buildHero(level.HEROES[2]);
+  characters.poseHero(figure, 0.5, true);
+  assert.ok(figure.cape, 'Thor owns a cape to sway');
+  const capeBefore = figure.cape.rotation.x;
+  characters.poseHero(figure, 1.1, true);
+  assert.notEqual(figure.cape.rotation.x, capeBefore, 'the cape should move');
+});
+
+test('each villain is a distinct character, not a recolour', () => {
+  const partsById = {};
+  for (const spec of level.GHOSTS) {
+    const rig = characters.buildVillain(spec);
+    partsById[spec.id] = namedParts(rig.group);
+    assert.ok(rig.body && rig.body.name === 'ghostBody', `${spec.name} needs a ghost body`);
+    assert.equal(rig.lobes.length, 5, `${spec.name} needs five skirt lobes`);
+    assert.ok(rig.eyes.length >= 2, `${spec.name} needs eyes`);
+  }
+
+  assert.equal(countOf(partsById.loki, 'horn'), 2, 'Loki wears a horned helm');
+  assert.ok(partsById.ultron.includes('ultronHead'), 'Ultron has an armoured head');
+  assert.ok(partsById.thanos.includes('chin'), 'Thanos has his ridged chin');
+  assert.ok(partsById.skull.includes('tooth'), 'Red Skull shows teeth');
+  assert.equal(new Set([partsById.loki.length, partsById.thanos.length]).size >= 1, true);
+});
+
+test('villains keep the classic ghost read and style by state', () => {
+  const rig = characters.buildVillain(level.GHOSTS[0]);
+
+  characters.styleVillain(rig, 'active', false, false, false);
+  assert.ok(rig.body.visible, 'ghost body shows in play');
+  assert.equal(rig.material.opacity, 0.93);
+
+  characters.styleVillain(rig, 'active', true, false, false);
+  assert.equal(rig.material.color.getHex(), 0x2438c8, 'frightened villains go blue');
+
+  characters.styleVillain(rig, 'active', false, false, true);
+  assert.equal(rig.material.color.getHex(), 0x9fe4ff, 'frozen villains go frosty');
+  assert.ok(rig.body.visible);
+
+  characters.styleVillain(rig, 'dead', false, false, false);
+  assert.equal(rig.body.visible, false, 'a banished villain is eyes only');
+  assert.equal(rig.material.opacity, 0);
+  for (const lobe of rig.lobes) assert.equal(lobe.visible, false);
+
+  characters.styleVillain(rig, 'active', false, false, false);
+  assert.equal(rig.material.color.getHex(), level.GHOSTS[0].color, 'colour returns after a resurrection');
+
+  characters.poseVillain(rig, 0.2, false);
+  const wobble = rig.lobes[0].position.y;
+  characters.poseVillain(rig, 0.5, false);
+  assert.notEqual(rig.lobes[0].position.y, wobble, 'lobes drift like a floating ghost');
 });

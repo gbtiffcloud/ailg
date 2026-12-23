@@ -69,7 +69,8 @@ that pivots on the chaser's position, and a shy one that breaks off when it gets
 | `src/grid.ts` | Tile grid: walls, the ghost-house door, pellets, connectivity validation |
 | `src/entities.ts` | Grid-locked movement for the hero and the four villain personalities |
 | `src/game.ts` | Rules and state machine: scoring, fright, phases, lives, levels. No rendering |
-| `src/render.ts` | The Three.js view: instanced maze, pellets, characters, three camera rigs |
+| `src/render.ts` | The Three.js stage: instanced maze, pellets, lighting, shadows, three camera rigs |
+| `src/characters.ts` | Character rigs: articulated heroes and villain faces, plus their walk and float poses |
 | `src/input.ts` | Keyboard, swipe, D-pad and toolbar wiring |
 | `src/audio.ts` | WebAudio sound effects, generated - no audio files |
 | `src/main.ts` | DOM shell: menu, HUD, overlays, hero selection |
@@ -96,9 +97,23 @@ the only generated file in this folder; edit `src/` and rebuild, never edit it b
 ## Characters are geometry, not assets
 
 There are no model files, textures or downloads in this folder. Every character is built from Three.js primitives
-at runtime: capsule limbs, a domed helmet per hero, an arc reactor, a shield disc with a five-point star, a winged
-helm and cape, and villians lathed from a profile curve with four scalloped feet. That keeps the game a single
-offline file, and it keeps the repository free of binary assets.
+at runtime, in `src/characters.ts`.
+
+Heroes are articulated rigs, not single blobs: hip -> knee and shoulder -> elbow pivot chains, so the walk cycle
+swings limbs from the joints and the torso bobs with the stride. Detail is layered per hero - Iron Man gets a
+dome helmet with a separate faceplate, glowing eye slits and an arc reactor; Captain America a cowl and a shield
+whose face has concentric rings and a five-point star; Thor a winged helm, a beard, a swaying three-panel cape and
+a hammer gripped in his forearm so it swings with his arm; Hulk a heavier frame, pectoral mass, hair and torn
+shorts.
+
+Villains keep the classic ghost silhouette - a lathed bell with five drifting skirt lobes - but each wears its own
+head, so they read as characters instead of recolours: Loki's horned golden helm, Ultron's plated head with red
+glowing eyes and a toothed mouth, Thanos' purple skin with his ridged chin, and Red Skull's bare crimson skull
+with hollow sockets and teeth.
+
+Two things make this read as "solid" rather than flat: a PMREM environment map generated from a procedural room,
+which gives the armour something to reflect, and a shadow-casting key light (1024px on phones, 2048 on desktop)
+with ACES filmic tone mapping.
 
 If you ever want downloaded GLB characters instead, note the trade: free CC0 humanoid packs (Kenney, Quaternius,
 Kay Lousberg) do not look like Avengers, and no Avengers model is licensed for redistribution. Swapping in generic

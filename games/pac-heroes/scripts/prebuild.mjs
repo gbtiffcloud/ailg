@@ -4,6 +4,7 @@ const entries = [
   ['src/level.ts', 'scripts/.level.mjs'],
   ['src/entities.ts', 'scripts/.entities.mjs'],
   ['src/render.ts', 'scripts/.render.mjs'],
+  ['src/characters.ts', 'scripts/.characters.mjs'],
 ];
 for (const [entryPoints, outfile] of entries) {
   await build({ entryPoints: [entryPoints], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent' });
