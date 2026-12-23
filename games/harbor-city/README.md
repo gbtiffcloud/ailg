@@ -1,40 +1,74 @@
 # Harbor City
 
 A mobile-first property trading board game in a single self-contained `index.html`.
-No build step, no dependencies, no external assets — open the file or load the page and play.
+No build step, no dependencies, no external assets, no network calls — open the file or load
+the page and play.
 
 Play: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## What it is
 
-A Monopoly-style board game with original property names, places and art. Four to six
-players, human or computer, share one device.
+A board game for two to six players, human or computer, sharing one device: a 40-square
+harbour ring, transport lines and utilities, colour groups, houses and hotels, mortgages,
+trading, two card decks, detention, and bankruptcy. Property names, places and art are original
+to Harbor City.
 
-- Roll, buy, build houses and hotels, mortgage, trade, and settle rent.
-- Turn-based play with animated token movement around a 40-square ring.
-- Sound effects and a looping music track are synthesised at runtime with the Web Audio
-  API, so there are no audio files to download and it works offline.
+- Turn-based play with animated token movement around the ring.
+- Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
+  so there are no audio files to download and the game works offline.
+- The match saves automatically at the start of each turn and can be resumed.
 
-## Building
+## Settings
+
+Menu (top left) holds the player-facing preferences. All of them persist in `localStorage`.
+
+| Setting | Values | Notes |
+|---|---|---|
+| Sound | on / off | Mutes effects and music together. The speaker button in the top bar does the same. |
+| Music | on / off | Music only. |
+| Volume | 100% / 135% / 60% | Master level; the mix is limited just under 0 dBFS. |
+| Motion | full / calm | Calm disables shake, flashes, the siren strobe and speed lines, and caps particles. Defaults to calm when the OS asks for reduced motion. |
+| Haptics | on / off | Vibration on dice, steps, money, jail and bankruptcy where the platform supports it. |
+
+A game in progress holds a screen wake lock so the phone does not dim mid-turn.
+
+## Developing
 
 There is nothing to build. `index.html` is the source and the artifact.
 
 To work on it, edit `index.html` and open it in a browser. The whole game — markup,
-stylesheet, and script — lives in that one file so it can be opened from a phone download
+stylesheet and script — lives in that one file so it can be opened from a phone download
 folder (`content://` URI) with no server.
+
+Version lives in `<meta name="hc-version">`, is shown in Menu → About, and must match the
+top entry in [`CHANGELOG.md`](CHANGELOG.md). `tools/check.mjs` enforces that.
 
 ## Verification
 
-The game is exercised headlessly with a DOM and Web Audio stub before each change:
+Both checks run in CI (`.github/workflows/games.yml`) on any pull request touching `games/**`:
 
-- board label fitting, token positioning, and tile grid sizing
-- house/hotel accounting and the even-build rule
-- animation and sound effect coverage for money, GO, jail, cards and turn changes
-- doubles re-roll handling
-- full CPU-only games through to bankruptcy, plus human-turn games
-- AudioContext resilience: suspended and closed contexts must resume and keep producing sound
+```sh
+cd games/harbor-city
+node tools/check.mjs                          # static audit of index.html
+node --max-old-space-size=900 tools/harness.js all   # headless simulations
+```
 
-## Notes
+`tools/check.mjs` asserts the file is still self-contained (single style/script block, no
+external assets or URLs, no `fetch`), that the script parses, that stylesheet braces balance,
+that the size stays inside budget, and that the version matches the changelog.
 
-Untested on desktop browsers by design: the layout is mobile-first portrait, and the touch
-gestures (deck swiping in the deeds sheet) are the primary interaction.
+`tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
+`all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `sound`, `settings`.
+
+It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
+animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
+full CPU games through to bankruptcy, human-turn games, deed-deck grouping and swipe cycling,
+the music arrangement shape, AudioContext suspend/close recovery, and the settings gates
+(motion, haptics, wake lock).
+
+## Releases
+
+1. Bump `<meta name="hc-version">` in `index.html`.
+2. Add the entry at the top of `CHANGELOG.md` with the same version.
+3. Run both checks above.
+4. Merge; GitHub Pages rebuilds the site.

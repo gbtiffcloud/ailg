@@ -1,0 +1,42 @@
+name: Games
+
+# Harbor City is a single self-contained HTML file with no build step, so the checks
+# are deliberately light: a static audit of the file, then the game itself played
+# headlessly against a stubbed DOM and Web Audio context.
+
+on:
+  pull_request:
+    paths:
+      - 'games/**'
+      - '.github/workflows/games.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'games/**'
+      - '.github/workflows/games.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: games-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harbor-city:
+    name: Harbor City
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: games/harbor-city
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Static checks
+        run: node tools/check.mjs
+
+      - name: Headless simulations
+        run: node --max-old-space-size=900 tools/harness.js all
