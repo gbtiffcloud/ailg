@@ -124,6 +124,10 @@ storage is unavailable or full, saving reports it with a toast rather than faili
 
 There is nothing to build. `index.html` is the source and the artifact.
 
+Working on the game with an agent (or after a break)? Read [`AGENTS.md`](AGENTS.md) first: the two-hop
+release path to the live site, the traps around the served branch, and the seeded method for measuring
+AI changes before believing them.
+
 To work on it, edit `index.html` and open it in a browser. The whole game — markup,
 stylesheet and script — lives in that one file so it can be opened from a phone download
 folder (`content://` URI) with no server.
