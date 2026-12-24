@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.18.1">
+<meta name="hc-version" content="0.18.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -103,7 +103,7 @@ body{display:flex;justify-content:center;
   justify-content:center;font-size:14px;line-height:1;filter:drop-shadow(0 1px 0 var(--emboss))}
 .tile.iconOnly>.ico{top:0;bottom:0;font-size:17.5px}
 .tile.hasIco>.nm{position:absolute;left:0;right:0;bottom:1px;height:32%;align-items:center;
-  font-size:7.8px;letter-spacing:-.01em;line-height:1}
+  font-size:7.8px;letter-spacing:-.01em;line-height:1;white-space:nowrap;overflow:hidden}
 .tile.owned{box-shadow:inset 0 0 0 2px var(--oc),inset 0 0 14px -4px var(--oc)}
 .tile.here{background:var(--tile-here);box-shadow:inset 0 0 0 2px #f0b429,0 0 0 1px rgba(240,180,41,.45),
   0 0 12px -2px rgba(240,180,41,.55)}
@@ -1049,15 +1049,17 @@ function fitCornerLabel(ref, ctx){
   const text = el.textContent || '';
   if(!text) return;
   const w = ref.el.clientWidth || 0;
+  const h = ref.el.clientHeight || 0;
   if(!w) return;
-  const avail = w - 6;
+  const avail = w - 8;
   const words = text.split(/\s+/).filter(Boolean);
-  let size = 10;
+  const heightCap = h ? Math.max(4.8, (h - w * .54 - 6) / 2.15) : 10;
+  let size = Math.min(10, heightCap);
   if(ctx && words.length){
-    for(size = 10; size > 4.8; size -= 0.25){
+    for(; size > 4.8; size -= 0.25){
       ctx.font = '900 ' + size.toFixed(2) + 'px ui-rounded,system-ui,-apple-system,sans-serif';
-      const widths = words.map(word => ctx.measureText(word).width);
-      const fits = seg => seg.reduce((a, b) => a + b, 0) + size * 0.28 * (seg.length - 1) <= avail;
+      const widths = words.map(word => ctx.measureText(word).width + word.length * size * .02);
+      const fits = seg => seg.reduce((a, b) => a + b, 0) + size * .3 * (seg.length - 1) <= avail;
       let ok = fits(widths);
       for(let split = 1; split < words.length && !ok; split++){
         ok = fits(widths.slice(0, split)) && fits(widths.slice(split));
@@ -1084,15 +1086,16 @@ function fitTileLabels(){
     const text = ref.nm.textContent || '';
     if(!text) return;
     const longest = text.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '');
-    const max = ref.el.classList.contains('hasIco') ? 7.8 : 9;
+    const ico = ref.el.classList.contains('hasIco');
+    const target = ico ? text.replace(/\s+/g, ' ') : longest;
+    const max = ico ? 7.8 : 9;
     const avail = box - 4;
     let size = max;
     if(ctx){
-      const ico = ref.el.classList.contains('hasIco');
-      const ls = ico ? longest.length * 0.01 : 0;
+      const ls = ico ? target.length * 0.01 : 0;
       for(let step = 0; step < 60; step++){
         ctx.font = '800 ' + size.toFixed(2) + 'px ui-rounded,system-ui,-apple-system,sans-serif';
-        if(ctx.measureText(longest).width + size * ls <= avail || size <= 3.3) break;
+        if(ctx.measureText(target).width + size * ls <= avail || size <= 3.3) break;
         size -= 0.1;
       }
     }
