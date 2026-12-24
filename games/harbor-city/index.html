@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.23.0">
+<meta name="hc-version" content="0.24.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1478,7 +1478,13 @@ const SND = (function(){
   if(!(vol > 0)) vol = 1;
   let musicBus = null, musicTimer = null, musicTime = 0, musicBar = 0, musicActive = false;
   let keepAlive = null, watchOn = false;
-  const MUSIC_GAIN = .078;
+  const MUSIC_GAIN = .13;
+  const CUE_TRIM = {
+    slam: .71, win: .71, clang: .72, build: .75, cash: .78, fanfare: .8, land: .75,
+    stamp: .8, diceStop: .8, sad: .8, coins: .75, demolish: .8, roll: .7, coin: .75,
+    boing: .82, lose: .85, paper: .88, step: .55
+  };
+  let cueTrim = 1;
   const BPM = 138;
   const BEAT = 60 / BPM;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -1656,7 +1662,8 @@ const SND = (function(){
         if(o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t + (o.slide == null ? a + d : o.slide));
       }
       if(o.detune) osc.detune.value = o.detune;
-      const peak = Math.max(o.gain == null ? .3 : o.gain, .0002) * VOL * vol;
+      const peak = Math.max(o.gain == null ? .3 : o.gain, .0002) * VOL * vol *
+        (o && o.bus === 'music' ? 1 : cueTrim);
       g.gain.setValueAtTime(.0001, t);
       g.gain.exponentialRampToValueAtTime(peak, t + a);
       g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
@@ -1694,7 +1701,8 @@ const SND = (function(){
       if(o.f2) bq.frequency.exponentialRampToValueAtTime(Math.max(40, o.f2), t + a + d);
       bq.Q.value = o.q || 1;
       const g = ctx.createGain();
-      const peak = Math.max(o.gain == null ? .3 : o.gain, .0002) * VOL * vol;
+      const peak = Math.max(o.gain == null ? .3 : o.gain, .0002) * VOL * vol *
+        (o && o.bus === 'music' ? 1 : cueTrim);
       g.gain.setValueAtTime(.0001, t);
       g.gain.exponentialRampToValueAtTime(peak, t + a);
       g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
@@ -1703,6 +1711,14 @@ const SND = (function(){
       n.start(t);
       n.stop(t + a + d + .05);
     }catch(e){}
+  }
+
+  function trimmed(name, fn){
+    return function(){
+      const prev = cueTrim;
+      cueTrim = CUE_TRIM[name] == null ? 1 : CUE_TRIM[name];
+      try { return fn.apply(null, arguments); } finally { cueTrim = prev; }
+    };
   }
 
   function duck(k, ramp){
@@ -2061,7 +2077,7 @@ const SND = (function(){
       noise({at: at, type: 'lowpass', f: 260, q: 1, a: .001, d: .05,
         gain: .11, bus: 'music'});
       if(hard){
-        tone({at: at, f: 92, f2: 38, a: .001, d: .26, gain: .3, type: 'sine', bus: 'music'});
+        tone({at: at + .012, f: 92, f2: 38, a: .001, d: .26, gain: .18, type: 'sine', bus: 'music'});
         noise({at: at, type: 'bandpass', f: 3200, q: 1.2, a: .0005, d: .02, gain: .07, bus: 'music'});
       }
     }
@@ -2109,7 +2125,7 @@ const SND = (function(){
         d: .95, gain: lvl, bus: 'music', pan: .3});
       noise({at: t0 + beat * BEAT, type: 'bandpass', f: 2600, q: .8, a: .004,
         d: .6, gain: lvl * .5, bus: 'music', pan: -.3});
-      tone({at: t0 + beat * BEAT, f: 70, f2: 40, a: .002, d: .5, gain: lvl * .9,
+      tone({at: t0 + beat * BEAT + .015, f: 70, f2: 40, a: .002, d: .5, gain: lvl * .5,
         type: 'sine', bus: 'music'});
     }
 
@@ -2200,7 +2216,7 @@ const SND = (function(){
         gain: .075, bus: 'music', pan: .3});
     }
     if(pos === 16){
-      tone({at: t0, f: 90, f2: 38, a: .002, d: .4, gain: .3, type: 'sine', bus: 'music'});
+      tone({at: t0 + .02, f: 90, f2: 38, a: .002, d: .4, gain: .18, type: 'sine', bus: 'music'});
     }
 
     const bassPat = sec === 'break' ? [0, 0, 0, 7] : [0, 0, 12, 0, 7, 0, 12, 7];
@@ -2215,8 +2231,8 @@ const SND = (function(){
       if(drop){
         tone({at: t0 + i * stepLen, f: hz(note + 12), duty: .5, a: .002,
           d: stepLen * .85, gain: .04, bus: 'music'});
-        tone({at: t0 + i * stepLen, f: hz(note - 12 >= 33 ? note - 12 : note), type: 'sine', a: .006,
-          d: stepLen * .9, gain: .062, bus: 'music'});
+        tone({at: t0 + i * stepLen + .014, f: hz(note - 12 >= 33 ? note - 12 : note), type: 'sine', a: .006,
+          d: stepLen * .9, gain: .052, bus: 'music'});
       }
     });
 
@@ -2410,10 +2426,14 @@ const SND = (function(){
       bar: musicBar,
       now: ctx ? ctx.currentTime : -1
     }),
-    click: click, step: step, land: land, slam: slam, stamp: stamp, boing: boing,
-    roll: roll, diceStop: diceStop, coin: coin, coins: () => coin(4), cash: cash, lose: lose,
-    build: build, demolish: demolish, siren: siren, clang: clang, whoosh: whoosh,
-    paper: paper, fanfare: fanfare, sad: sad, turnChime: turnChime, win: win
+    click: click, step: trimmed('step', step), land: trimmed('land', land),
+    slam: trimmed('slam', slam), stamp: trimmed('stamp', stamp), boing: trimmed('boing', boing),
+    roll: trimmed('roll', roll), diceStop: trimmed('diceStop', diceStop),
+    coin: trimmed('coin', coin), coins: trimmed('coins', () => coin(4)),
+    cash: trimmed('cash', cash), lose: trimmed('lose', lose), build: trimmed('build', build),
+    demolish: trimmed('demolish', demolish), siren: siren, clang: trimmed('clang', clang),
+    whoosh: whoosh, paper: trimmed('paper', paper), fanfare: trimmed('fanfare', fanfare),
+    sad: trimmed('sad', sad), turnChime: turnChime, win: trimmed('win', win)
   };
 })();
 

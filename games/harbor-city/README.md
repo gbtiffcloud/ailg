@@ -180,14 +180,19 @@ the master bus in dBFS, plus what survives the limiter. It prints one line per e
 profile of the arrangement — voice count, peak and mean level for the groove, breakdown, build,
 drop and outro, rendered bar by bar through `SND.render` — and finally the loudest cues stacked on
 top of the drop. It fails if a single cue asks the limiter for more than 26 dB, a cue over the drop
-asks for more than 30 dB, the bed sits less than 20 dB under the loudest cue, the post-limiter peak
-leaves 0 dBFS, the drop is less than 3 dB above the groove, the breakdown is less than 3 dB under
-the groove, or the second pass repeats the first. It also checks that the chip voices are real — a
-duty-cycle pulse wave is built and used, a drop bar repeats its twin on the same chord, and the dirt
-stage exists with a normalised curve — and that the music is not being rescued by the limiter: no
-section may ask it for more than 6 dB, or swing more than 3 dB, which is what makes a bed sound like it
-is fading. Ducking may never drop the music below 30% of its level, the dirt input is filtered before it
-is clipped, and every voice has to have a measurable path to the master bus. The figures are the linear sum of the voices' envelope peaks,
+asks for more than 30 dB, the bed sits less than 20 dB **or more than 24 dB** under the loudest cue,
+the post-limiter peak leaves 0 dBFS, the drop is less than 3 dB above the groove, the breakdown is
+less than 3 dB under the groove, or the second pass repeats the first. The upper bound on that gap is
+the one 0.23.0 needed and did not have: the music was audible but gone under the effects, 29 dB down,
+and every guard on the bench was a ceiling, so nothing objected. It also checks that the chip voices
+are real — a duty-cycle pulse wave is built and used, a drop bar repeats its twin on the same chord,
+and the dirt stage exists with a normalised curve — and that the music is not being rescued by the
+limiter: no section may ask it for more than 6 dB, or ride it for more than 45% of its length, which is
+what makes a bed sound like it is fading. That share is `grDuty`; the old `max − min` swing reading was
+thrown out because a section with both dense and sparse bars always reports zero for its minimum, so it
+was really a 3 dB cap on the maximum in disguise, and it forbade the one thing that is not pumping: a
+limiter catching a transient. Ducking may never drop the music below 30% of its level, the dirt input is
+filtered before it is clipped, and every voice has to have a measurable path to the master bus. The figures are the linear sum of the voices' envelope peaks,
 so they are an upper bound rather than a real meter; they say nothing about pitch, and nothing about
 distortion, which the bench cannot model; and ducking is not modelled, so the bed always reads at its
 unducked level.

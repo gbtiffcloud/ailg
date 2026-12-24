@@ -9,6 +9,102 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.24.0] — 2026-12-24
+
+0.23.0 fixed the pumping and the fried mids, and broke the balance doing it: the music was left **7.3 dB
+quieter** than 0.22.0 with the effects untouched, which is the one thing you hear immediately. This
+release puts the music back, and it puts a guard on the bench for the thing that actually went wrong.
+
+**Why the music had to be cut at all.** 0.22.0's problem was that the drop asked the master limiter for
+11.5 dB of gain reduction — a dense section compressed on every hit and released between them, heard as
+the music fading. Cutting `MUSIC_GAIN` from .18 to .078 fixed that by turning the music down everywhere,
+including the sparse sections that had never been the problem. The measurement said "no gain reduction";
+the ear said "where did the music go". Both were right.
+
+**The headroom was in the sub, not the music.** At the drop's loudest instant the bench counts 28
+overlapping voices, and the top of the pile was **38–44 Hz sine** — four separate sub layers landing on
+the same downbeat: the hard kick's own sub (gain .3, on top of the kick body at .245), the bar-16 boom
+(.3), the crash's sub (.9 × the crash level) and the bass sub layer. That is mud, it is inaudible on a
+phone speaker, and it was eating every decibel of headroom the mix had. Consolidating it — one sub per
+downbeat, each a few milliseconds behind the kick instead of on top of it — bought **3.7 dB** of
+headroom. Measured: at 0.22.0's bus level of .18 the drop now asks for 7.8 dB instead of 11.5.
+
+### Changed
+
+- **The music bus comes back up: `MUSIC_GAIN` .078 → .13** (+4.4 dB). The bed stands at **−3.2 dB**
+  instead of −7.6, which is within 2.8 dB of the level you had before the cut and 4.4 dB above 0.23.0.
+- **The drop's sub layers are consolidated and staggered.** The hard kick's second sub drops .3 → .18
+  and moves 12 ms behind the kick, the bar-16 boom .3 → .18 at 20 ms, the crash sub .9 → .5 at 15 ms,
+  the bass sub .062 → .052 at 14 ms. Four near-identical sub sines at the same instant was never
+  weight, it was headroom.
+- **A cue trim table rebalances the effects against the music.** `CUE_TRIM` in `SND` is the single place
+  the effect balance lives, applied in `tone()` and `noise()` to everything that is not on the music bus,
+  so the per-voice gains keep their designed shape. The big events move least — slam .71, win .71, clang
+  .72 — because they are the reference the music is heard against. The incidental sounds move most:
+  **`step` .55** (it measured +10.8 dB, louder than `coins`, `paper` or `lose`), `roll` .7, `land` .75,
+  `coins` .75. Click, siren, whoosh and turnChime are untouched.
+
+### The measurement
+
+| Reading | 0.23.0 | 0.24.0 |
+|---|---|---|
+| Music bed standing | −7.6 dB | **−3.2 dB** |
+| Bed under the loudest cue | 29.0 dB | **22.4 dB** |
+| Loudest cue before the limiter | `slam` +20.4 | `slam` +17.4 |
+| `step` before the limiter | +10.8 (louder than `coins`) | +5.6 |
+| Drop limiter gain reduction | 2.5 dB | 5.1 dB |
+| Limiter rides the drop | — | 41% of its length |
+| `slam`+`win` stack over the drop | +25.2 | +22.5 |
+| Duck floor | 55% | 55% |
+
+Section profile, four bars each:
+
+| Section | Voices | Peak | Mean | GR max | GR duty |
+|---|---|---|---|---|---|
+| groove | 281 | −3.2 dB | −10.5 dB | 0.8 dB | 2% |
+| break | 99 | −2.9 dB | −16.1 dB | 0.7 dB | 1% |
+| build | 215 | −2.2 dB | −8.9 dB | 1.7 dB | 3% |
+| drop | 523 | +4.0 dB | −3.9 dB | 5.1 dB | 41% |
+| outro | 247 | −5.4 dB | −12.8 dB | 0.0 dB | 0% |
+
+Drop still sits 6.6 dB over the groove and the breakdown 5.6 dB under it, the second pass is 581 voices
+against 523, cues stand 22.4 dB clear and the duck floor holds at 55%.
+
+### Two bench fixes, because the bench let 0.23.0 through
+
+- **`duck`-style swing was the wrong metric.** `grSwing` was `max − min` of the gain reduction over a
+  section, and a section that contains both dense and sparse bars always reports `min = 0`, so it was
+  really `max` wearing a disguise: it forbade *any* transient engagement, which is not what pumping is.
+  It has been replaced by **`grDuty`** — the share of a section's length the limiter holds at least 0.5 dB
+  of reduction on — capped at **45%**. The groove reads **2%** and the drop **41%**; 0.22.0's bus level
+  reads **64%** and fails. `grMax` stays at 6 dB.
+- **Nothing guarded against the bed being *too far* under the effects.** Every cue guard was a ceiling;
+  the music could fall arbitrarily far behind them and still pass — which is exactly how 0.23.0 shipped
+  a 29 dB gap. There is now a **`MIX_BED_OVER` ceiling of 24 dB** alongside the 20 dB floor.
+
+Guards are only worth having if they fail when the thing they describe is broken. Each new one was
+proved by putting the fault back:
+
+- bus at 0.23.0's `.078` → `the music bed is buried 26.8dB under slam+win, above the 24dB ceiling`
+- bus at 0.22.0's `.18` → `the limiter rides the drop for 64% of its length, above 45% — that is the pumping`
+- `slam` and `win` back to full → `the music bed is buried 25.3dB under slam+win`
+- sub consolidation undone → `the limiter rides the drop for 48% of its length`
+- the old swing guard restored → `OLD GUARD: drop swings 5.1dB` — it would have blocked this mix
+
+### Verification
+
+- `node tools/check.mjs` — static checks pass, 202 KB of 400, version 0.24.0 matches the changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — `ALL SIMULATIONS PASSED`, twice.
+- `node tools/harness.js mix` — identical output across runs.
+
+### What the bench still cannot say
+
+The bed figure is the **linear sum of envelope peaks**, an upper bound: 28 voices do not arrive
+phase-aligned, so the real bed is lower than −3.2 dB and the real gap is narrower than 22.4. The
+limiter prediction ignores the 2 dB knee. `CUE_TRIM` is therefore a hand mix that the numbers constrain
+rather than dictate — the phone is still the judge, and if the music now sits too far forward the next
+lever is the trim table, not the bus.
+
 ## [0.23.0] — 2026-12-24
 
 0.22.0 was rejected on two counts: the music faded in odd places, and the mids and highs sounded

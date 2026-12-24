@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.23.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.24.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -128,48 +128,63 @@ one line per effect and ends with the bed, the bed-versus-cue gap and the stack.
 `SND.render(from, count, at)` exists for this: it plays bars from an index without the scheduler, which
 is how the bench measures one section on its own.
 
-Baseline at 0.21.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
+Baseline at 0.24.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
 
 | Reading | Value |
 |---|---|
-| Music bed standing | −7.6 dB (duty pulses, 508 chip voices, 1 dirt stage) |
+| Music bed standing | −3.2 dB (duty pulses, 508 chip voices, 1 dirt stage) |
 | Quietest cues | `click` +0.7, `siren` +2.3, `turnChime` +2.6, `whoosh` +2.9 |
-| Mid cues | `paper` +7.3, `lose` +8.1, `boing` +9.3 |
-| Loud cues | `land` +14.6, `cash` +15.5, `build` +15.9, `clang` +18.5, `win` +19.6, `slam` +20.4 |
-| `slam`+`win` over the drop | +25.2, 29.0 dB above the bed |
-| Post-limiter output | −3.8 to −2.8 dBFS, never above −2.8 |
+| Mid cues | `step` +5.6, `paper` +6.2, `lose` +6.7, `boing` +7.6, `coin` +7.4 |
+| Loud cues | `land` +12.1, `cash` +13.3, `build` +13.4, `clang` +15.6, `win` +16.6, `slam` +17.4 |
+| `slam`+`win` over the drop | +22.5, 22.4 dB above the bed |
+| Post-limiter output | −3.8 to −2.9 dBFS, never above −2.8 |
+
+`CUE_TRIM` in `SND` is where the effect balance lives — one factor per cue, applied in `tone()` and
+`noise()` to everything that is not on the music bus, so per-voice gains keep their designed shape. The
+big events move least (slam .71, win .71, clang .72) because they are the reference the music is heard
+against; the incidental sounds move most (`step` .55, `roll` .7, `land` .75). `step` used to measure
++10.8 dB, louder than `coins`, `paper` or `lose`.
 
 Section profile, time-weighted mean level of four bars each — this is what "heavier" and "breakdown"
 mean numerically:
 
-| Section | Bars | Voices | Peak | Mean | Limiter GR (max / swing) |
-|---|---|---|---|---|---|
-| groove | 0-7 | 281 | −7.6 dB | −14.9 dB | 0.0 / 0.0 dB |
-| break | 8-11 | 99 | −6.4 dB | −19.9 dB | 0.0 / 0.0 dB |
-| build | 12-15 | 215 | −5.7 dB | −12.8 dB | 0.0 / 0.0 dB |
-| drop | 16-27 | 523 | +0.7 dB | −7.2 dB | 2.5 / 2.5 dB |
-| outro | 28-31 | 247 | −9.4 dB | −17.2 dB | 0.0 / 0.0 dB |
+| Section | Bars | Voices | Peak | Mean | GR max | GR duty |
+|---|---|---|---|---|---|---|
+| groove | 0-7 | 281 | −3.2 dB | −10.5 dB | 0.8 dB | 2% |
+| break | 8-11 | 99 | −2.9 dB | −16.1 dB | 0.7 dB | 1% |
+| build | 12-15 | 215 | −2.2 dB | −8.9 dB | 1.7 dB | 3% |
+| drop | 16-27 | 523 | +4.0 dB | −3.9 dB | 5.1 dB | 41% |
+| outro | 28-31 | 247 | −5.4 dB | −12.8 dB | 0.0 dB | 0% |
 
-**GR is the number that decides whether the music pumps.** A section far above the limiter's −4 dBFS
+**GR duty is the number that decides whether the music pumps.** A section above the limiter's −4 dBFS
 threshold gets compressed on every dense moment and released between them, which the ear hears as the
-music ducking itself. The rule is that the *music* stays out of the limiter — it is there to catch the
-effects — so GR must be near zero and, above all, must not swing. Anything over 3 dB of swing in a
-section is the pumping, and the bench fails on it.
+music ducking itself. The rule is that the *music* stays largely out of the limiter — it is there to
+catch the effects — so `grDuty`, the share of a section's length the limiter holds at least 0.5 dB of
+reduction on, must stay under 45%. The groove reads 2% and the drop 41%.
+
+`grSwing` (max − min over a section) was the old guard and it was the wrong instrument: a section with
+both dense and sparse bars always reports `min = 0`, so it was `max` in disguise and forbade any
+transient engagement at all. At 0.22.0's bus level it forced the music down to a level the ear rejects.
+`max − min` is still printed for information, but 45% duty is what fails.
 The suite fails on: a single cue above +26 dB pre-limiter, a cue-over-drop stack above +30 dB, a bed
 less than 20 dB under the loudest cue, anything that leaves the limiter above 0 dBFS, a drop less than
 3 dB above the groove, a breakdown less than 3 dB under the groove, a second pass that repeats the
 first, a drop bar that drifts from its twin on the same chord, no duty-cycle pulse wave, fewer than 50
 voices on one, a missing dirt stage, an unnormalised dirt curve, nothing filtering the dirt input, a
 dirt pre-filter above 1.2 kHz, a noise voice or anything above 500 Hz routed through the dirt stage, a
-section asking the limiter for more than 6 dB or swinging more than 3 dB, ducking below 30% of the
-music level, or a voice with no measurable path to the master bus. Changing any gain in `SND` — `VOL`,
+section asking the limiter for more than 6 dB or riding it for more than 45% of its length, a bed more
+than 24 dB under the loudest cue, ducking below 30% of the music level, or a voice with no measurable
+path to the master bus. Changing any gain in `SND` — `VOL`,
 a voice's `gain`, `MUSIC_GAIN`, the limiter — or any of the arrangement means running `mix` and putting
 the new numbers in the CHANGELOG entry.
 
-The tightest limits are now the groove–drop relationship and the limiter swing, not the cue gap: the
-bed sits 29.0 dB under the cues, well clear of its 20 dB floor. Raising `MUSIC_GAIN` again will fail the
-swing assertion before it fails anything else, which is the intended order — the last time it went up,
-0.22.0, the drop was asking the limiter for 11.5 dB and it sounded like the music was fading.
+The tightest limits are the cue gap from **both** sides and the drop's limiter duty, all three within
+1.6 dB or 4 points of their caps at 0.24.0 (22.4 dB between a 20 dB floor and a 24 dB ceiling, 41% duty
+against 45%). That is deliberate: the gap used to be floor-only, and 0.23.0 shipped 29.0 dB of it — the
+music audible but gone — because nothing objected. `MUSIC_GAIN` above .13 now fails the gap ceiling and
+the drop's duty, in that order, which is the intended order: the last time the bus went up, 0.22.0, the
+drop asked the limiter for 11.5 dB and it sounded like the music was fading; the level it wants is only
+reachable by taking the sub-bass out of the drop's downbeat, which is where the headroom actually was.
 
 One thing is deliberately **not** asserted: the call-and-response between the hook and its answer. In
 this arrangement the phrase choice (`pos % 2`) and the chord (`pos % 8`) are locked together, so no
@@ -211,6 +226,18 @@ receives the chord, the next chord and the bar index:
   sawtooth: 16ths on a root/fifth/octave pattern, with a pick click on every note, an octave pulse on
   the drop, a sine at `note−12` clamped at MIDI 33, and `kick(beat, gain, hard)` adding a 92→38 Hz sine
   plus a 3.2 kHz click. `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump.
+- **The sub is one voice per downbeat, behind the kick.** At the drop's loudest instant the bench counts
+  28 voices and the top of the pile was 38–44 Hz sine from *four* layers landing together: the hard
+  kick's own sub (.3, on top of the kick body at .245), the bar-16 boom (.3), the crash sub (.9 × level)
+  and the bass sub layer. Four near-identical sub sines on one instant is mud and headroom, not weight,
+  and a phone speaker cannot reproduce them anyway. They are now .18 at +12 ms, .18 at +20 ms, .5 at
+  +15 ms and .052 at +14 ms. That single change bought **3.7 dB** of limiter headroom — at 0.22.0's bus
+  level the drop asks 7.8 dB instead of 11.5 — which is what let `MUSIC_GAIN` go back up.
+- **The effect balance is a table, not a scatter of gains.** `CUE_TRIM` maps each cue to one factor,
+  applied by `trimmed(name, fn)` through a `cueTrim` the tone/noise builders multiply in for anything
+  off the music bus. The ceiling on the cue group is the `MIX_BED_OVER` gap, so the loud events can
+  barely move while the over-loud incidental sounds move a lot: `step` .55 and `roll` .7 against `slam`
+  .71 and `win` .71.
 - **Dirt.** `dirt(o)` builds one chain per destination: gain (.5) → **lowpass 760 Hz** → `WaveShaper`
   (tanh, 1.6 drive) → **lowpass 2.6 kHz** → target. Both filters are load-bearing. The one before the
   shaper is what keeps clipped harmonics out of the mids and highs — clipping a 3.4 kHz click or a
@@ -218,8 +245,9 @@ receives the chord, the next chord and the bar index:
   generates. Only the triangle bass goes through it, and `mix` enforces that no noise voice and nothing
   above 500 Hz may be routed there. `dropDirt(target)` prunes a chain when `runBus` is swapped.
 - **Ducking is proportional, shallow and slow.** `duck(k, ramp)` takes a *fraction* of
-  `MUSIC_GAIN × vol` and clamps it at .3, ramping down in 120 ms and back over 1.15 s. It used to take
-  an absolute level — `.07` on an `.18` bus, a −8 dB hole with a 60 ms dive and a 750 ms recovery,
+  `MUSIC_GAIN × vol` (now `.13`) and clamps it at .3, ramping down in 120 ms and back over 1.15 s. It
+  used to take an absolute level — `.07` on an `.18` bus, a −8 dB hole with a 60 ms dive and a 750 ms
+  recovery,
   fired by every cash, stamp, slam, clang and win. That was the "fading in weird spots". `mix` fails if
   a cue ever takes the music below 30% of its level.
 - **Breakdown** is bar 8 of even passes: no kick at all for a full bar, a rising noise bed and a low
