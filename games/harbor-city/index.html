@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.16.0">
+<meta name="hc-version" content="0.17.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -220,7 +220,7 @@ html[data-theme="dark"] .tile.corner>.cico{background:
 #players{display:flex;gap:6px;overflow-x:auto;flex:0 0 auto;padding:2px 1px 3px;scrollbar-width:none}
 #players::-webkit-scrollbar{display:none}
 .pchip{flex:0 0 auto;border-radius:15px;padding:6px 10px 6px 7px;background:var(--surface);display:flex;
-  align-items:center;gap:7px;box-shadow:var(--sh-1);border:2px solid transparent;
+  align-items:center;gap:7px;box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);border:2px solid transparent;
   transition:border-color .2s,box-shadow .2s,transform .2s}
 .pchip.active{border-color:var(--pc);box-shadow:var(--sh-2)}
 .pchip.dead{opacity:.42}
@@ -253,9 +253,10 @@ html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14
 #sheet.hidden{display:none}
 @keyframes scrimIn{from{opacity:0}to{opacity:1}}
 .card-sheet{width:100%;max-width:520px;max-height:88dvh;overflow:auto;background:var(--surface);
-  border-top:3px solid var(--brass);border-radius:24px 24px 0 0;
+  border-top:3px solid var(--brass-2);border-radius:24px 24px 0 0;
   padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);
-  box-shadow:0 -10px 34px rgba(16,32,48,.30);animation:sheetIn .28s cubic-bezier(.22,1.1,.4,1)}
+  box-shadow:0 -10px 34px rgba(16,32,48,.30),0 -1px 0 0 var(--brass-deep),
+    inset 0 1px 0 var(--tile-sheen);animation:sheetIn .28s cubic-bezier(.22,1.1,.4,1)}
 @keyframes sheetIn{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}
 .card-sheet h2{margin:0 0 10px;font-size:17.5px;font-weight:900;color:var(--ink);letter-spacing:.01em}
 #sheetbody{font-size:15px;color:var(--ink-2);line-height:1.5}
@@ -278,7 +279,7 @@ html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14
 .deck-body{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .deed-card{position:absolute;left:0;right:0;height:210px;display:flex;flex-direction:column;
   background:var(--surface);border-radius:16px;border:3px solid var(--dc);overflow:hidden;
-  box-shadow:var(--sh-3);
+  box-shadow:var(--sh-3),inset 0 1px 0 var(--tile-sheen);
   transform-origin:50% 100%;will-change:transform}
 .deed-art{position:relative;height:74px;flex:0 0 74px;display:flex;align-items:flex-start;justify-content:center;
   padding-top:8px;color:#fff;overflow:hidden;
@@ -302,11 +303,12 @@ html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14
   border-top:1px dashed var(--line);background:linear-gradient(var(--surface),var(--surface-2))}
 .deed-btn{height:34px;min-width:34px;padding:0 9px;border-radius:10px;border:0;background:var(--surface-3);
   color:var(--ink);font-weight:900;font-size:13.5px;font-family:inherit;line-height:1;
-  box-shadow:0 1px 0 rgba(0,0,0,.06)}
+  box-shadow:0 1px 0 rgba(0,0,0,.12),inset 0 1px 0 var(--tile-sheen)}
+.deed-btn:active{transform:scale(.96);box-shadow:inset 0 2px 4px rgba(18,42,60,.16)}
 .deed-btn:disabled{opacity:.3}
 .deed-price{margin-left:auto;font-size:12.5px;font-weight:900;color:var(--ink-3);letter-spacing:.04em}
 .srow{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:15px;background:var(--surface-2);
-  margin-bottom:8px;box-shadow:inset 0 0 0 1px rgba(20,40,70,.05)}
+  margin-bottom:8px;box-shadow:inset 0 0 0 1px rgba(20,40,70,.05),inset 0 1px 0 var(--tile-sheen)}
 .srow.empty{background:transparent;box-shadow:none;border:1px dashed var(--line-2)}
 .smeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .smeta b{font-size:14px;font-weight:900;color:var(--ink)}
@@ -314,10 +316,13 @@ html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14
 .smeta i{font-size:11px;font-style:normal;font-weight:800;color:var(--ink-3);letter-spacing:.02em}
 .sacts{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
 .sbtn{min-height:30px;min-width:74px;padding:0 10px;border-radius:9px;border:0;background:var(--ink);
-  color:var(--ink-inv);font-family:inherit;font-size:12.5px;font-weight:900;line-height:1}
-.sbtn.ghost{background:var(--surface-3);color:var(--ink-2)}
+  color:var(--ink-inv);font-family:inherit;font-size:12.5px;font-weight:900;line-height:1;
+  box-shadow:0 1px 0 rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.14)}
+.sbtn.ghost{background:var(--surface-3);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--tile-sheen)}
+.sbtn:active{transform:scale(.96)}
 .sbtn:disabled{opacity:.35}
-.ptile{display:flex;align-items:center;gap:8px;padding:8px;border-radius:15px;background:var(--surface-2);margin-bottom:7px}
+.ptile{display:flex;align-items:center;gap:8px;padding:8px;border-radius:15px;background:var(--surface-2);
+  margin-bottom:7px;box-shadow:inset 0 1px 0 var(--tile-sheen)}
 .ptile .meta{flex:1;min-width:0}
 .ptile .meta b{display:block;font-size:13.5px;color:var(--ink)}
 .ptile .meta span{font-size:11.5px;color:var(--ink-3)}
@@ -327,11 +332,13 @@ html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;align-items:center}
 .chip{padding:8px 12px;border-radius:999px;border:2px solid var(--line);background:var(--surface);
   color:var(--ink-2);font-size:13px;font-weight:900;font-family:inherit;
+  box-shadow:inset 0 1px 0 var(--tile-sheen);
   transition:background .18s,border-color .18s,color .18s}
 .chip.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--accent-solid-ink)}
 .chip:disabled{opacity:.35}
 .piecebtn{width:42px;height:42px;padding:0;border-radius:14px;border:2px solid var(--line);
   background:var(--surface);font-size:21px;line-height:1;font-family:inherit;
+  box-shadow:inset 0 1px 0 var(--tile-sheen);
   transition:background .18s,border-color .18s,box-shadow .18s}
 .piecebtn.on{border-color:var(--sea);background:var(--sea-wash);box-shadow:0 0 0 3px var(--sea-wash)}
 .piecebtn:disabled{opacity:.34}
@@ -341,13 +348,17 @@ input[type=number]{width:100%;min-height:44px;border-radius:13px;border:2px soli
 .note{font-size:14px;color:var(--ink-3);margin:6px 0}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 86px);
   transform:translateX(-50%) translateY(12px);background:var(--ink);color:var(--ink-inv);padding:10px 16px;
-  border-radius:999px;font-size:13px;font-weight:800;opacity:0;transition:.2s;pointer-events:none;
-  z-index:80;max-width:88vw;text-align:center;box-shadow:0 8px 22px rgba(16,32,48,.35)}
+  border-radius:999px;font-size:13px;font-weight:800;opacity:0;pointer-events:none;
+  transition:opacity .26s cubic-bezier(.2,1.2,.4,1),transform .26s cubic-bezier(.2,1.2,.4,1);
+  z-index:80;max-width:88vw;text-align:center;
+  box-shadow:0 8px 22px rgba(16,32,48,.35),inset 0 1px 0 rgba(255,255,255,.14)}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .banner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
   background:var(--scrim);z-index:70;padding:22px;animation:scrimIn .2s ease-out}
 .banner .box{background:var(--surface);border-radius:22px;padding:22px;text-align:center;max-width:340px;
-  border-top:3px solid var(--brass);box-shadow:var(--sh-3)}
+  border-top:3px solid var(--brass-2);box-shadow:var(--sh-3),0 -1px 0 0 var(--brass-deep),
+    inset 0 1px 0 var(--tile-sheen);animation:bannerIn .34s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bannerIn{from{transform:scale(.9) translateY(12px);opacity:0}to{transform:none;opacity:1}}
 .banner h2{margin:0 0 8px;font-size:18px;font-weight:900;color:var(--ink)}
 .banner p{margin:0 0 16px;font-size:14px;color:var(--ink-2);line-height:1.5}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:66;overflow:hidden}
@@ -387,11 +398,15 @@ input[type=number]{width:100%;min-height:44px;border-radius:13px;border:2px soli
   background:repeating-linear-gradient(90deg,rgba(14,22,34,.86) 0 7px,transparent 7px 24px);
   will-change:transform,opacity}
 .fxDeed{position:absolute;left:0;top:0;width:52px;padding:5px 4px;border-radius:7px;background:var(--surface);
-  border-top:9px solid var(--frame-3);box-shadow:0 8px 20px rgba(0,0,0,.35);text-align:center;
+  border-top:9px solid var(--brass-deep);
+  box-shadow:0 8px 20px rgba(0,0,0,.35),inset 0 1px 0 var(--tile-sheen);text-align:center;
   font-size:7px;font-weight:900;color:var(--ink);line-height:1.05;will-change:transform,opacity}
 .fxDice{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .fxDicePanel{display:flex;gap:16px;padding:18px 22px;border-radius:26px;background:rgba(255,253,246,.98);
-  box-shadow:0 22px 54px rgba(16,32,48,.45),0 0 0 4px rgba(255,255,255,.85);border:5px solid #1d3047}
+  box-shadow:0 22px 54px rgba(16,32,48,.45),0 0 0 4px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.9);
+  border:5px solid #1d3047}
+html[data-theme="dark"] .fxDicePanel{background:rgba(21,42,55,.98);border-color:#0a1b26;
+  box-shadow:0 22px 54px rgba(0,0,0,.6),0 0 0 4px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.12)}
 .die.big{width:clamp(74px,23vw,96px);height:clamp(74px,23vw,96px);padding:10px;gap:5px;border-width:2px;
   box-shadow:0 8px 18px rgba(20,40,70,.30)}
 .tokIn{display:block;line-height:1;will-change:transform}
@@ -433,7 +448,7 @@ input[type=number]{width:100%;min-height:44px;border-radius:13px;border:2px soli
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .fxCardInner{width:min(350px,92vw);border-radius:24px;padding:22px 20px;text-align:center;
   background:linear-gradient(170deg,var(--surface),var(--surface-2));
-  box-shadow:0 26px 60px rgba(16,32,48,.5);border:6px solid var(--frame-3);
+  box-shadow:0 26px 60px rgba(16,32,48,.5),inset 0 1px 0 var(--tile-sheen);border:6px solid var(--frame-3);
   animation:cardIn .62s cubic-bezier(.2,1.5,.4,1)}
 @keyframes cardIn{0%{transform:rotateY(90deg) scale(.45);opacity:0}65%{opacity:1}100%{transform:rotateY(0) scale(1);opacity:1}}
 .fxCardInner.f{border-color:#7c3aed;box-shadow:0 26px 60px rgba(124,58,237,.5)}
@@ -487,8 +502,9 @@ html[data-theme="dark"] .fxDeed .fd-price b{color:var(--ink)}
   letter-spacing:.01em;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px}
 .fd-btn:active{transform:scale(.97)}
 .fd-btn.buy{flex:1.7;background:linear-gradient(180deg,#3fcf8e,#0b9a53);color:#fff;
-  box-shadow:0 8px 20px rgba(11,154,83,.44),inset 0 1px 0 rgba(255,255,255,.34);font-size:16.5px}
-.fd-btn.skip{flex:1;background:var(--surface);color:var(--ink-2);box-shadow:inset 0 0 0 2px var(--line-2)}
+  box-shadow:0 2px 0 #077a40,0 8px 20px rgba(11,154,83,.44),inset 0 1px 0 rgba(255,255,255,.34);font-size:16.5px}
+.fd-btn.skip{flex:1;background:var(--surface);color:var(--ink-2);
+  box-shadow:inset 0 0 0 2px var(--line-2),inset 0 1px 0 var(--tile-sheen)}
 .fd-btn:disabled{opacity:.45;filter:grayscale(.35);box-shadow:none}
 .fd-btn.cant{flex:1.7;background:linear-gradient(180deg,var(--surface-3),var(--surface-2));color:var(--ink-3);
   font-size:14.5px;cursor:not-allowed}
@@ -504,14 +520,14 @@ html.calm #dice.live,html.calm .die.rolling,html.calm .act.primary.pulse,
 html.calm #fxSiren.on,html.calm .tile.pulse,html.calm .pchip.active,
 html.calm .pchip.gain,html.calm .pchip.loss,html.calm .die.landed,
 html.calm .fxCard,html.calm .fxCardInner,html.calm .fxCardIcon,
-html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .houses.pop i{animation:none}
+html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .banner .box,html.calm .houses.pop i{animation:none}
 html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,.tile.pulse,.pchip.active,
   .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
-  #sheet,.card-sheet,.banner,.houses.pop i{animation:none}
+  #sheet,.card-sheet,.banner,.banner .box,.houses.pop i{animation:none}
   .fxCard,.fxCardInner{opacity:1;transform:none}
   .fxDeed,.fxDeed .fd-acts{animation:none}
   .houses.pop i{transform:none}
