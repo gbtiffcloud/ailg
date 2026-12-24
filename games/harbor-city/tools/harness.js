@@ -1259,6 +1259,78 @@ async function danceTest(){
     drop.off.toFixed(1) + ' off-beat accents a bar' : 'drop missing');
 }
 
+const TIMBRE_CEILING = 2800;
+const TIMBRE_TOP = 6200;
+
+function timbreRow(w){
+  let sum = 0, weight = 0, top = 0;
+  for (let k = 1; k < w.imag.length; k++){
+    const a = Math.abs(w.imag[k]);
+    if (!(a > 1e-4)) continue;
+    top = k;
+    sum += k * a;
+    weight += a;
+  }
+  const fund = w._fund || 0;
+  const centroid = weight > 0 ? sum / weight : 0;
+  return { duty: w.duty, harm: top, fund: fund, centroid: centroid,
+    hz: fund > 0 ? centroid * fund : 0, topHz: fund > 0 ? top * fund : 0 };
+}
+
+async function timbreTest(){
+  const s = h.SND;
+  if (!s) { failures.push('timbre: SND missing'); return null; }
+  if (!s.on()) s.toggle();
+  s.resume();
+  s.click();
+  mixDrain();
+  if (s.musicOn()) s.musicToggle();
+  let clock = 1400;
+  const seen = new Set();
+  const rows = [];
+  for (let i = 0; i < 32; i++){
+    clock += 2;
+    globalThis.__setAudioTime(clock);
+    mixDrain();
+    s.render(i, 1, clock);
+    mixDrain().forEach(v => {
+      const n = v.node;
+      if (!(n instanceof FOsc) || !n.periodicWave) return;
+      const fund = n.frequency.value;
+      if (!(fund > 0)) return;
+      const row = timbreRow({ imag: n.periodicWave.imag, duty: n.periodicWave.duty, _fund: fund });
+      const key = row.duty.toFixed(3) + '|' + row.harm + '|' + Math.round(fund);
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push(row);
+    });
+  }
+  if (!rows.length) { failures.push('timbre: no pulse voice carries a wave and a pitch'); return null; }
+
+  const worst = rows.slice().sort((a, b) => b.hz - a.hz)[0];
+  const topHz = rows.slice().sort((a, b) => b.topHz - a.topHz)[0];
+  const high = rows.slice().sort((a, b) => b.fund - a.fund)[0];
+  console.log('timbre: wave           duty  harmonics  fundamental   centroid   top partial');
+  rows.slice().sort((a, b) => b.fund - a.fund).forEach(r => {
+    console.log('timbre:   ' + (r.fund.toFixed(0) + 'Hz').padEnd(12) + String(r.duty).padEnd(6) +
+      String(r.harm).padStart(9) + (Math.round(r.fund) + 'Hz').padStart(13) +
+      (Math.round(r.hz) + 'Hz').padStart(11) + (Math.round(r.topHz) + 'Hz').padStart(14));
+  });
+
+  if (worst.hz > TIMBRE_CEILING) {
+    failures.push('timbre: the ' + Math.round(worst.fund) + 'Hz voice at duty ' + worst.duty +
+      ' has a spectral centroid of ' + Math.round(worst.hz) + 'Hz, above ' + TIMBRE_CEILING +
+      ' — that is the twang');
+  }
+  if (topHz.topHz > TIMBRE_TOP) {
+    failures.push('timbre: the ' + Math.round(topHz.fund) + 'Hz voice runs to ' + Math.round(topHz.topHz) +
+      'Hz of partials, above ' + TIMBRE_TOP + 'Hz — buzz nobody can hear, on a note everybody can');
+  }
+  return rows.length + ' pulse waves, highest note ' + Math.round(high.fund) + 'Hz with ' +
+    high.harm + ' harmonics, worst centroid ' + Math.round(worst.hz) + 'Hz, top partial ' +
+    Math.round(topHz.topHz) + 'Hz';
+}
+
 async function deedDeckTest() {
   h.startGame([{name:'You', human:true}]);
   await new Promise(r => realSetTimeout(r, 40));
@@ -1837,6 +1909,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'mix') {
     const out = await mixTest();
     if (out) console.log('mix: ' + out);
+  }
+  if (mode === 'all' || mode === 'timbre') {
+    const out = await timbreTest();
+    if (out) console.log('timbre: ' + out);
   }
   if (mode === 'all' || mode === 'dance') {
     const out = await danceTest();

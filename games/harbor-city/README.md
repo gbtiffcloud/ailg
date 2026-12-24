@@ -172,7 +172,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -207,6 +207,15 @@ existed — the groove was 2 bars on repeat and the drop was 3 across 12), if th
 distinct bars or the groove under 3, if the drop uses fewer than 3 hat patterns, if the drop averages
 under 4 kicks or 10 hats a bar, under 4 off-beat accents a bar, or if any groove or drop bar loses its
 backbeat. It counts percussion only, so melodic variety is still the ear's business.
+
+`timbre` is the brightness bench, and it exists because "the high notes sound twangy" is not something a
+level meter can see. It renders every bar, reads each pulse oscillator's actual pitch off the node and
+its harmonic series off the `PeriodicWave`, then reports the fundamental, harmonic count, spectral
+centroid and highest partial per voice. The pulse waves are band-limited by pitch — a 110 Hz bass keeps
+27 harmonics, a 933 Hz lead gets 5 — because a fixed harmonic count means the high notes carry their
+energy far above themselves. It fails if any pulse voice's spectral centroid passes 2800 Hz, which is the
+twang, or if any partial passes 6200 Hz. Before this bench existed the brightest voice measured a
+centroid of 12,490 Hz with partials out to 47.5 kHz; it now reads 2,416 Hz and 5.2 kHz.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
