@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.25.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.25.1** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance look ai settings`).
+offer auction slots money sound mix dance timbre look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -248,6 +248,34 @@ invisible to it and rests on the ear. It reads a bar signature by **role and gri
 with the same hits at different pitches or velocities are "the same bar". And it says nothing about
 whether the result is any good — 20 distinct bars could be 20 bad ones.
 
+### The timbre bench (brightness)
+
+`node tools/harness.js timbre` answers "why does it sound twangy", which level and rhythm cannot:
+`mix` reports loudness and `dance` reports placement, and neither can see that a note's energy is all
+above it. It renders every bar, reads each pulse oscillator's real pitch off `node.frequency.value` and
+its harmonic series off the `PeriodicWave` it was given, then reports per voice: duty, harmonic count,
+fundamental, spectral centroid in Hz, and the highest partial in Hz.
+
+Reading the pitch off the oscillator matters. Reading it off the cached wave does not work: the cache is
+keyed on duty and harmonic count, so every note at a given duty shares one wave and a naive measurement
+reports "the 880 Hz voice" for a 1760 Hz arp and understates the twang by an octave.
+
+Readings at 0.25.1:
+
+| Reading | 0.25.0 | 0.25.1 |
+|---|---|---|
+| Highest pulse note | 1760 Hz | 933 Hz |
+| Harmonics on it | 27 | 5 |
+| Worst spectral centroid | 12,490 Hz | 2,416 Hz |
+| Highest partial | 47,520 Hz | 5,183 Hz |
+
+The suite fails if any pulse voice's centroid passes **2800 Hz** or any partial passes **6200 Hz**. The
+second guard is not about hearing a 6 kHz partial — nobody can — it is about the beat products it makes
+against the partials below it.
+
+Proved by mutation: 27 fixed harmonics → `6245Hz, above 2800 — that is the twang`; the arp back up an
+octave → `3204Hz`; the band limit opened to 9 kHz → `3050Hz` and `runs to 9328Hz of partials`.
+
 ### How the music is built
 
 `PROG` is eight chords in A minor at 138 BPM; `section()` maps a bar index to
@@ -268,9 +296,13 @@ receives the chord, the next chord and the bar index:
   20-23 halve the kick and put the hats on the 8ths with a 16th shaker, which is what makes 24-27 land
   when four-on-the-floor and the crash come back. Since the mix bench now renders all twelve bars, that
   arc is measured rather than assumed.
-- **Chip timbre.** `duty(d)` builds a `PeriodicWave` from the Fourier series of a pulse wave,
-  `imag[k] = (2/kπ)·sin(kπd)`, cached per duty. `.25` is the reedy lead, `.125` the nasal stab, `.5`
-  the hollow octave. `tone({duty})` uses it and falls back to `type:'square'` when the browser has no
+- **Chip timbre.** `duty(d, f)` builds a `PeriodicWave` from the Fourier series of a pulse wave,
+  `imag[k] = (2/kπ)·sin(kπd)`, cached per duty **and** harmonic count. The count is
+  `min(28, ⌊PULSE_TOP/f⌋ + 1)` with `PULSE_TOP = 5000`, so the series is band-limited by pitch: a 110 Hz
+  bass keeps 27 harmonics and a 933 Hz lead gets 5. Without that the same 27 harmonics rode every note
+  and the high ones had a spectral centroid of 12.5 kHz. `.25` is the reedy lead, `.125` the nasal stab,
+  `.5` the hollow octave. Nothing in the arrangement plays above 933 Hz — the arpeggio and the build
+  stabs used to sit an octave higher at 1760 Hz, which is where the twang was loudest. `tone({duty})` uses it and falls back to `type:'square'` when the browser has no
   `createPeriodicWave`. This is the single biggest difference from a plain oscillator and the reason the
   lead cuts through.
 - **The hook.** `HOOK`, `ANSWER` and `PUSH` are three rhythmic phrases over a bar, played on the 25%

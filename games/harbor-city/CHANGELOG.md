@@ -9,6 +9,67 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.25.1] — 2026-12-24
+
+The high notes sounded twangy. Measured, they were: the brightest voice in the arrangement had a
+**spectral centroid of 12,490 Hz** with partials running to **47.5 kHz**, on a note whose fundamental was
+1760 Hz. There was more energy above the note than in it.
+
+Two causes, both structural:
+
+**The pulse wave had a fixed 27 harmonics at every pitch.** `duty(d)` built one `PeriodicWave` per duty
+factor and cached it, so a 110 Hz bass note and a 1760 Hz arp note got the same harmonic count. At 110 Hz
+that is a 3 kHz ceiling and sounds like a NES. At 1760 Hz it is 47 kHz of partials, and everything under
+about 10 kHz that the ear can actually resolve lands in the 2-5 kHz band that reads as twang.
+
+**The arpeggio and the build stabs were an octave too high.** Both played `chord.v[vi] + 24`, which is
+MIDI 93 on the top chord tone — 1760 Hz, above the range where a 12.5% pulse sounds like anything but a
+nasal buzz.
+
+### Fixed
+
+- **`duty(d, f)` is now band-limited by pitch.** The harmonic count is `min(28, ⌊PULSE_TOP / f⌋ + 1)` with
+  `PULSE_TOP = 5000`, and the cache is keyed on duty *and* harmonic count, so a high note gets a darker
+  wave than a low one automatically. A 110 Hz bass still carries 27 harmonics; a 933 Hz lead gets 5.
+- **The arpeggio and the build stabs drop an octave**, `+24` → `+12`. The lead's own top note is
+  unchanged at 880 Hz.
+- **The drop's sawtooth stab is filtered lower**, `lp` 2200 → 1500 Hz. It is the only non-pulse
+  oscillator in the arrangement and a raw sawtooth is the brightest source there is.
+
+### The measurement
+
+Brightness had no instrument, so there is a third sound bench: `node tools/harness.js timbre`. It renders
+every bar, reads each pulse oscillator's actual pitch off the node and its harmonic series off the
+`PeriodicWave`, and reports the fundamental, harmonic count, spectral centroid and highest partial per
+voice.
+
+| Reading | 0.25.0 | 0.25.1 |
+|---|---|---|
+| Highest pulse note | 1760 Hz | **933 Hz** |
+| Harmonics on that note | 27 | **5** |
+| Worst spectral centroid | 12,490 Hz | **2,416 Hz** |
+| Highest partial anywhere | 47,520 Hz | **5,183 Hz** |
+| Centroid of the 440 Hz lead | 2,855 Hz | **1,833 Hz** |
+
+The suite now fails if any pulse voice's centroid passes **2800 Hz** or if any partial runs past
+**6200 Hz** — the second guard exists because a partial above 6 kHz is inaudible on its own but still
+beats against the ones below it.
+
+Each guard was proved by putting the fault back: 27 fixed harmonics → `the 880Hz voice ... has a spectral
+centroid of 6245Hz, above 2800 — that is the twang`; the arp back up an octave → `the 1661Hz voice ...
+3204Hz`; the band limit opened to 9 kHz → `3050Hz` and `runs to 9328Hz of partials`.
+
+### Verification
+
+- `node tools/check.mjs` — static checks pass, 205 KB of 400, version 0.25.1 matches the changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — `ALL SIMULATIONS PASSED`, twice.
+- `mix` is unchanged where it should be: bed −2.2 dB, cue gap 22.7 dB, drop 5.5 dB of gain reduction at
+  31% duty. `dance` still reads 20 distinct bars of 32.
+
+One thing deliberately left alone: the 12.5% duty on the stabs and the low 16th arpeggio. That nasal
+quality is the chip identity, and at 660-988 Hz with five or six harmonics it now sits inside the
+centroid ceiling rather than driving it. If it still reads as twangy, the next lever is that duty factor.
+
 ## [0.25.0] — 2026-12-24
 
 "More variety and dance energy" is not a vibe, it is a count: how many bars of the 32-bar pass are
