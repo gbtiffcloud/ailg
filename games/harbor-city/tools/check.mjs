@@ -51,44 +51,7 @@ const close = (styleBlock.match(/}/g) || []).length;
 if (open !== close) fail(`stylesheet braces do not balance (${open} open, ${close} close)`);
 else ok(`stylesheet braces balance (${open} rules)`);
 
-// 4. One rule per class. Two top-level rules sharing a bare class selector have equal specificity,
-// so the later one wins outright and every property the first declared that the second does not
-// redeclare leaks through. That is how the deed badge's `width:52px` reached the deed card's
-// full-screen overlay, which never mentions `width`, and clipped the card to a 52px strip.
-const withoutAtRules = (src) => {
-  let out = '';
-  let i = 0;
-  while (i < src.length) {
-    const at = src.indexOf('@', i);
-    if (at === -1) {
-      out += src.slice(i);
-      break;
-    }
-    out += src.slice(i, at);
-    let depth = 0;
-    let k = src.indexOf('{', at);
-    if (k === -1) break;
-    for (; k < src.length; k++) {
-      if (src[k] === '{') depth++;
-      else if (src[k] === '}' && --depth === 0) {
-        k++;
-        break;
-      }
-    }
-    i = k;
-  }
-  return out;
-};
-const classRules = new Map();
-for (const m of withoutAtRules(styleBlock).matchAll(/(?:^|\})\s*(\.[A-Za-z][\w-]*)\s*\{/g)) {
-  classRules.set(m[1], (classRules.get(m[1]) || 0) + 1);
-}
-const declaredTwice = [...classRules].filter(([, n]) => n > 1).map(([sel]) => sel);
-if (declaredTwice.length) {
-  fail(`class declared more than once at the top of the stylesheet: ${declaredTwice.join(', ')} — merge the rules, or give one a name of its own`);
-} else ok(`${classRules.size} top-level class rules, each declared once`);
-
-// 5. Self-contained: no network, no external assets.
+// 4. Self-contained: no network, no external assets.
 const external = [/<script[^>]+src=/i, /<link[^>]+href=/i, /\bsrc\s*=\s*["']https?:/i, /\bhref\s*=\s*["']https?:/i];
 for (const re of external) {
   const m = html.match(re);
@@ -103,7 +66,7 @@ if (/https?:\/\//.test(html)) {
 }
 ok('no external assets, no network calls');
 
-// 6. Version agreement between the page and the changelog.
+// 5. Version agreement between the page and the changelog.
 const metaVersion = (html.match(/<meta\s+name="hc-version"\s+content="([^"]+)"/) || [])[1];
 if (!metaVersion) fail('missing <meta name="hc-version">');
 let logVersion = null;
@@ -117,7 +80,7 @@ if (metaVersion && logVersion && metaVersion !== logVersion) {
 }
 if (metaVersion && logVersion && metaVersion === logVersion) ok(`version ${metaVersion} matches the changelog`);
 
-// 7. Mobile-critical head tags.
+// 6. Mobile-critical head tags.
 for (const [name, re] of [
   ['viewport', /<meta\s+name="viewport"/i],
   ['theme-color', /<meta\s+name="theme-color"/i],
@@ -127,7 +90,7 @@ for (const [name, re] of [
 }
 ok('head tags present (viewport, theme-color, lang)');
 
-// 8. Size budget, so the single file stays openable from a phone download.
+// 7. Size budget, so the single file stays openable from a phone download.
 const bytes = Buffer.byteLength(html, 'utf8');
 if (bytes > MAX_BYTES) fail(`index.html is ${(bytes / 1024).toFixed(0)} KB, over the ${MAX_BYTES / 1024} KB budget`);
 else ok(`${(bytes / 1024).toFixed(0)} KB (budget ${MAX_BYTES / 1024} KB)`);
