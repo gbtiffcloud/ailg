@@ -29,11 +29,19 @@ function mkEl(tag) {
     querySelector() { return mkEl('div'); },
     querySelectorAll() { return []; },
     closest() { return null; },
-    animate() {
-      const a = { onfinish: null, oncancel: null, cancel() {}, play() {}, pause() {} };
+    animate(keyframes, options) {
+      const opts = options || {};
+      const a = {
+        keyframes: keyframes, options: opts, cancelled: false,
+        effect: { getTiming: () => ({ fill: opts.fill || 'none', duration: opts.duration || 0, delay: opts.delay || 0 }) },
+        onfinish: null, oncancel: null,
+        cancel() { this.cancelled = true; }, play() {}, pause() {}
+      };
+      (this._anims = this._anims || []).push(a);
       setTimeout(() => { if (a.onfinish) a.onfinish(); }, 0);
       return a;
     },
+    getAnimations() { return (this._anims || []).filter(a => !a.cancelled); },
     getBoundingClientRect() { return { left: 0, top: 0, width: 30, height: 30, right: 30, bottom: 30 }; },
     clientWidth: 34,
     clientHeight: 30,
@@ -297,6 +305,14 @@ executeTrade = (function(orig){
   charge,
   fitTileLabels,
   fitInfo(){ return TILES.map((t, i) => { const r = tileEls[i]; return r && r.nm ? { i, text: r.nm.textContent, size: parseFloat(r.nm.style.fontSize) || 0, tileW: r.el.clientWidth, nmW: r.nm.clientWidth, nmEl: r.nm, horiz: !!(r.el.classList && r.el.classList.contains('horiz')) } : null; }); },
+  tokenGlyph(id){
+    const inner = tokenInners[id];
+    if(!inner) return { text: '', fills: [] };
+    const fills = typeof inner.getAnimations === 'function'
+      ? inner.getAnimations().map(a => (a.effect && a.effect.getTiming ? a.effect.getTiming().fill : 'none'))
+      : [];
+    return { text: inner.textContent, fills: fills };
+  },
   actionButtons(){ const bar = document.querySelector('#actionbar'); return bar.children.map(b => ({ label: b.textContent, act: b.dataset.act })); },
   SND,
   SETTINGS,
@@ -2040,6 +2056,11 @@ async function fxTest() {
   await h.sendToJail(a);
   if (h.fxCounts().jail <= j0.jail) failures.push('fx: jail produced no animation');
   if (a.pos !== 10 || !a.inJail) failures.push('fx: jail did not move the token to Detention');
+  const glyph = h.tokenGlyph(a.id);
+  if (glyph.fills.some(f => f === 'both' || f === 'forwards')) {
+    failures.push('fx: the jail fade still fills on the token glyph, so the piece stays a blank circle');
+  }
+  if (!glyph.text) failures.push('fx: the token lost its piece glyph at Detention');
 
   st.owner.fill(b.id);
   const k0 = h.fxCounts();

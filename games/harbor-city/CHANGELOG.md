@@ -9,6 +9,39 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.28.1] — 2026-12-24
+
+A trip to Detention took the player's piece with it: the coloured ring stayed on the corner square, the
+token inside it was gone, and it never came back for the rest of the match.
+
+### What was happening
+
+`fxJailCar()` fades the piece out of its token while the police car drives it across the board. That
+fade is a Web Animation with `fill: 'both'`, so its last keyframe — `opacity: 0` at `scale(.1)` — keeps
+applying after it finishes. That is deliberate: the piece has to stay out of sight until the car arrives.
+`sendToJail()` then moves the player to square 10 and repaints, but nothing ever cancelled the animation,
+so the glyph it had hidden stayed hidden. `buildTokens()` is the only thing that would have restored it,
+and that runs when a board is built — a new game or a load — not when a player is detained. The token was
+left as a ring around an invisible piece, which reads as a blank circle.
+
+### The fix
+
+`fxJailCar()` keeps the animation on `tokenInners[id]._jailFade` and `sendToJail()` cancels it as the
+token lands. The full `fill` is what makes the fade hold while the car is in flight; cancelling at the
+landing is what makes it a fade rather than an amputation.
+
+### Verified
+
+The harness's `fx` mode now reads the glyph's live animations after a jailing and fails on any `both` or
+`forwards` fill still attached to it, and on an empty glyph. That needed the harness stub to stop throwing
+animations away: `animate()` now records its `fill` and keeps the animation, `cancel()` marks it dead, and
+`getAnimations()` returns the live ones — the same three facts a browser gives.
+
+Putting the fault back reproduces it exactly: deleting the `cancel()` prints
+`fx: the jail fade still fills on the token glyph, so the piece stays a blank circle`. With the fix,
+`check.mjs` and the full harness pass. No visual claim is made here — the sandbox has no browser, so the
+confirmation is the animation state the code leaves behind, not a screenshot.
+
 ## [0.28.0] — 2026-12-24
 
 The melody is untouched. What changed is everything around it: the accents are now harbour sounds

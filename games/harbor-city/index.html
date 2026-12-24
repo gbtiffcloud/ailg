@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.28.0">
+<meta name="hc-version" content="0.28.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -3040,7 +3040,7 @@ function fxJailCar(p){
   const mid = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 70 };
   const inner = tokenInners[p.id];
   if(inner && typeof inner.animate === 'function'){
-    inner.animate([
+    inner._jailFade = inner.animate([
       { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1 },
       { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1, offset: .3 },
       { transform: 'translateY(-18%) scale(1.55) rotate(-12deg)', opacity: 1, offset: .6 },
@@ -3538,6 +3538,8 @@ async function sendToJail(p){
   log(p.name + ' was sent to Detention');
   render();
   state.instantToken = false;
+  const glyph = tokenInners[p.id];
+  if(glyph && glyph._jailFade){ glyph._jailFade.cancel(); glyph._jailFade = null; }
   fxJailLand();
   await sleep(Math.round(700 * FXT));
 }
