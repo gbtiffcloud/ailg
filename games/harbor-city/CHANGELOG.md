@@ -9,6 +9,79 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.23.0] — 2026-12-24
+
+0.22.0 was rejected on two counts: the music faded in odd places, and the mids and highs sounded
+twisted. Both were real, both had one cause each in the code, and one of them had been invisible to the
+bench because of a bug in the bench itself.
+
+**The fading was the limiter and the ducking.** The drop was asking the master compressor for **11.5 dB
+of gain reduction** — it was being compressed on every dense moment and released between them, which is
+what pumping sounds like. And `duck()` took an *absolute* level, `.07` on an `.18` bus: a −8 dB hole with
+a 60 ms dive and a 750 ms recovery, fired by every cash, stamp, slam, clang and win. The music was never
+mixed below the limiter; the limiter was doing the mixing.
+
+**The twisted mids and highs were the waveshaper being fed the wrong signal.** It sat on a bus carrying
+a 3.4 kHz high-passed pick click, a 50% square octave and a sawtooth stab — clipper food. Clipping
+bright content generates intermodulation across the mids, which is exactly what it sounded like.
+
+### Fixed
+
+- **The dirt stage is now a filtered bass amp.** gain (.5) → lowpass **760 Hz** → tanh shaper (drive
+  2.6 → **1.6**) → lowpass **2.6 kHz** → bus. The pre-filter is the fix: only the triangle bass
+  fundamental is ever clipped. The post-filter removes the fizz the shaper makes. The pick click, the
+  square octave and the drop's saw stab no longer go through it at all.
+- **Ducking is proportional, shallow and slow.** `duck(k, ramp)` now takes a fraction of
+  `MUSIC_GAIN × vol`, clamped at .3, ramping 120 ms down and 1.15 s back. Deepest duck: 50%. It used to
+  be 39% by accident and 28% on the clang.
+- **The music sits out of the limiter.** `MUSIC_GAIN` .18 → .078, with the drop's sub, octave pulse and
+  fused arpeggio trimmed. Every section now asks for **0 dB** of gain reduction except the drop, which
+  asks 2.5 dB and swings 2.5. Previously the drop asked 11.5.
+- **Fewer harmonics in the pulse waves**, 64 → 28, and the echo send tightened (.38 → .26 gain,
+  .24 → .16 feedback, 3.2 → 2.4 kHz damping) so the repeats stop smearing the mids.
+
+### Fixed in the instrument
+
+`mixPathTo` walked at most **six** nodes towards the master bus. The new dirt chain is seven deep, so
+**every distorted bass voice was silently dropped from every measurement** — the bench had been mixing
+without its bass and reporting a bed quieter than the one being played. That is why 0.22.0's numbers
+looked acceptable while the game pumped. The limit is now 14, and `mixVoices` counts unrouted voices
+instead of ignoring them: `mix` fails if any voice has no measurable path to the master.
+
+### Added
+
+- **Limiter gain-reduction per section**, max and swing, in the profile table. Swing is the pumping
+  metric: the suite fails above 6 dB of reduction or 3 dB of swing in any section.
+- **Duck-floor guard**, from `SND.duckFloor()`: a cue may never take the music below 30% of its level.
+- **Dirt-hygiene guards**: something must lowpass the shaper's input, that filter must be ≤ 1.2 kHz, and
+  no noise voice or anything above 500 Hz may be routed through the dirt stage.
+
+### Measured
+
+| Section | Peak | Mean | Limiter GR (max / swing) |
+|---|---|---|---|
+| groove | −7.6 dB | −14.9 dB | 0.0 / 0.0 dB |
+| break | −6.4 dB | −19.9 dB | 0.0 / 0.0 dB |
+| build | −5.7 dB | −12.8 dB | 0.0 / 0.0 dB |
+| drop | +0.7 dB | −7.2 dB | 2.5 / 2.5 dB |
+| outro | −9.4 dB | −17.2 dB | 0.0 / 0.0 dB |
+
+Bed standing −7.6 dB, cues 29.0 dB above it, duck floor 55%. The drop still sits 7.7 dB over the groove
+and the breakdown 5.0 dB under it, so the arrangement did not change shape — only its relationship to the
+limiter did.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `mix` is identical across runs.
+- Six new guards, each proved by mutation: the old absolute duck trips *a cue ducks the music to 8%*; the
+  old bus gain trips *the drop asks the limiter for 9.2 dB* and *swings 9.2 dB — that is the pumping*;
+  routing the click through the shaper trips *a noise voice is going through the dirt stage*; removing
+  the pre-filter trips *nothing filters the dirt input*; opening it to 4 kHz trips *the dirt pre-filter
+  sits at 4000 Hz*.
+- **Still nobody has heard it.** The bench cannot hear a filter either — it now enforces that the dirt
+  input is filtered and that nothing bright reaches the shaper, but the 760 Hz and 2.6 kHz corners are
+  ear decisions. 202 KB of 400.
+
 ## [0.22.0] — 2026-12-24
 
 The brief was old Castlevania: more weight, dirty, and super catchy. That is a specific sound with a

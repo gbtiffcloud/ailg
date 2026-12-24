@@ -184,7 +184,10 @@ asks for more than 30 dB, the bed sits less than 20 dB under the loudest cue, th
 leaves 0 dBFS, the drop is less than 3 dB above the groove, the breakdown is less than 3 dB under
 the groove, or the second pass repeats the first. It also checks that the chip voices are real — a
 duty-cycle pulse wave is built and used, a drop bar repeats its twin on the same chord, and the dirt
-stage exists with a normalised curve. The figures are the linear sum of the voices' envelope peaks,
+stage exists with a normalised curve — and that the music is not being rescued by the limiter: no
+section may ask it for more than 6 dB, or swing more than 3 dB, which is what makes a bed sound like it
+is fading. Ducking may never drop the music below 30% of its level, the dirt input is filtered before it
+is clipped, and every voice has to have a measurable path to the master bus. The figures are the linear sum of the voices' envelope peaks,
 so they are an upper bound rather than a real meter; they say nothing about pitch, and nothing about
 distortion, which the bench cannot model; and ducking is not modelled, so the bed always reads at its
 unducked level.

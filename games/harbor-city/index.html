@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.22.0">
+<meta name="hc-version" content="0.23.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1467,7 +1467,7 @@ function raiseCash(p, target){
 
 const SND = (function(){
   let ctx = null, master = null, buf = null, muted = false;
-  let dirtChains = [], dutyWaves = {};
+  let dirtChains = [], dutyWaves = {}, duckFloor = 1;
   try { muted = localStorage.getItem('hc.sound') === 'off'; } catch(e){ muted = false; }
   let musicOn = true;
   try { musicOn = localStorage.getItem('hc.music') !== 'off'; } catch(e){ musicOn = true; }
@@ -1478,7 +1478,7 @@ const SND = (function(){
   if(!(vol > 0)) vol = 1;
   let musicBus = null, musicTimer = null, musicTime = 0, musicBar = 0, musicActive = false;
   let keepAlive = null, watchOn = false;
-  const MUSIC_GAIN = .18;
+  const MUSIC_GAIN = .078;
   const BPM = 138;
   const BEAT = 60 / BPM;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -1554,18 +1554,28 @@ const SND = (function(){
     let chain = null;
     try{
       const b = c.createGain();
-      b.gain.value = .72;
-      if(typeof c.createWaveShaper === 'function'){
+      b.gain.value = .5;
+      if(typeof c.createWaveShaper === 'function' && typeof c.createBiquadFilter === 'function'){
         const n = 1024, curve = new Float32Array(n);
         for(let i = 0; i < n; i++){
           const x = (i / (n - 1)) * 2 - 1;
-          curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6) * .9;
+          curve[i] = Math.tanh(x * 1.6) / Math.tanh(1.6) * .85;
         }
+        const pre = c.createBiquadFilter();
+        pre.type = 'lowpass';
+        pre.frequency.value = 760;
+        pre.Q.value = .7;
         const shaper = c.createWaveShaper();
         shaper.curve = curve;
         try { shaper.oversample = '2x'; } catch(e){}
-        b.connect(shaper);
-        shaper.connect(target);
+        const post = c.createBiquadFilter();
+        post.type = 'lowpass';
+        post.frequency.value = 2600;
+        post.Q.value = .7;
+        b.connect(pre);
+        pre.connect(shaper);
+        shaper.connect(post);
+        post.connect(target);
       } else {
         b.connect(target);
       }
@@ -1585,7 +1595,7 @@ const SND = (function(){
     const c = ac();
     if(!c || typeof c.createPeriodicWave !== 'function') return null;
     try{
-      const n = 64, real = new Float32Array(n), imag = new Float32Array(n);
+      const n = 28, real = new Float32Array(n), imag = new Float32Array(n);
       for(let k = 1; k < n; k++) imag[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * d);
       dutyWaves[d] = c.createPeriodicWave(real, imag);
     }catch(e){ dutyWaves[d] = null; }
@@ -1695,22 +1705,22 @@ const SND = (function(){
     }catch(e){}
   }
 
-  function duck(to, back, ramp){
+  function duck(k, ramp){
     if(!musicBus || !musicActive) return;
     try{
       const t = ctx.currentTime;
-      const level = (to == null ? .07 : to);
+      const base = MUSIC_GAIN * vol;
+      const level = base * Math.max(.3, Math.min(1, k == null ? .62 : k));
+      duckFloor = level / base;
       musicBus.gain.cancelScheduledValues(t);
       musicBus.gain.setValueAtTime(Math.max(.0001, musicBus.gain.value), t);
-      musicBus.gain.linearRampToValueAtTime(level, t + .06);
-      musicBus.gain.linearRampToValueAtTime(back == null ? MUSIC_GAIN * vol : back, t + (ramp || .75));
+      musicBus.gain.linearRampToValueAtTime(level, t + .12);
+      musicBus.gain.linearRampToValueAtTime(base, t + (ramp || 1.15));
     }catch(e){}
   }
 
   function pump(k){
-    if(!musicActive || !musicBus) return;
-    const base = MUSIC_GAIN * vol;
-    duck(Math.max(.0001, base * (k == null ? .5 : k)), base, .4);
+    duck(.72 + .28 * (k == null ? 1 : k), .5);
   }
 
   const PENT = [0, 3, 5, 7, 10];
@@ -1751,7 +1761,7 @@ const SND = (function(){
     tone({f: 1180, f2: 380, type: 'triangle', a: .002, d: .09, gain: .16});
     tone({f: 2400, f2: 900, type: 'triangle', a: .001, d: .18, gain: .07, delay: .05});
     tone({f: 1700, f2: 620, type: 'sine', a: .001, d: .24, gain: .05, delay: .12});
-    duck();
+    duck(.5);
   }
 
   function stamp(){
@@ -1760,7 +1770,7 @@ const SND = (function(){
     tone({f: 310, f2: 110, type: 'square', a: .002, d: .11, gain: .2, lp: 1600});
     tone({f: 1500, f2: 900, type: 'triangle', a: .001, d: .05, gain: .12});
     tone({f: 760, f2: 240, type: 'sine', a: .004, d: .2, gain: .08, delay: .03});
-    duck(.1);
+    duck(.66);
   }
 
   function boing(){
@@ -1877,7 +1887,7 @@ const SND = (function(){
     });
     tone({f: 120, f2: 60, a: .002, d: .4, gain: .32});
     tone({f: 60, f2: 38, a: .004, d: .6, gain: .22});
-    duck(.05);
+    duck(.5);
   }
 
   function whoosh(pan){
@@ -1921,7 +1931,7 @@ const SND = (function(){
     fanfare();
     coin(6);
     noise({type: 'bandpass', f: 4200, q: 1, a: .02, d: .7, gain: .11, delay: .1});
-    duck(.06);
+    duck(.55);
   }
 
   function musicRepair(){
@@ -2010,14 +2020,14 @@ const SND = (function(){
     if(!c || !musicBus || typeof c.createDelay !== 'function') return null;
     try{
       leadSend = c.createGain();
-      leadSend.gain.value = .38;
+      leadSend.gain.value = .26;
       leadDelay = c.createDelay(1);
       leadDelay.delayTime.value = Math.max(.05, BEAT * .75);
       const fb = c.createGain();
-      fb.gain.value = .24;
+      fb.gain.value = .16;
       const damp = c.createBiquadFilter();
       damp.type = 'lowpass';
-      damp.frequency.value = 3200;
+      damp.frequency.value = 2400;
       leadDelay.connect(damp);
       damp.connect(fb);
       fb.connect(leadDelay);
@@ -2162,7 +2172,7 @@ const SND = (function(){
           a: .05, d: BEAT, gain: .07, bus: 'music'});
       }
     } else if(drop){
-      [0, 1, 2, 3].forEach(b => kick(b, .26, true));
+      [0, 1, 2, 3].forEach(b => kick(b, .245, true));
       kick(3.5, .15, true);
       if(pass) kick(2.75, .18, true);
       snare(1, .17, true);
@@ -2195,25 +2205,25 @@ const SND = (function(){
 
     const bassPat = sec === 'break' ? [0, 0, 0, 7] : [0, 0, 12, 0, 7, 0, 12, 7];
     const stepLen = sec === 'break' ? BEAT : BEAT / 2;
-    const bassGain = drop ? .125 : (sec === 'break' ? .085 : .1);
+    const bassGain = drop ? .112 : (sec === 'break' ? .085 : .1);
     bassPat.forEach((iv, i) => {
       const note = i === bassPat.length - 1 ? next.b - 1 + iv : chord.b + iv;
       tone({at: t0 + i * stepLen, f: hz(note), type: 'triangle', a: .002,
         d: stepLen * .92, gain: bassGain, bus: 'music', dirt: true});
       noise({at: t0 + i * stepLen, type: 'highpass', f: 3400, q: .8, a: .0005,
-        d: .018, gain: .016, bus: 'music', dirt: true});
+        d: .018, gain: .016, bus: 'music'});
       if(drop){
         tone({at: t0 + i * stepLen, f: hz(note + 12), duty: .5, a: .002,
-          d: stepLen * .85, gain: .05, bus: 'music', dirt: true});
+          d: stepLen * .85, gain: .04, bus: 'music'});
         tone({at: t0 + i * stepLen, f: hz(note - 12 >= 33 ? note - 12 : note), type: 'sine', a: .006,
-          d: stepLen * .9, gain: .112, bus: 'music'});
+          d: stepLen * .9, gain: .062, bus: 'music'});
       }
     });
 
     if(sec === 'groove' || drop || sec === 'outro'){
       const fig = [chord.v[0] + 12, chord.v[1] + 12, chord.v[2] + 12, chord.v[0] + 24];
       const phrase = (drop && pos % 2) ? ANSWER : HOOK;
-      const leadGain = drop ? .07 : .045;
+      const leadGain = drop ? .062 : .042;
       phrase.forEach((n, i) => {
         const idx = (pass && drop) ? 3 - n.n : n.n;
         const f = hz(fig[idx]);
@@ -2251,7 +2261,7 @@ const SND = (function(){
       if(drop){
         for(let k = 0; k < 16; k++){
           tone({at: t0 + k * st, f: hz(chord.v[k % 3] + 12), duty: .125,
-            a: .001, d: .035, gain: .022, bus: 'music', pan: -.24});
+            a: .001, d: .035, gain: .015, bus: 'music', pan: -.24});
         }
       }
     }
@@ -2266,7 +2276,7 @@ const SND = (function(){
           pan: i % 2 ? .32 : -.32, echo: true});
       });
       if(drop) tone({at: t0 + beat * BEAT, f: hz(chord.v[0] + 12), type: 'sawtooth',
-        a: .006, d: .16, gain: .055, lp: 2200, bus: 'music', dirt: true});
+        a: .006, d: .16, gain: .055, lp: 2200, bus: 'music'});
     });
 
     if(pos === 27){
@@ -2382,6 +2392,7 @@ const SND = (function(){
     resume: resume, toggle: toggle, on: () => !muted,
     music: music, musicStop: musicStop, musicToggle: musicToggle, musicOn: () => musicOn, duck: duck,
     level: level, volume: () => vol, masterGain: () => (master ? master.gain.value : 0),
+    duckFloor: () => duckFloor,
     repair: repair, state: () => (ctx ? ctx.state : 'none'),
     section: (b) => section(b),
     render: (from, count, at) => {
