@@ -143,6 +143,7 @@ function FOsc(ctx){ FNode.call(this, ctx); this.type = 'sine'; this.frequency = 
 FOsc.prototype = Object.create(FNode.prototype);
 function FSrc(ctx){ FNode.call(this, ctx); this.buffer = null; this.playbackRate = new FParam(1); }
 FSrc.prototype = Object.create(FNode.prototype);
+FOsc.prototype.setPeriodicWave = function(w){ this.periodicWave = w; };
 [FOsc, FSrc].forEach(K => {
   K.prototype.start = function(t){
     this.ctx.starts++;
@@ -150,6 +151,8 @@ FSrc.prototype = Object.create(FNode.prototype);
   };
   K.prototype.stop = function(t){ if (this._v) this._v.stop = typeof t === 'number' ? t : this._v.stop; };
 });
+function FWave(ctx){ FNode.call(this, ctx); this.curve = null; this.oversample = 'none'; }
+FWave.prototype = Object.create(FNode.prototype);
 function FFilter(ctx){ FNode.call(this, ctx); this.type = 'lowpass'; this.frequency = new FParam(350); this.Q = new FParam(1); }
 FFilter.prototype = Object.create(FNode.prototype);
 function FComp(ctx){ FNode.call(this, ctx); this.threshold = new FParam(0); this.knee = new FParam(0); this.ratio = new FParam(1); this.attack = new FParam(0); this.release = new FParam(0); }
@@ -162,6 +165,7 @@ function FakeCtx(){
   this.resumes = 0;
   this.voices = [];
   this.nodes = [];
+  this.waves = [];
   this.destination = new FNode(this);
   FakeCtx.inst = this;
 }
@@ -185,6 +189,16 @@ FakeCtx.prototype.createDynamicsCompressor = function(){ return this.mk(new FCom
 FakeCtx.prototype.createBuffer = function(ch, len){ return { getChannelData: () => new Float32Array(len) }; };
 FakeCtx.prototype.createStereoPanner = function(){ return this.mk(new FPanner(this)); };
 FakeCtx.prototype.createDelay = function(){ const n = new FNode(this); n.delayTime = new FParam(0); return this.mk(n); };
+FakeCtx.prototype.createWaveShaper = function(){ return this.mk(new FWave(this)); };
+FakeCtx.prototype.createPeriodicWave = function(real, imag){
+  const wave = { real: real, imag: imag, duty: 0 };
+  if (imag && imag.length > 1) {
+    const ratio = Math.max(-1, Math.min(1, imag[1] / (2 / Math.PI)));
+    wave.duty = Math.asin(ratio) / Math.PI;
+  }
+  this.waves.push(wave);
+  return wave;
+};
 FakeCtx.prototype.resume = function(){ this.resumes++; this.state = 'running'; return Promise.resolve(); };
 globalThis.__setAudioState = st => { if (FakeCtx.inst) FakeCtx.inst.state = st; };
 
@@ -211,6 +225,7 @@ try{
 globalThis.window = { addEventListener: on('window'), innerWidth: 400, innerHeight: 800, devicePixelRatio: 3, AudioContext: FakeCtx };
 globalThis.__audioStarts = () => (FakeCtx.inst ? FakeCtx.inst.starts : 0);
 globalThis.__audioCtx = () => FakeCtx.inst;
+globalThis.__audioWaves = () => (FakeCtx.inst ? FakeCtx.inst.waves.slice() : []);
 globalThis.__setAudioTime = t => { if (FakeCtx.inst) FakeCtx.inst.currentTime = t; };
 globalThis.localStorage = {
   getItem: k => (store.has(k) ? store.get(k) : null),
@@ -799,7 +814,8 @@ function mixVoices(voices){
     if (!(level > 0)) return;
     const start = typeof v.start === 'number' ? v.start : 0;
     const stop = typeof v.stop === 'number' ? v.stop : start + .6;
-    items.push({ kind: v.kind, level: level, path: path, start: start, stop: Math.max(stop, start + .001) });
+    const f = v.node.frequency ? v.node.frequency.value : null;
+    items.push({ kind: v.kind, level: level, path: path, f: f, start: start, stop: Math.max(stop, start + .001) });
   });
   return items;
 }
@@ -840,14 +856,19 @@ function mixMean(items){
 }
 
 async function mixTest(){
+  const realRandom = Math.random;
+  let seed = 20101;
+  Math.random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const done = v => { Math.random = realRandom; return v; };
   const s = h.SND;
-  if (!s) { failures.push('mix: SND missing'); return null; }
+  if (!s) { failures.push('mix: SND missing'); return done(null); }
   if (!s.on()) s.toggle();
   s.resume();
   s.click();
   mixDrain();
+  const shapersBefore = mixNodes().filter(n => n instanceof FWave).length;
   const m = mixMaster();
-  if (!m) { failures.push('mix: no master gain feeding the limiter'); return null; }
+  if (!m) { failures.push('mix: no master gain feeding the limiter'); return done(null); }
   if (Math.abs(m.master.gain.value - 1) > 1e-9) {
     failures.push('mix: master gain is ' + m.master.gain.value + ', expected 1');
   }
@@ -907,6 +928,42 @@ async function mixTest(){
       '  ' + ('       ' + mixShow(peak.db)).slice(-9) + 'dB' + ('        ' + mixShow(mean.db)).slice(-9) + 'dB');
   });
 
+  const waves = globalThis.__audioWaves();
+  const nearDuty = d => waves.some(w => Math.abs(w.duty - d) < .03);
+  if (!waves.length) failures.push('mix: no duty-cycle pulse wave was built');
+  else {
+    if (!nearDuty(.25)) failures.push('mix: the 25% chip-lead wave is missing');
+    if (!nearDuty(.125)) failures.push('mix: the 12.5% nasal wave is missing');
+  }
+  const chips = mixNodes().filter(n => n instanceof FOsc && n.periodicWave);
+  if (chips.length < 50) failures.push('mix: only ' + chips.length + ' voices used a duty-cycle wave');
+  const shapers = mixNodes().filter(n => n instanceof FWave);
+  const fresh = shapers.length - shapersBefore;
+  if (fresh < 1) failures.push('mix: the music built no dirt stage (' + shapers.length + ' shapers, ' +
+    shapersBefore + ' before the music started)');
+  shapers.forEach(sh => {
+    const curve = sh.curve;
+    if (!curve || curve.length < 64) failures.push('mix: a dirt shaper has no curve');
+    else if (Math.abs(curve[0]) > .95 || Math.abs(curve[curve.length - 1]) > .95) {
+      failures.push('mix: a dirt curve is not normalised');
+    }
+  });
+
+  const leadOf = idx => {
+    mixDrain();
+    s.render(idx, 1, clock + 300);
+    return mixVoices(mixDrain())
+      .filter(x => x.kind === 'tone' && x.f && x.f >= 220 && x.f <= 1400)
+      .map(x => Math.round(x.f))
+      .sort((a, b) => a - b);
+  };
+  const dropA = leadOf(16);
+  const dropB = leadOf(24);
+  if (dropA.length < 8) failures.push('mix: the drop has no upper voices');
+  else if (dropA.join(',') !== dropB.join(',')) {
+    failures.push('mix: bar 16 and bar 24 share a chord but not their upper voices');
+  }
+
   mixDrain();
   s.render(48, 4, clock + 200);
   const secondPass = mixVoices(mixDrain());
@@ -928,6 +985,7 @@ async function mixTest(){
     }
     console.log('mix: section profile: drop +' + lift.toFixed(1) + 'dB over the groove, breakdown ' +
       rest.toFixed(1) + 'dB under it, second pass ' + secondPass.length + ' voices against ' + profile.drop.voices);
+    console.log('mix: drop motif: ' + dropA.length + ' upper voices, identical at bar 24 on the same chord');
   }
 
   const loud = rows.slice().sort((a, b) => b.db - a.db).slice(0, 2).map(r => r.name);
@@ -937,7 +995,7 @@ async function mixTest(){
   const cueItems = mixVoices(mixDrain());
   s.musicToggle();
   if (s.musicOn()) failures.push('mix: music did not stop');
-  if (!cueItems.length) { failures.push('mix: the cue stack made no measurable sound'); return null; }
+  if (!cueItems.length) { failures.push('mix: the cue stack made no measurable sound'); return done(null); }
 
   const cue = mixPeak(cueItems);
   const under = mixSumAt(dropItems, cue.at);
@@ -970,8 +1028,9 @@ async function mixTest(){
   console.log('mix: bed ' + mixShow(bedPeak.db) + 'dB standing, ' + loud.join('+') + ' ' + mixShow(cue.db) +
     'dB over the drop (' + gap.toFixed(1) + 'dB apart), ' + mixShow(whole.db) + 'dB together, ' +
     cueItems.length + ' cue voices against ' + dropItems.length + ' drop voices');
-  return rows.length + ' effects, worst ' + (worst ? worst.name + ' ' + mixShow(worst.db) : 'none') +
-    'dB, bed ' + mixShow(bedPeak.db) + 'dB, stack ' + mixShow(whole.db) + 'dB';
+  return done(rows.length + ' effects, worst ' + (worst ? worst.name + ' ' + mixShow(worst.db) : 'none') +
+    'dB, bed ' + mixShow(bedPeak.db) + 'dB, stack ' + mixShow(whole.db) + 'dB, ' +
+    chips.length + ' chip voices, ' + fresh + ' dirt stage, ' + dropA.length + ' drop upper voices');
 }
 
 async function deedDeckTest() {

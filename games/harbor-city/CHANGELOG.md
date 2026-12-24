@@ -9,6 +9,81 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.22.0] — 2026-12-24
+
+The brief was old Castlevania: more weight, dirty, and super catchy. That is a specific sound with a
+specific cause, so the first move was reading up on it rather than guessing. The NES audio unit is two
+pulse channels, one triangle, one noise and a sample channel, with no filters and no effects; a pulse
+channel's only tonal control is its **duty cycle** — 12.5% is nasal and thin, 25% is the classic chip
+lead, 50% is a hollow square. Konami's composers got weight from the **triangle** bass channel, chords
+from fast arpeggios faking polyphony, and that stuttering sweep from the hardware pitch unit, which
+recomputed per frame and so glides in steps rather than smoothly.
+
+The old track used `type: 'square'` and a filtered sawtooth — Web Audio defaults, not chip voices. That
+was the whole gap. This version builds the real thing and writes a hook for it.
+
+### Added
+
+- **Duty-cycle pulse waves.** `duty(d)` computes a `PeriodicWave` from the pulse Fourier series
+  (`imag[k] = (2/kπ)·sin(kπd)`), cached per duty, and `tone({duty})` uses it — 25% for the lead, 12.5%
+  for stabs and the nasal arpeggio, 50% for the drop's octave. Falls back to a plain square when the
+  browser has no `createPeriodicWave`. 508 voices in one profile run now speak with it.
+- **A lead hook, with an answer.** `HOOK` and `ANSWER` are two rhythmic figures over a bar, played on
+  the 25% pulse on alternate drop bars. Both take their pitches from the chord's own trio
+  (`[root, third, fifth, root+12]`), so the contour stays memorable while the harmony moves under it —
+  the NES way of implying chords from one voice. The last note of each phrase falls through a `curve`,
+  the stair-stepped sweep the hardware produced. The groove and outro carry the hook quietly; the drop
+  plays it full. The second pass inverts its contour and adds a fifth below.
+- **A distorted bass bus.** `dirt(o)` builds a gain → `WaveShaperNode` (tanh, 2.6 drive) → destination
+  chain per bus, so the bass and the drop's saw stab get grit while the leads stay clean and their duty
+  timbre stays legible. Dirt on a dense mix is mush; this is deliberately confined to the bass group.
+  `dropDirt()` prunes a chain when the music bus is swapped, so a restart cannot leave a dead stage.
+- **A triangle bass.** The NES bass channel replaces the filtered sawtooth: 16ths on a root/fifth/octave
+  pattern, a pick click on every note, a hollow octave pulse on the drop, and a sine an octave down
+  clamped at MIDI 33 so it never sinks below what a phone speaker can reproduce.
+- **A 16-note fused arpeggio** in the drop, the chip trick of cycling one voice fast enough that the ear
+  hears a chord.
+
+### Measured
+
+Mean level over four bars, `vol = 1`:
+
+| Section | 0.21.0 | 0.22.0 |
+|---|---|---|
+| groove | −6.6 dB | −7.1 dB |
+| break | −10.8 dB | −12.0 dB |
+| build | −4.3 dB | −5.1 dB |
+| drop | +1.2 dB | +0.9 dB |
+| outro | −8.6 dB | −9.2 dB |
+
+Voice count rose from 433 to 523 in the drop and 221 to 281 in the groove. The drop sits **8.0 dB** over
+the groove and the breakdown 4.9 dB under it; the loudest cues over the drop are 21.1 dB clear. Overall
+level is at parity with 0.21.0 — the weight this time is in the timbres and the low register, not in the
+master, which is what `MUSIC_GAIN` staying at .18 while the arrangement got denser means.
+
+Two routing bugs the bench caught, both worth recording. The dirt bus first connected straight to
+`master`, so every distorted voice **bypassed `musicBus`** — it escaped the volume control and the
+ducking. And each `music()` start makes a new `runBus`, so the dirt chain leaked a dead stage per
+restart; the dirt-stage assertion found it in `all` mode while `mix` alone passed.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `mix` prints an identical table on four runs.
+- **The bench was not actually deterministic.** `roll` and `demolish` randomise their noise delays, so
+  the peak landing in a gap moved a whole dB between runs — earlier "identical on two runs" readings
+  were luck. `mixTest` now seeds `Math.random` with the same LCG the AI recipe uses and restores it on
+  every exit, so the table is reproducible to the digit.
+- Five new assertions, proved by mutation: replacing the duty wave with a plain square trips *no
+  duty-cycle pulse wave was built* and *only 0 voices used a duty-cycle wave*; disabling the dirt path
+  trips *the music built no dirt stage*; drifting bar 24's phrase trips *bar 16 and bar 24 share a chord
+  but not their upper voices*.
+- **Deliberately not asserted:** the hook/answer alternation. Phrase position (`pos % 2`) and chord
+  (`pos % 8`) are locked together here, so no render can vary one and hold the other; a test would prove
+  nothing, and the handover says so instead of pretending.
+- **Nobody has heard this.** The bench measures linear level — it cannot hear a duty cycle, and it
+  cannot model the `WaveShaperNode` at all, so it under-reports the dirty path and says nothing about
+  harmonics or intermodulation. 201 KB of 400.
+
 ## [0.21.0] — 2026-12-24
 
 The music was in the right key and the right mood, and it did the same thing every 32 bars: eight bars
