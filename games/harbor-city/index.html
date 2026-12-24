@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.13.1">
+<meta name="hc-version" content="0.14.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -21,6 +21,7 @@
   --accent-solid:#16624a;--accent-solid-ink:#fff;
   --tile:#fffef9;--tile-2:#f4eddd;--tile-ink:#22303c;--tile-sheen:rgba(255,255,255,.9);--rose:rgba(46,110,74,.24);
   --sea-line:rgba(45,124,92,.34);--rose-2:rgba(46,110,74,.40);
+  --chart:rgba(29,42,60,.06);--sea-glint:rgba(255,255,255,.32);
   --tile-mort:#e9e5d4;--tile-mort-ink:#8d8974;
   --tile-here:#fff6d8;
   --center:#fbfdf7;--center-2:#e8f1e9;--center-3:#d0e0d6;
@@ -43,6 +44,7 @@ html[data-theme="dark"]{
   --accent-solid:#4ec79a;--accent-solid-ink:#06231a;
   --tile:#1d3444;--tile-2:#172936;--tile-ink:#e2edf1;--tile-sheen:rgba(255,255,255,.07);--rose:rgba(78,199,154,.26);
   --sea-line:rgba(78,199,154,.38);--rose-2:rgba(78,199,154,.46);
+  --chart:rgba(126,182,204,.05);--sea-glint:rgba(255,255,255,.13);
   --tile-mort:#253643;--tile-mort-ink:#7d94a1;
   --tile-here:#2b3f34;
   --center:#122a36;--center-2:#0f2430;--center-3:#0a1b24;
@@ -57,7 +59,10 @@ html[data-theme="dark"]{
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
   font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 body{display:flex;justify-content:center;
-  background:radial-gradient(120% 72% at 50% 0%,var(--surface) 0%,var(--paper) 46%,var(--paper-2) 100%) fixed;
+  background:
+    repeating-linear-gradient(0deg,var(--chart) 0 1px,transparent 1px 26px),
+    repeating-linear-gradient(90deg,var(--chart) 0 1px,transparent 1px 26px),
+    radial-gradient(120% 72% at 50% 0%,var(--surface) 0%,var(--paper) 46%,var(--paper-2) 100%) fixed;
   transition:background .3s ease,color .3s ease}
 #app{width:100%;max-width:520px;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:8px;
   padding:calc(env(safe-area-inset-top) + 8px) 5px calc(env(safe-area-inset-bottom) + 8px)}
@@ -114,9 +119,9 @@ body{display:flex;justify-content:center;
 .tile.top>.houses{top:auto;bottom:0}
 .tile.horiz>.houses{top:0;bottom:0;height:auto;width:23%;flex-direction:column}
 .tile.horiz.left>.houses{left:auto;right:0}
-.houses i{width:5px;height:5px;border-radius:1.5px 1.5px 1px 1px;background:#0f9d58;display:block;
-  box-shadow:0 0 0 0.5px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.5)}
-.houses i.hotel{width:10px;background:#e0342c;
+.houses i{width:5px;height:5px;border-radius:1.5px 1.5px 1px 1px;background:linear-gradient(180deg,#2fbf6d,#0f9d58);
+  display:block;box-shadow:0 0 0 0.5px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.5)}
+.houses i.hotel{width:10px;background:linear-gradient(180deg,#f0665c,#e0342c);
   box-shadow:0 0 0 0.5px rgba(255,255,255,.85),inset 0 1px 0 rgba(255,255,255,.45)}
 .houses.pop i{animation:housePop .34s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes housePop{0%{transform:scale(.1)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
@@ -145,6 +150,7 @@ html[data-theme="dark"] .tile.corner>.cico{background:radial-gradient(circle at 
 #tokens{position:absolute;inset:0;pointer-events:none;z-index:4}
 .tok{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;border-radius:50%;
   background:var(--surface);line-height:1;transform:translate(0,0);
+  box-shadow:0 2px 5px rgba(16,32,48,.32),inset 0 0 0 1px rgba(255,255,255,.55);
   transition:transform .17s cubic-bezier(.34,1.35,.64,1);will-change:transform}
 .tok.active{box-shadow:0 0 0 2px #f5c33b,0 2px 7px rgba(16,32,64,.5)!important;z-index:3}
 #center:before{content:'';position:absolute;left:6%;right:6%;top:4%;bottom:12%;pointer-events:none;z-index:1;
@@ -168,12 +174,17 @@ html[data-theme="dark"] .tile.corner>.cico{background:radial-gradient(circle at 
   background:
     radial-gradient(58% 104% at 50% 4%,var(--sea-line) 0 34%,transparent 36%) 0 9px/17px 9px repeat-x,
     radial-gradient(58% 104% at 50% 4%,var(--sea-line) 0 34%,transparent 36%) 9px 17px/17px 9px repeat-x,
-    linear-gradient(180deg,transparent 0%,var(--sea-wash) 34%,var(--sea-line) 100%)}
+    linear-gradient(115deg,transparent 42%,var(--sea-glint) 50%,transparent 58%) -60px 0/120px 100% repeat-x,
+    linear-gradient(180deg,transparent 0%,var(--sea-wash) 34%,var(--sea-line) 100%);
+  animation:tide 11s linear infinite}
+@keyframes tide{from{background-position:0 9px,9px 17px,-120px 0,0 0}
+  to{background-position:34px 9px,43px 17px,0 0,0 0}}
 .hc-medal{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:.35em;margin-top:1%}
 .hc-badge{width:clamp(24px,7vw,38px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;
   background:radial-gradient(circle at 34% 26%,var(--surface),var(--center-2));
   box-shadow:0 0 0 2px var(--brass-2),0 2px 9px rgba(20,50,36,.22),inset 0 0 0 1px rgba(255,255,255,.9);
-  font-size:clamp(12px,3.8vw,19px);line-height:1}
+  font-size:clamp(12px,3.8vw,19px);line-height:1;animation:buoy 3.6s ease-in-out infinite}
+@keyframes buoy{0%,100%{transform:translateY(0) rotate(-2.5deg)}50%{transform:translateY(-2px) rotate(2.5deg)}}
 .hc-name{font-size:clamp(18px,8.2vw,38px);line-height:.96;font-weight:900;letter-spacing:-.015em;
   color:var(--ink);text-shadow:0 1px 0 var(--emboss),0 3px 9px rgba(18,55,77,.18)}
 .hc-sub{font-size:clamp(5px,1.9vw,8.5px);letter-spacing:.42em;text-transform:uppercase;
@@ -184,11 +195,15 @@ html[data-theme="dark"] .tile.corner>.cico{background:radial-gradient(circle at 
   background:var(--glass);box-shadow:0 2px 8px rgba(20,40,70,.10)}
 #dice.live{animation:glow 1.5s ease-in-out infinite}
 @keyframes glow{0%,100%{box-shadow:0 0 0 3px rgba(224,52,44,.28)}50%{box-shadow:0 0 0 6px rgba(224,52,44,.46)}}
-.die{width:clamp(25px,7.8vw,34px);aspect-ratio:1;border-radius:9px;background:linear-gradient(160deg,#fff,#f2eee2);
-  border:1px solid #e2dcc7;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
-  gap:2px;padding:clamp(3px,1vw,5px);box-shadow:0 3px 7px rgba(20,40,70,.20),inset 0 1px 0 #fff}
+.die{width:clamp(25px,7.8vw,34px);aspect-ratio:1;border-radius:9px;
+  background:radial-gradient(circle at 30% 22%,#fffdf5,transparent 58%),
+    linear-gradient(160deg,#fff,#f2eee2);
+  border:1px solid #ddd5bc;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+  gap:2px;padding:clamp(3px,1vw,5px);
+  box-shadow:0 3px 7px rgba(20,40,70,.20),0 0 0 1px var(--brass-2),inset 0 1px 0 #fff,inset 0 -2px 4px rgba(141,106,37,.16)}
 .die i{display:block;border-radius:50%;background:transparent}
-.die i.on{background:#25303d;box-shadow:inset 0 -1px 1px rgba(255,255,255,.25)}
+.die i.on{background:radial-gradient(circle at 36% 30%,#4d6172,#22303d 68%);
+  box-shadow:inset 0 1.5px 2.5px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.65)}
 .die.rolling{animation:roll .3s linear infinite}
 @keyframes roll{0%{transform:rotate(-9deg) scale(.97)}50%{transform:rotate(9deg) scale(1.05)}100%{transform:rotate(-9deg) scale(.97)}}
 #status{position:relative;z-index:2;font-size:clamp(8.6px,2.5vw,11px);color:var(--sea);font-weight:800;
@@ -481,14 +496,15 @@ html.calm #dice.live,html.calm .die.rolling,html.calm .act.primary.pulse,
 html.calm #fxSiren.on,html.calm .tile.pulse,html.calm .pchip.active,
 html.calm .pchip.gain,html.calm .pchip.loss,html.calm .die.landed,
 html.calm .fxCard,html.calm .fxCardInner,html.calm .fxCardIcon,
-html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .houses.pop i{animation:none}
+html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .houses.pop i,
+html.calm .hc-water,html.calm .hc-badge{animation:none}
 html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,.tile.pulse,.pchip.active,
   .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
-  #sheet,.card-sheet,.banner,.houses.pop i{animation:none}
+  #sheet,.card-sheet,.banner,.houses.pop i,.hc-water,.hc-badge{animation:none}
   .fxCard,.fxCardInner{opacity:1;transform:none}
   .fxDeed,.fxDeed .fd-acts{animation:none}
   .houses.pop i{transform:none}
