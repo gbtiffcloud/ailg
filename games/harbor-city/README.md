@@ -29,7 +29,9 @@ to Harbor City.
   octave down, and an outro, with the bar before the drop left empty. The second time through, the call
   and the answer swap and the drop gains a harmony line. Its voices are built the way a Famicom built
   them — pulse waves at 12.5%, 25% and 50% duty, a triangle bass, noise percussion — with a distorted
-  bass and a hook that repeats rather than wanders.
+  bass and a hook that repeats rather than wanders. Around the melody sit the harbour itself: a ship's
+  bell where the drop lands, a foghorn under the breakdown and at the sign-off, a sonar ping with the
+  delay send on it, two gull cries in the quiet and a surf wash under the build.
 - The match saves automatically at the start of each turn, and can be parked in any of three
   manual save slots (see [Saves](#saves)).
 
@@ -231,7 +233,8 @@ centroid of 12,490 Hz with partials out to 47.5 kHz; it now reads 2,416 Hz and 5
 The audio benches also hold the production techniques in place: `mix` fails if the build stops opening a
 filter (a start at or under 500 Hz arriving over 12 kHz), if the bar before the drop stops being a hole
 under bar 13 by 3 dB, if bar 19 stops voicing its chord extension (the ninth the phrase resolves to), or
-if either mix slider leaks into the other bus. `dance` fails if the 16th hats lose their swing (under 3
+if either mix slider leaks into the other bus, or if the harbour goes quiet — a foghorn missing under the
+breakdown, no bell where the drop lands, no ping in the groove, no gulls in the quiet. `dance` fails if the 16th hats lose their swing (under 3
 ms off the grid).
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,

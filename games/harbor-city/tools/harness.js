@@ -1145,6 +1145,34 @@ async function mixTest(){
     failures.push('mix: bar 19 never voices the chord extension — the phrase has no ninth to resolve to');
   }
 
+  const nautAt = (idx, off) => {
+    mixDrain();
+    s.render(idx, 1, clock + off);
+    return mixDrain().filter(v => v.node && v.node._naut).map(v => v.node._naut);
+  };
+  const nautBreak = nautAt(8, 800);
+  const nautMid = nautAt(9, 850);
+  const nautDrop = nautAt(16, 900);
+  const nautOutro = nautAt(28, 1000);
+  const nautGroove = nautAt(3, 1100);
+  if (nautBreak.indexOf('foghorn') < 0) {
+    failures.push('mix: the breakdown has no foghorn under the hook — the harbour is silent');
+  }
+  if (nautDrop.indexOf('bell') < 0) {
+    failures.push('mix: the drop lands with no ship bell');
+  }
+  if (nautOutro.indexOf('foghorn') < 0) {
+    failures.push('mix: the outro never signs off with the horn');
+  }
+  if (nautGroove.indexOf('ping') < 0) {
+    failures.push('mix: the groove has no sonar ping anywhere in the loop');
+  }
+  if (nautMid.indexOf('gull') < 0) {
+    failures.push('mix: nothing gulls over the breakdown');
+  }
+  console.log('mix: nautical accents  break ' + (nautBreak.concat(nautMid).join(',') || 'none') +
+    ' | drop ' + (nautDrop.join(',') || 'none') + ' | outro ' + (nautOutro.join(',') || 'none'));
+
   const loud = rows.slice().sort((a, b) => b.db - a.db).slice(0, 2).map(r => r.name);
   if (dropPeak) globalThis.__setAudioTime(dropPeak.at);
   mixDrain();
