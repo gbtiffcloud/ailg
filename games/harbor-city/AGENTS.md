@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.25.1** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.26.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -248,6 +248,23 @@ invisible to it and rests on the ear. It reads a bar signature by **role and gri
 with the same hits at different pitches or velocities are "the same bar". And it says nothing about
 whether the result is any good — 20 distinct bars could be 20 bad ones.
 
+### The mixer
+
+Two sliders under **Menu → Mix** set music and effects levels independently (`hc.musicVol`, `hc.fxVol`,
+both 0-1, default 1 = the mix every bench measures). The routing that makes them work:
+
+    music voices -> runBus -> musicBus (MUSIC_GAIN x vol x musicVol) -> musicFilter -> master
+    effect voices -> fxBus (fxVol) ---------------------------------------> master -> limiter
+
+Both are gain nodes *ahead of* the notes. Multiplying at note-creation time would only take effect on
+the next note, and the scheduler runs 3.2 s of lookahead, so a slider would lag by seconds. `duck()`
+reads `musicLevel()` so pumping follows the music slider, and `mix` asserts the separation every run:
+Music at 50% leaves the bed at 50% and the effects at 100%, Effects at 50% leaves a cue at 50% and the
+music at 100%.
+
+`SND.level()` and the 60/100/135% cycle still exist in the API and are still tested by `sound`; they are
+no longer surfaced in the menu, because two sliders subsume them.
+
 ### The timbre bench (brightness)
 
 `node tools/harness.js timbre` answers "why does it sound twangy", which level and rhythm cannot:
@@ -292,6 +309,22 @@ receives the chord, the next chord and the bar index:
   `PHRASES = [HOOK, ANSWER, PUSH, ANSWER]` in the drop. That is what took the pass from 13 distinct bars
   to 20. The drum helpers also tag their voices with a `_role` for the dance bench; nothing at runtime
   reads it.
+- **Harmony carries extensions and borrowed chords.** Every `PROG` entry has an `e` — an extension tone
+  the melody can resolve to: Am9, Fmaj7, Cadd9, Gadd9, Dm(add9), and an **E7♭9** cadence (the
+  harmonic-minor dominant with a flat ninth). Bar 7's `w` array is a **D major** — the Dorian IV — used
+  on the second pass, which is modal interchange, not a new chord from the key. `toneMap` picks between
+  `v` and `w` per pass, so nothing else in `bar()` needs to know.
+- **Filter automation is the build.** `musicBus` feeds a lowpass (`musicFilter`) before the master, and
+  the build opens it `420 → 700 → 1400 → 3200 → 15000 Hz`, one exponential ramp per bar, reset to 20 kHz
+  in every other section. This is the tension mechanism from the arrangement literature rather than a
+  volume rise. `mix` asserts the automation exists (a start at or under 500 Hz and an arrival at or over
+  12 kHz) because the bench models gains, not filters.
+- **The bar before the drop is empty.** Bar 15 keeps only a rising noise sweep and a last-beat zap — no
+  kick, no bass past the second beat, no stabs, no arp. It measures 13.3 dB under bar 13 and the drop
+  lands into that hole. `mix` fails if the gap closes below 3 dB.
+- **Swing, in sixteenths.** `hats16` delays the off-16ths by `.07` of a 16th, which is 7.6 ms at
+  138 BPM. The unit is the *sixteenth*, not the beat: `.018` reads as a plausible constant but measures
+  2 ms and is inaudible. `dance` reads the actual offsets and fails under 3 ms.
 - **The drop has an arc.** `arc = pos < 20 ? 0 : pos < 24 ? 1 : 2`. Bars 16-19 are the full band; bars
   20-23 halve the kick and put the hats on the 8ths with a 16th shaker, which is what makes 24-27 land
   when four-on-the-floor and the crash come back. Since the mix bench now renders all twelve bars, that
@@ -305,6 +338,10 @@ receives the chord, the next chord and the bar index:
   stabs used to sit an octave higher at 1760 Hz, which is where the twang was loudest. `tone({duty})` uses it and falls back to `type:'square'` when the browser has no
   `createPeriodicWave`. This is the single biggest difference from a plain oscillator and the reason the
   lead cuts through.
+- **Motif development.** Beyond the three phrases: the drop's fourth bar of each phrase resolves its
+  last two notes to the chord's ninth rather than the root (`ninth = drop && pos % 4 === 3`), and the
+  second pass **sequences** the drop's final phrase up a whole tone (`seq`). `mix` renders bar 19 and
+  fails if no voice sounds the chord's extension.
 - **The hook.** `HOOK`, `ANSWER` and `PUSH` are three rhythmic phrases over a bar, played on the 25%
   pulse with no distortion: `HOOK` is the call, `ANSWER` the response, `PUSH` a syncopated variant that
   anticipates the next bar. The drop takes them in that rotation; the groove and outro still alternate

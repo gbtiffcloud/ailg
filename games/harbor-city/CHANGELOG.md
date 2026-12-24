@@ -9,6 +9,83 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.26.0] — 2026-12-24
+
+Two things: separate level control for music and effects, and a music rebuild done from the literature
+rather than from taste. Both were researched first — the production sources are the EDM arrangement
+guides on filter-automation tension and pre-drop silence, sidechain literature, and modal-interchange
+and motif-development references — and everything below is a technique those sources name, applied to
+what this synth can actually do.
+
+### The mixer
+
+Until now there was one volume control, a three-step cycle (60 / 100 / 135%), and it scaled the whole
+game. Music and effects now have their own continuous sliders under **Menu → Mix**, persisted as
+`hc.musicVol` and `hc.fxVol`.
+
+The routing changed to support it. Effects used to connect straight to the master gain; they now go
+through an `fxBus` whose gain is `fxVol`. Music already had `musicBus`, whose gain is now
+`MUSIC_GAIN × vol × musicVol`. Both are gain nodes *in front of* the notes rather than multipliers
+applied when a note is created, which is what makes a slider move an already-scheduled three seconds of
+lookahead instead of waiting for the next bar.
+
+`mix` proves the separation every run: Music at 50% leaves the bed at 50% and the effects at 100%;
+Effects at 50% leaves a cue at 50% and the music at 100%. The three-step `SND.level()` cycle still
+exists in the API and still works, it is just no longer the only way to set a level, and it no longer
+has a button.
+
+### The music
+
+**Harmony.** The progression was eight triads and one seventh. It is now voiced with extensions and two
+borrowed chords, and every chord carries an explicit extension tone (`e`) that the melody can resolve to:
+
+| Bar | Chord | Before | Now |
+|---|---|---|---|
+| 1, 5 | Am | Am7 | **Am9** (B) |
+| 2, 6 | F | F (no 7th) | **Fmaj7** (E) + 9th (G) |
+| 3 | C/G | C/G | **Cadd9** (D) |
+| 4 | G | G | **Gadd9** (A) |
+| 7 | Dm/A | Dm | **Dm(add9)** (E), and on the second pass a **D major** — the Dorian IV, modal interchange |
+| 8 | E | E | **E7♭9** (D, F) — the harmonic-minor dominant with a flat ninth, the strongest cadence in the key |
+
+**Motif development.** `PUSH` already joined `HOOK` and `ANSWER`. Two more transformations are in: the
+drop's fourth bar of each phrase now resolves its last two notes to the chord's **ninth** instead of the
+root, and the second arrangement pass **sequences** the drop's final phrase up a whole tone. Repetition,
+inversion, sequence and colour — the standard toolkit, with a guard on the ninth.
+
+**Filter automation, which is the tension mechanism in the literature.** `musicBus` now feeds a lowpass
+before the master. Through the build it opens `420 → 700 → 1400 → 3200 → 15000 Hz`, one ramp per bar — the
+arrangement's whole build is now a filter opening rather than a volume rising.
+
+**Pre-drop silence.** Bar 15 used to be a slightly thinner version of bar 14. It is now empty except for
+a rising noise sweep and a zap on the last beat: no kick, no bass after the second beat, no stabs, no
+arpeggio. Bar 15 measures **13.3 dB** under bar 13, and the drop lands into that hole.
+
+**Swing.** The 16th hats sit **7.6 ms** late on the off-16ths (7% of a 16th), against a straight kick.
+Note for anyone tuning it: the offset is in units of a *sixteenth*, not a beat — the first attempt wrote
+`.018`, which measured 2.0 ms and was inaudible. The bench caught it because it reads the offsets rather
+than trusting the constant.
+
+### New guards, each proved by putting the fault back
+
+- Music slider also scaling the effects → `the Music slider moved the effects (50%)`
+- No filter automation → `the build does not open a filter — 0 low starts and 1 high arrivals`
+- Bar 15 restored to a full bar → `the bar before the drop is only 1.2dB under the one before it`
+- Swing removed → `the 16th hats sit 0.0ms off the grid, needs 3ms of swing`
+- Ninth resolution removed → `bar 19 never voices the chord extension`
+
+### Verification
+
+- `node tools/check.mjs` — static checks pass, 210 KB of 400, version 0.26.0 matches the changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — `ALL SIMULATIONS PASSED`, twice.
+- `mix` at defaults is unchanged where it should be: bed −2.2 dB, cue gap 22.7 dB, drop 5.5 dB of gain
+  reduction at 31% duty, groove 1.7 dB at 8%. `timbre` unchanged: highest note 933 Hz, 5 harmonics,
+  centroid 2416 Hz. `dance` reads **19** distinct bars of 32, one fewer than 0.25.0 because bar 15 is now
+  deliberately empty.
+
+One honest limit: the bench models gain, not filters or ducking, so the build's filter sweep and the
+smoothed slider ramps are asserted by their automation events, not by their measured level.
+
 ## [0.25.1] — 2026-12-24
 
 The high notes sounded twangy. Measured, they were: the brightest voice in the arrangement had a
