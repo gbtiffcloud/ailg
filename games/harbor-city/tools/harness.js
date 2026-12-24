@@ -2021,7 +2021,20 @@ async function lookTest() {
   const house = (sheet.match(/\.houses i\{[\s\S]*?\}/) || [''])[0];
   if (!/width:5px/.test(house)) failures.push('look: house markers shrank below 5px');
 
-  return defined.size + ' tokens on both looks, board moulding, tile sheen, compass ring, brass crests';
+  const infinite = (sheet.match(/animation\s*:\s*([\w-]+)[^;}]*infinite/g) || []).map(d => d.replace(/animation\s*:\s*/, '').split(/\s+/)[0]);
+  const painted = [];
+  infinite.forEach(name => {
+    const block = (sheet.match(new RegExp('@keyframes\\s+' + name + '\\s*\\{([\\s\\S]*?)\\}\\s*\\}')) || [])[1];
+    if (!block) { failures.push('look: the infinite animation ' + name + ' has no keyframes'); return; }
+    const props = new Set((block.match(/[{;]\s*([a-z-]+)\s*:/g) || []).map(p => p.replace(/[{;:]\s*/g, '')));
+    props.forEach(prop => { if (prop !== 'opacity' && prop !== 'transform') painted.push(name + ' animates ' + prop); });
+  });
+  if (painted.length) {
+    failures.push('look: infinite animation repaints every frame instead of compositing: ' + painted.join(', '));
+  }
+
+  return defined.size + ' tokens on both looks, board moulding, tile sheen, compass ring, brass crests, ' +
+    infinite.length + ' infinite animations all compositor-only';
 }
 
 async function housesTest() {

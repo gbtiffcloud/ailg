@@ -319,10 +319,12 @@ here-ring left behind on the old square, chips that keep stale cash, or an actio
 Proved by mutation: dropping the chip memo prints `a single token step rebuilds 1 innerHTML block(s)`;
 moving the geometry read back after the writes prints `a single token step forces 1 layout flush(es)`.
 
-What it cannot see: paint and compositing. Three of the five infinite keyframe animations in the sheet
-animate `box-shadow` (`#dice.live`, `.act.primary.pulse`, `.pchip.active`), and `#dice` also carries a
-`backdrop-filter`, so they repaint continuously while a player is deciding — none of that shows up in this
-stub, and none of it can be measured without a browser.
+What it cannot see: paint and compositing. 0.30.0 took the parts of that it could still assert safely — every
+`animation:` declared `infinite` must now animate only `opacity` or `transform`, and `look` fails if one
+animates `box-shadow` again. The three forever-pulsing indicators (`#dice.live`, `.act.primary.pulse`,
+`.pchip.active`) are opacity pulses on pseudo-elements as a result. What remains unmeasured is one-shot
+paint: a landing's `filter:brightness`, the cash chip's ring, the `backdrop-filter` on the dice tray, and the
+`.tile` box-shadow transitions on the two squares a step touches.
 
 ### The perf bench (cost)
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.29.0">
+<meta name="hc-version" content="0.30.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -199,8 +199,9 @@ html[data-theme="dark"] .tile.corner>.cico{background:
   background:var(--glass);box-shadow:0 4px 12px rgba(20,40,70,.16),inset 0 1px 0 rgba(255,255,255,.32),
     inset 0 0 0 1px rgba(255,255,255,.22);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#dice.live{animation:glow 1.5s ease-in-out infinite}
-@keyframes glow{0%,100%{box-shadow:0 0 0 3px rgba(224,52,44,.28)}50%{box-shadow:0 0 0 6px rgba(224,52,44,.46)}}
+#dice.live:after{content:'';position:absolute;inset:-3px;border-radius:17px;pointer-events:none;
+  box-shadow:0 0 0 5px rgba(224,52,44,.42);animation:glowRing 1.5s ease-in-out infinite;will-change:opacity}
+@keyframes glowRing{0%,100%{opacity:.5}50%{opacity:1}}
 .die{position:relative;width:clamp(28px,8.6vw,38px);aspect-ratio:1;border-radius:9px;background:linear-gradient(160deg,#fff,#f4f0e4);
   border:1px solid #e2dcc7;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
   gap:2px;padding:clamp(3px,1vw,5px);
@@ -219,7 +220,7 @@ html[data-theme="dark"] .tile.corner>.cico{background:
   text-shadow:0 1px 0 var(--emboss)}
 #players{display:flex;gap:6px;overflow-x:auto;flex:0 0 auto;padding:2px 1px 3px;scrollbar-width:none}
 #players::-webkit-scrollbar{display:none}
-.pchip{flex:0 0 auto;border-radius:15px;padding:6px 10px 6px 7px;background:var(--surface);display:flex;
+.pchip{position:relative;flex:0 0 auto;border-radius:15px;padding:6px 10px 6px 7px;background:var(--surface);display:flex;
   align-items:center;gap:7px;box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);border:2px solid transparent;
   transition:border-color .2s,box-shadow .2s,transform .2s}
 .pchip.active{border-color:var(--pc);box-shadow:var(--sh-2)}
@@ -233,16 +234,17 @@ html[data-theme="dark"] .tile.corner>.cico{background:
 .pchip .cash{color:var(--gain);font-weight:900;font-size:12.5px;white-space:nowrap}
 .pchip .sub{color:var(--ink-3);font-size:11px;font-weight:700;white-space:nowrap}
 #actionbar{display:flex;gap:7px;flex-wrap:wrap;flex:0 0 auto;align-items:stretch}
-.act{flex:1 1 0;min-height:52px;padding:0 10px;border-radius:15px;border:0;background:var(--surface);
+.act{position:relative;flex:1 1 0;min-height:52px;padding:0 10px;border-radius:15px;border:0;background:var(--surface);
   color:var(--ink);font-size:14.5px;font-weight:900;font-family:inherit;box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);
   display:flex;align-items:center;justify-content:center;gap:7px;
   transition:transform .12s ease,box-shadow .2s ease,background .2s ease}
 .act:active{transform:scale(.98);box-shadow:var(--sh-1),inset 0 2px 4px rgba(18,42,60,.14)}
 .act.primary{background:linear-gradient(180deg,#ea4a3d,#b4231a);color:#fff;
   box-shadow:0 2px 0 #8f1b13,0 8px 18px rgba(176,36,27,.42),inset 0 1px 0 rgba(255,255,255,.30)}
-.act.primary.pulse{animation:pulse 1.7s ease-in-out infinite}
-@keyframes pulse{0%,100%{box-shadow:0 2px 0 #8f1b13,0 8px 18px rgba(176,36,27,.38),inset 0 1px 0 rgba(255,255,255,.30)}
-  50%{box-shadow:0 2px 0 #8f1b13,0 8px 26px rgba(176,36,27,.66),inset 0 1px 0 rgba(255,255,255,.30)}}
+.act.primary.pulse:after{content:'';position:absolute;inset:0;border-radius:15px;pointer-events:none;
+  box-shadow:0 0 0 2px rgba(234,74,61,.5),0 9px 24px rgba(176,36,27,.6);
+  animation:btnPulse 1.7s ease-in-out infinite;will-change:opacity}
+@keyframes btnPulse{0%,100%{opacity:.4}50%{opacity:1}}
 .act.green{background:linear-gradient(180deg,#3fcf8e,#0f8f57);color:#fff;
   box-shadow:0 7px 18px rgba(15,143,87,.32),inset 0 1px 0 rgba(255,255,255,.26)}
 html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14603f)}
@@ -442,9 +444,10 @@ html[data-theme="dark"] .fxDicePanel{background:rgba(21,42,55,.98);border-color:
   will-change:transform,opacity}
 .tile.pulse{animation:tilePulse 1s ease-out}
 @keyframes tilePulse{0%{filter:brightness(1)}25%{filter:brightness(1.8) saturate(1.7)}100%{filter:brightness(1)}}
-.pchip.active{animation:chipGlow 2.2s ease-in-out infinite}
-@keyframes chipGlow{0%,100%{box-shadow:var(--sh-2)}
-  50%{box-shadow:0 6px 24px rgba(20,40,70,.34),0 0 0 4px rgba(200,148,60,.6)}}
+.pchip.active:after{content:'';position:absolute;inset:-2px;border-radius:17px;pointer-events:none;
+  box-shadow:0 0 0 3px rgba(200,148,60,.55),0 6px 20px rgba(20,40,70,.30);
+  animation:chipPulse 2.2s ease-in-out infinite;will-change:opacity}
+@keyframes chipPulse{0%,100%{opacity:.35}50%{opacity:1}}
 .pchip.gain{animation:chipGain 1.15s ease-out}
 @keyframes chipGain{0%{transform:scale(1)}28%{transform:scale(1.14);box-shadow:0 0 0 4px rgba(34,165,91,.6)}
   100%{transform:scale(1)}}
@@ -534,6 +537,7 @@ html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .banner .box,
 html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
+html.calm #dice.live:after,html.calm .act.primary.pulse:after,html.calm .pchip.active:after{display:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,.tile.pulse,.pchip.active,
   .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
@@ -541,6 +545,7 @@ html.calm .houses.pop i{transform:none}
   .fxCard,.fxCardInner{opacity:1;transform:none}
   .fxDeed,.fxDeed .fd-acts{animation:none}
   .houses.pop i{transform:none}
+  #dice.live:after,.act.primary.pulse:after,.pchip.active:after{display:none}
 }
 </style>
 </head>
