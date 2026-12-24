@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.17.1">
+<meta name="hc-version" content="0.18.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -2567,32 +2567,41 @@ function fxJailCar(p){
   const a = fxPoint(p.id);
   const b = fxTilePoint(10);
   if(!a || !b) return;
-  const w = (window && window.innerWidth) || 380;
   SND.siren();
   fxSiren();
-  fxSpeedLines(a, b);
   fxFlash('#3a7bfd', .2);
+  const mid = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 70 };
   const inner = tokenInners[p.id];
   if(inner && typeof inner.animate === 'function'){
     inner.animate([
-      { transform: 'translateY(0) scale(1) rotate(0deg)' },
-      { transform: 'translateY(-30%) scale(1.75) rotate(-16deg)', offset: .45 },
-      { transform: 'translateY(0) scale(1) rotate(0deg)' }
-    ], { duration: Math.round(420 * FXT), easing: 'cubic-bezier(.3,1.4,.4,1)' });
+      { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1, offset: .3 },
+      { transform: 'translateY(-18%) scale(1.55) rotate(-12deg)', opacity: 1, offset: .6 },
+      { transform: 'translateY(0) scale(.1) rotate(0deg)', opacity: 0 }
+    ], { duration: Math.round(430 * FXT), delay: Math.round(230 * FXD), easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
   }
   const car = fxSpawn('fxEmoji', '🚔');
   if(car){
     car.style.fontSize = '56px';
     fxDone(car, car.animate([
-      { transform: 'translate(-90px,' + (a.y + 4) + 'px) scale(.5) rotate(-10deg)', opacity: 0 },
-      { transform: 'translate(' + (a.x * .3) + 'px,' + (a.y - 8) + 'px) scale(1.15) rotate(-5deg)', opacity: 1, offset: .2 },
-      { transform: 'translate(' + (a.x - 30) + 'px,' + (a.y + 3) + 'px) scale(1.45) rotate(3deg)', opacity: 1, offset: .46 },
-      { transform: 'translate(' + (a.x - 14) + 'px,' + (a.y - 7) + 'px) scale(1.3) rotate(-4deg)', opacity: 1, offset: .55 },
-      { transform: 'translate(' + ((a.x + b.x) / 2) + 'px,' + (Math.min(a.y, b.y) - 96) + 'px) scale(1.5) rotate(-12deg)', opacity: 1, offset: .72 },
-      { transform: 'translate(' + (b.x + 24) + 'px,' + (b.y - 58) + 'px) scale(1.35) rotate(9deg)', opacity: 1, offset: .86 },
-      { transform: 'translate(' + (w + 110) + 'px,' + (b.y + 30) + 'px) scale(.75) rotate(16deg)', opacity: 0 }
-    ], { duration: Math.round(1250 * FXT), easing: 'cubic-bezier(.34,.02,.24,1)', fill: 'both' }));
+      { transform: 'translate(-90px,' + (a.y + 2) + 'px) scale(.55) rotate(0deg)', opacity: 0 },
+      { transform: 'translate(' + (a.x - 80) + 'px,' + (a.y + 4) + 'px) scale(1.2) rotate(-2deg)', opacity: 1, offset: .14 },
+      { transform: 'translate(' + (a.x - 22) + 'px,' + (a.y + 4) + 'px) scale(1.32) rotate(4deg)', opacity: 1, offset: .2 },
+      { transform: 'translate(' + (a.x - 4) + 'px,' + (a.y + 2) + 'px) scale(1.28) rotate(-1deg)', opacity: 1, offset: .27 },
+      { transform: 'translate(' + (a.x - 4) + 'px,' + (a.y + 2) + 'px) scale(1.28) rotate(-1deg)', opacity: 1, offset: .33 },
+      { transform: 'translate(' + mid.x + 'px,' + mid.y + 'px) scale(1.38) rotate(6deg)', opacity: 1, offset: .55 },
+      { transform: 'translate(' + (b.x - 20) + 'px,' + (b.y - 10) + 'px) scale(1.34) rotate(-4deg)', opacity: 1, offset: .78 },
+      { transform: 'translate(' + (b.x - 2) + 'px,' + (b.y + 2) + 'px) scale(1.22) rotate(0deg)', opacity: 1, offset: .85 },
+      { transform: 'translate(' + (b.x + 130) + 'px,' + (b.y + 80) + 'px) scale(.9) rotate(9deg)', opacity: 0 }
+    ], { duration: Math.round(1380 * FXT), easing: 'cubic-bezier(.42,.06,.3,1)', fill: 'both' }));
   }
+  setTimeout(() => { fxSpeedLines(a, b); }, Math.round(430 * FXD));
+  setTimeout(() => {
+    fxRing(a, '#3a7bfd', 44, 540);
+    fxStamp(a.x, a.y - 44, 'STOP', '#3a7bfd');
+    fxShake(7);
+  }, Math.round(250 * FXD));
+  setTimeout(() => { const pt = fxPoint(p.id); fxCuffs(pt || a); fxShake(9); }, Math.round(380 * FXD));
   const dust = fxSpawn('fxEmoji', '💨');
   if(dust){
     dust.style.fontSize = '40px';
@@ -2600,9 +2609,17 @@ function fxJailCar(p){
       { transform: 'translate(' + (a.x - 46) + 'px,' + (a.y + 16) + 'px) translate(-50%,-50%) scale(.2)', opacity: 0 },
       { transform: 'translate(' + (a.x - 56) + 'px,' + (a.y + 12) + 'px) translate(-50%,-50%) scale(1.5)', opacity: 1, offset: .3 },
       { transform: 'translate(' + (a.x - 110) + 'px,' + (a.y + 2) + 'px) translate(-50%,-50%) scale(1.9)', opacity: 0 }
-    ], { duration: Math.round(700 * FXT), delay: Math.round(560 * FXD), easing: 'ease-out', fill: 'both' }));
+    ], { duration: Math.round(700 * FXT), delay: Math.round(430 * FXD), easing: 'ease-out', fill: 'both' }));
   }
-  setTimeout(() => { const pt = fxPoint(p.id); fxCuffs(pt || a); fxShake(7); }, Math.round(700 * FXD));
+  const drop = fxSpawn('fxEmoji', '💨');
+  if(drop){
+    drop.style.fontSize = '36px';
+    fxDone(drop, drop.animate([
+      { transform: 'translate(' + (b.x + 10) + 'px,' + (b.y - 4) + 'px) translate(-50%,-50%) scale(.2)', opacity: 0 },
+      { transform: 'translate(' + (b.x - 6) + 'px,' + (b.y - 10) + 'px) translate(-50%,-50%) scale(1.4)', opacity: 1, offset: .35 },
+      { transform: 'translate(' + (b.x - 50) + 'px,' + (b.y - 2) + 'px) translate(-50%,-50%) scale(1.8)', opacity: 0 }
+    ], { duration: Math.round(620 * FXT), delay: Math.round(1130 * FXD), easing: 'ease-out', fill: 'both' }));
+  }
 }
 
 function fxJailLand(){
