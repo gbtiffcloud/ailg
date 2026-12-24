@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.21.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.22.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -132,11 +132,11 @@ Baseline at 0.21.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
 
 | Reading | Value |
 |---|---|
-| Music bed standing | +0.1 dB |
+| Music bed standing | +0.1 dB (duty pulses, 508 chip voices, 1 dirt stage) |
 | Quietest cues | `click` +0.7, `siren` +2.3, `turnChime` +2.6, `whoosh` +2.9 |
 | Mid cues | `paper` +7.3, `lose` +8.1, `boing` +9.3 |
 | Loud cues | `land` +14.6, `cash` +15.5, `build` +15.9, `clang` +18.5, `win` +19.6, `slam` +20.4 |
-| `slam`+`win` over the drop | +25.6, 21.3 dB above the bed |
+| `slam`+`win` over the drop | +25.6, 21.1 dB above the bed |
 | Post-limiter output | −3.8 to −2.8 dBFS, never above −2.8 |
 
 Section profile, time-weighted mean level of four bars each — this is what "heavier" and "breakdown"
@@ -144,20 +144,27 @@ mean numerically:
 
 | Section | Bars | Voices | Peak | Mean |
 |---|---|---|---|---|
-| groove | 0-7 | 221 | +0.1 dB | −6.6 dB |
-| break | 8-11 | 83 | +1.7 dB | −10.8 dB |
-| build | 12-15 | 183 | +2.4 dB | −4.3 dB |
-| drop | 16-27 | 369 | +8.3 dB | +1.2 dB |
-| outro | 28-31 | 187 | −1.7 dB | −8.6 dB |
+| groove | 0-7 | 281 | +0.1 dB | −7.1 dB |
+| break | 8-11 | 99 | +1.1 dB | −12.0 dB |
+| build | 12-15 | 215 | +1.8 dB | −5.1 dB |
+| drop | 16-27 | 523 | +8.6 dB | +0.9 dB |
+| outro | 28-31 | 247 | −1.7 dB | −9.2 dB |
 
-Seven failures guard it: a single cue above +26 dB pre-limiter, a cue-over-drop stack above +30 dB, a
-bed less than 20 dB under the loudest cue, anything that leaves the limiter above 0 dBFS, a drop less
-than 3 dB above the groove, a breakdown less than 3 dB under the groove, or a second pass that repeats
-the first exactly. Changing any gain in `SND` — `VOL`, a voice's `gain`, `MUSIC_GAIN`, the limiter — or
-any of the arrangement means running `mix` and putting the new numbers in the CHANGELOG entry.
+The suite fails on: a single cue above +26 dB pre-limiter, a cue-over-drop stack above +30 dB, a bed
+less than 20 dB under the loudest cue, anything that leaves the limiter above 0 dBFS, a drop less than
+3 dB above the groove, a breakdown less than 3 dB under the groove, a second pass that repeats the
+first, a drop bar that drifts from its twin on the same chord, no duty-cycle pulse wave, fewer than 50
+voices on one, a missing dirt stage, or an unnormalised dirt curve. Changing any gain in `SND` — `VOL`,
+a voice's `gain`, `MUSIC_GAIN`, the limiter — or any of the arrangement means running `mix` and putting
+the new numbers in the CHANGELOG entry.
 
-The bed-versus-cue gap is the tightest of those: 21.3 dB against a 20 dB floor. Raising the music
-again means either re-baselining that floor deliberately or cutting a cue.
+The bed-versus-cue gap is the tightest: 21.1 dB against a 20 dB floor. Raising the music again means
+either re-baselining that floor deliberately or cutting a cue.
+
+One thing is deliberately **not** asserted: the call-and-response between the hook and its answer. In
+this arrangement the phrase choice (`pos % 2`) and the chord (`pos % 8`) are locked together, so no
+render can vary one while holding the other — a test would prove nothing. It is a musical decision, and
+the phone is the judge.
 
 Read it for what it is: the figures are the **linear sum of envelope peaks**, an upper bound, not a
 meter. Real voices are not phase-aligned, so the true output is lower; the limiter prediction ignores
@@ -165,7 +172,10 @@ the 2 dB knee, so it is slightly optimistic; ducking is not modelled, so the bed
 unducked level; and the fake clock only advances when the bench drives it, so a run of springy game
 timers collapses into one instant (measure a single cue, never a whole action, from real gameplay).
 **It measures level, not pitch or timbre** — a sub layer at 27 Hz reads identical to one at 55 Hz, so
-choosing the register is a hand decision and the ear on the phone is still the judge.
+choosing the register is a hand decision and the ear on the phone is still the judge. It also **cannot
+see the distortion**: the dirt stage is a `WaveShaperNode`, and the bench only multiplies linear gains,
+so it under-reports that path and never predicts the harmonics or the intermodulation. Dirt on a dense
+mix turns to mush, which is why only the bass group goes through it.
 
 ### How the music is built
 
@@ -174,13 +184,27 @@ choosing the register is a hand decision and the ear on the phone is still the j
 receives the chord, the next chord and the bar index:
 
 - **`pass`** is `⌊bar/32⌋ % 2`, so the arrangement repeats every **64 bars**, not 32. The second pass
-  swaps the hat pattern and its panning, adds off-beat kicks to the groove and the drop, uses a
-  three-note stab voicing with a ninth instead of the plain triad, reorders the drop arpeggio and adds
-  a counter-melody over it. That is where the variety comes from — not from new chords.
-- **Heaviness** lives in three places: `kick(beat, gain, hard)` adds a 92→38 Hz sine and a 3.2 kHz
-  click; `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump; and the drop doubles every
-  bass note with a sine at `note−12` clamped at MIDI 33 so the layer never falls below 55 Hz where a
-  phone speaker cannot reach. That clamp is deliberate — see the pitch caveat above.
+  swaps the hat pattern and its panning, adds off-beat kicks to the groove and the drop, voices the
+  stabs with a ninth, inverts the hook's contour, adds a fifth below it and puts a 16-note fused
+  arpeggio in the drop. That is the variety — not new chords.
+- **Chip timbre.** `duty(d)` builds a `PeriodicWave` from the Fourier series of a pulse wave,
+  `imag[k] = (2/kπ)·sin(kπd)`, cached per duty. `.25` is the reedy lead, `.125` the nasal stab, `.5`
+  the hollow octave. `tone({duty})` uses it and falls back to `type:'square'` when the browser has no
+  `createPeriodicWave`. This is the single biggest difference from a plain oscillator and the reason the
+  lead cuts through.
+- **The hook.** `HOOK` and `ANSWER` are two rhythmic phrases over a bar, played on the 25% pulse with no
+  distortion: `HOOK` is the call, `ANSWER` the response, taken on alternate drop bars. Both read their
+  pitches from the chord's own trio (`fig = [root, third, fifth, root+12]`), so the contour is
+  memorable while the harmony moves underneath — the NES trick of implying chords from a single voice.
+  The last note of each phrase falls with a `curve`, the stair-stepped sweep the hardware did.
+- **Heaviness.** The bass is now a **triangle**, the NES bass channel, where it used to be a filtered
+  sawtooth: 16ths on a root/fifth/octave pattern, with a pick click on every note, an octave pulse on
+  the drop, a sine at `note−12` clamped at MIDI 33, and `kick(beat, gain, hard)` adding a 92→38 Hz sine
+  plus a 3.2 kHz click. `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump.
+- **Dirt.** `dirt(o)` builds one gain→`WaveShaperNode`→target chain per destination, with a tanh curve
+  at 2.6 drive, and returns the bus. Only the bass group and the drop's saw stab use it; the leads stay
+  clean so their duty timbre is audible. `dropDirt(target)` prunes a chain when `runBus` is swapped, so
+  a restart does not leave a dead stage behind.
 - **Breakdown** is bar 8 of even passes: no kick at all for a full bar, a rising noise bed and a low
   sine pedal. Bar 11 turns it around with eight accelerating snares, a four-tom run and a sweep.
 - Fills at `pos % 4 === 3` in the drop (four toms on the last beat), crashes on bars 16 and 24, and a
