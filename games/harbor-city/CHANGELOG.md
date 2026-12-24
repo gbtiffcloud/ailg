@@ -9,6 +9,38 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.15.0] — 2026-12-24
+
+A second phone screenshot, after 0.14.0: the board read as polished print, not a physical object. Flat
+colour bars, flat tiles, flat buttons, dice with walls too thin to notice. This pass makes the whole
+board tactile — every piece now has a lit top edge, a shaded underside, or a contact shadow.
+
+### Changed
+
+- **Tiles sit raised on the board.** Each tile keeps its paper sheen and gains a 1px light top edge,
+  a 1px dark bottom edge, and a small contact shadow onto the board beneath.
+- **Lacquer colour bars.** The 160° bevel on every group bar is steeper (top highlight .62 → .74,
+  bottom shade .28 → .34), and both vertical and horizontal bars gain a light inner edge plus a drop
+  shadow, so they read as inlaid strips standing on the tile.
+- **Coin medallions.** The corner crests and the anchor badge gain a conic-gradient metallic spin
+  over their radial fill, a specular top inset, and a deeper bottom engraving — struck brass instead
+  of a printed ring. The dark look gets its own dimmer sheen and deeper cavity shadow.
+- **Dice with walls.** A hard 1px underside edge plus a two-stage drop shadow gives each die thickness;
+  pips become drilled — radial fill, dark inner top shadow, light bottom rim.
+- **Buttons are physical.** Every button gains a light top edge; the primary action (Roll dice) gains
+  a hard 2px extruded bottom edge (`0 2px 0 #8f1b13`) with a deeper glow; pressing any button now
+  darkens it with an inset shadow instead of only shrinking.
+- **Board rim domed.** `#board` gains a top inner highlight and a bottom inner cavity shadow under its
+  existing moulding, so the brass frame reads as a raised lip around the harbour.
+- **Player tokens and chips.** The on-board `.tok` pieces gain inset curvature and a contact shadow;
+  the player-chip portraits gain a top specular inset.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice — `look` finds all tokens defined and read on both
+  looks with all six anchors intact; `fit` unchanged; no new tokens, files or assets; 188 KB of 400.
+- **No browser here — the screenshot is the evidence and the next screenshot is the proof.**
+
 ## [0.14.0] — 2026-12-24
 
 A new phone screenshot drove this pass. The frame and the title read as premium, but the centre was
