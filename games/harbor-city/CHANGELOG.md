@@ -9,6 +9,42 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.30.0] — 2026-12-24
+
+The three indicators that never stop moving — the red ring around the dice while it is your turn, the roll
+button's glow, and the active player's chip — were animating `box-shadow`. A `box-shadow` animation repaints
+its element on every frame for as long as it runs, and these three run forever while a human is deciding, so
+the phone was rasterising a blurred shadow sixty times a second while nobody touched anything. That is heat
+and battery rather than a visible hitch, and it is exactly the cost that makes a low-end phone start dropping
+frames a few minutes into a match.
+
+All three now pulse `opacity` on a pre-painted pseudo-element instead. Opacity is composited: the browser
+rasterises the ring once and then only changes a number, so the same three indicators cost nothing per frame.
+
+| Indicator | Was | Now |
+|---|---|---|
+| Dice, your turn | `@keyframes glow` on `#dice.live`, `box-shadow` 3px → 6px | `#dice.live:after` ring, `opacity` .5 → 1 |
+| Roll button | `@keyframes pulse` on `.act.primary.pulse`, outer glow 18px → 26px | `.act.primary.pulse:after` ring + glow, `opacity` .4 → 1 |
+| Active player chip | `@keyframes chipGlow` on `.pchip.active`, `box-shadow` to `--sh-2` | `.pchip.active:after` ring + glow, `opacity` .35 → 1 |
+
+The look is nearly the same and deliberately not identical: the ring keeps its colour and position but
+breathes in and out instead of swelling in blur radius, and the button and chip keep a static glow at the
+mid-point of the old range underneath the pulse. `.act` and `.pchip` gained `position:relative` for the
+pseudo-elements. Calm motion and `prefers-reduced-motion` hide the rings outright rather than leaving a
+static one behind, so both settings still mean *no motion*.
+
+### The guard
+
+`look` now reads every `animation:` declared `infinite`, finds its `@keyframes`, and fails if any of them
+animates anything but `opacity` or `transform`. That is a property of the stylesheet, not of one machine, so
+it holds on any phone and any browser: proved by mutation, putting `box-shadow` back into `btnPulse` prints
+`look: infinite animation repaints every frame instead of compositing: btnPulse animates box-shadow`.
+
+What is left, and unmeasured: one-shot paints (a landing's `filter:brightness` pulse on a tile, the
+one-frame ring on a cash chip, the `backdrop-filter` on the dice tray) and the `.tile` transitions, which run
+on the two squares a step touches. None of them runs forever, and none of them can be measured without a
+browser.
+
 ## [0.29.0] — 2026-12-24
 
 The board draws itself about 17 times a turn, once per square the token steps onto, and every one of those
