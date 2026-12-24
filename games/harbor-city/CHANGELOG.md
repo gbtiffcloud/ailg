@@ -9,6 +9,35 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.18.1] — 2026-12-24
+
+The rebuilt arrest was right in structure but wrong on the phone: it stuttered, and it still read
+fast. Two causes, both fixed.
+
+### Fixed
+
+- **The prison-bar overlay is gone.** `fxBars()` animated a full-screen repeating-gradient sheet
+  for ~2.9 s on top of everything, every arrest — the stutter the phone showed. The overlay, its
+  stylesheet rule and its call are removed entirely. The arrest now carries itself; the DETAINED
+  stamp and the jail-tile burst land the "locked up" beat instead.
+- **The teleport was out of sync with the car.** The car's keyframes are scaled by `FXT` (1.5×),
+  but `sendToJail()` slept a fixed 1120 ms — so the token arrived in Detention ~640 ms *before*
+  the car did, which is why the car looked like it floated around after the fact. The sleep is now
+  `1500 × FXT × .78` — the same arithmetic as the car's drop keyframe — so the token reappears the
+  frame the car reaches the jail.
+
+### Changed
+
+- **Slower, bigger, clearer.** The car grows 56px → 66px with a deeper drop shadow and holds at
+  the player ~720 ms (was ~250); the cuffs grow 46px → 60px, swing in from higher, flash harder and
+  run 980 ms (was 780); the STOP ring and stamp land a beat later so the skid reads first. The
+  whole sequence runs ~2.25 s on device (was ~2.07 s with the bars' tail) and the banner holds 1.8 s.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `look` anchors untouched; 188 KB of 400.
+- **No browser here — the next screenshot is the proof.**
+
 ## [0.18.0] — 2026-12-24
 
 The detention arrest did not read as an arrest: the 🚔 swooped past the player, looped away over the
