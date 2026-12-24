@@ -2,6 +2,19 @@
 
 This file orients any coding agent (Vibe Code, Copilot, Cursor, or a future teammate) working in this repository. Read it before writing any code.
 
+## Not everything here is Unreal
+
+`games/` holds self-contained browser games published to GitHub Pages — plain HTML/CSS/JS, no engine, no
+build step. They are not part of the Unreal module and none of the Unreal rules below apply to them.
+
+- `games/harbor-city/` — **Harbor City**, a property trading board game. Start with
+  [`games/harbor-city/AGENTS.md`](games/harbor-city/AGENTS.md): release path, traps, and how to measure AI
+  changes before claiming an improvement.
+- `games/pac-heroes/` — an unmerged draft that the served branch also publishes.
+
+Pages is pinned to the branch `vibe/pac-heroes-975c32`, so a game change reaches the live site in two hops
+(feature PR into `main`, then a release PR into that branch). Details in the Harbor City notes.
+
 ## What this project is
 
 AILG (AI Learning Game) is an Unreal Engine **5.9**, **C++** (not Blueprint-first) third-person learning game. All curriculum content is data (`Data/Curriculum.json`); all mechanics are code (`Source/AILG/`). The design intent lives in `Docs/` — especially `GDD.md` and `CURRICULUM-MAP.md`. When asked for a feature, check the map first: most lessons already have a designed mechanic.
