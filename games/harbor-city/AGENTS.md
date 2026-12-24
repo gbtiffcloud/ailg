@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf frame look ai settings`).
+offer auction slots money sound mix dance timbre perf frame jail look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -325,6 +325,24 @@ animates `box-shadow` again. The three forever-pulsing indicators (`#dice.live`,
 `.pchip.active`) are opacity pulses on pseudo-elements as a result. What remains unmeasured is one-shot
 paint: a landing's `filter:brightness`, the cash chip's ring, the `backdrop-filter` on the dice tray, and the
 `.tile` box-shadow transitions on the two squares a step touches.
+
+### The jail bench (the set piece)
+
+`node tools/harness.js jail` is the one bench about a single sequence, because the police car is the only
+animation that moves the whole board. `fxShake()` animates `#boardwrap` — forty gradient tiles, the moulding, the
+frame's ten-layer shadow — so an unpromoted transform there re-rasters the entire board every frame, and a `scale`
+in its keyframes changes the raster size too. At 0.30.0 it ran unpromoted, with `scale`, three times in a second
+and a half, over a full-screen `filter:hue-rotate()` siren.
+
+The bench audits every animation the sequence starts: only `transform` and `opacity` are allowed; the board shake
+must be promoted (`will-change:transform` set when it starts) and must not scale; the sequence is capped at 44
+animations; exactly one landing may fire, and only once the token is on square 10; the glyph must fade out between
+pickup and arrival, not before; the still beat at Detention must be at least 150 ms; and `@keyframes siren` /
+`sirenBlue` may not filter or shadow.
+
+The choreography is a beat sheet of named constants (`JAIL_PICKUP`, `JAIL_RIDE`, `JAIL_BEAT`, `JAIL_TAIL`,
+`JAIL_ARRIVE`) rather than literals inside `setTimeout`, so the phases cannot drift. Keep it that way: move a
+constant, do not sprinkle a new number.
 
 ### The perf bench (cost)
 
