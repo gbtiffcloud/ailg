@@ -172,7 +172,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -196,6 +196,17 @@ filtered before it is clipped, and every voice has to have a measurable path to 
 so they are an upper bound rather than a real meter; they say nothing about pitch, and nothing about
 distortion, which the bench cannot model; and ducking is not modelled, so the bed always reads at its
 unducked level.
+
+`dance` is the rhythm bench, and it exists because "more variety" and "more dance energy" are countable.
+The drum helpers tag the voices they build, so the bench can render each of the 32 bars on its own,
+bucket every percussion hit to a 16th of a beat and compare bars by what lands where. It reports, per
+section, how many bars are distinct from each other, kicks a bar, hats a bar, off-beat accents, how many
+bars carry a backbeat, and how many hits sit off the 8th grid, plus how many different hat patterns each
+section uses. It fails if a pass drops below 18 distinct bars of 32 (it was 13 before this bench
+existed — the groove was 2 bars on repeat and the drop was 3 across 12), if the drop falls under 6
+distinct bars or the groove under 3, if the drop uses fewer than 3 hat patterns, if the drop averages
+under 4 kicks or 10 hats a bar, under 4 off-beat accents a bar, or if any groove or drop bar loses its
+backbeat. It counts percussion only, so melodic variety is still the ear's business.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
