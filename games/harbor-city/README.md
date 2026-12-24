@@ -238,7 +238,8 @@ breakdown, no bell where the drop lands, no ping in the groove, no gulls in the 
 ms off the grid).
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
-animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
+animation and sound coverage for money, GO, jail and the piece the token must still carry at Detention,
+cards and turn changes, doubles re-rolls,
 full CPU games through to bankruptcy, human-turn games, deed-deck grouping and swipe cycling,
 the audio mix on top of the sound coverage above, the purchase card (its contents, the Buy and Skip answers, the shortfall state, and that it closes
 on every exit), the auction a skip opens (bids inside cash, the last bidder paying, an empty auction
