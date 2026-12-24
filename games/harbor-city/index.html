@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.28.1">
+<meta name="hc-version" content="0.29.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -764,6 +764,9 @@ let sheetResolve = null;
 let tileEls = [];
 let tokenEls = [];
 let tokenInners = [];
+let playerChips = '';
+let turnLabel = '';
+let actionBarKey = '';
 let setupCfg = null;
 let setupRounds = 100;
 
@@ -1024,7 +1027,7 @@ function buildBoard(){
     houses.className = 'houses pop';
     el.appendChild(houses);
     board.appendChild(el);
-    tileEls[i] = {el, nm, houses, own};
+    tileEls[i] = {el, nm, houses, own, base: el.className, cls: el.className, ownedBy: null, houseCount: 0};
   });
   const center = document.createElement('div');
   center.id = 'center';
@@ -1154,27 +1157,44 @@ function buildTokens(){
   positionTokens(true);
 }
 
-function positionTokens(instant){
-  const layer = $('#tokens');
+function tokenGeometry(){
   const board = $('#board');
-  if(!layer || !board || !state || typeof board.getBoundingClientRect !== 'function') return;
+  const layer = $('#tokens');
+  if(!layer || !board || !state || typeof board.getBoundingClientRect !== 'function') return null;
   const br = board.getBoundingClientRect();
-  if(!br || !br.width) return;
+  if(!br || !br.width) return null;
   const crowds = {};
   state.players.forEach(p => {
     if(p.bankrupt) return;
     if(!crowds[p.pos]) crowds[p.pos] = [];
     crowds[p.pos].push(p);
   });
+  const rects = {};
+  Object.keys(crowds).forEach(k => {
+    const ref = tileEls[k];
+    if(!ref || !ref.el || typeof ref.el.getBoundingClientRect !== 'function') return;
+    const tr = ref.el.getBoundingClientRect();
+    if(tr && tr.width) rects[k] = tr;
+  });
+  return { br: br, crowds: crowds, rects: rects };
+}
+
+function positionTokens(instant, geo){
+  const g = geo || tokenGeometry();
+  if(!g) return;
+  const br = g.br;
+  const crowds = g.crowds;
+  const rects = g.rects;
   state.players.forEach(p => {
     const el = tokenEls[p.id];
     if(!el) return;
-    if(p.bankrupt){ el.style.display = 'none'; return; }
-    el.style.display = 'flex';
-    const ref = tileEls[p.pos];
-    if(!ref || !ref.el || typeof ref.el.getBoundingClientRect !== 'function') return;
-    const tr = ref.el.getBoundingClientRect();
-    if(!tr || !tr.width) return;
+    if(p.bankrupt){
+      if(el.style.display !== 'none') el.style.display = 'none';
+      return;
+    }
+    if(el.style.display !== 'flex') el.style.display = 'flex';
+    const tr = rects[p.pos];
+    if(!tr) return;
     const corner = p.pos % 10 === 0;
     const crowd = crowds[p.pos] || [p];
     const idx = crowd.indexOf(p);
@@ -1185,11 +1205,14 @@ function positionTokens(instant){
     const cx = tr.left - br.left + tr.width / 2 - spread / 2 + idx * step;
     const cy = tr.top - br.top + tr.height * (corner ? 0.5 : 0.62);
     const noAnim = instant || state.instantToken;
-    if(noAnim) el.style.transition = 'none';
-    el.style.width = size + 'px';
-    el.style.height = size + 'px';
-    el.style.fontSize = Math.max(8, Math.round(size * 0.8)) + 'px';
-    el.style.transform = 'translate(' + (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)';
+    if(noAnim && el.style.transition !== 'none') el.style.transition = 'none';
+    const px = size + 'px';
+    if(el.style.width !== px) el.style.width = px;
+    if(el.style.height !== px) el.style.height = px;
+    const fpx = Math.max(8, Math.round(size * 0.8)) + 'px';
+    if(el.style.fontSize !== fpx) el.style.fontSize = fpx;
+    const tf = 'translate(' + (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)';
+    if(el.style.transform !== tf) el.style.transform = tf;
     if(noAnim){
       const self = el;
       setTimeout(() => { self.style.transition = ''; }, 60);
@@ -1206,34 +1229,36 @@ function cornerLabel(i){
 }
 
 function renderBoard(){
-  const here = state.players;
+  let hereAt = -1;
+  state.players.forEach(p => { if(!p.bankrupt && p.id === state.turn) hereAt = p.pos; });
   TILES.forEach((tile, i) => {
     const ref = tileEls[i];
     if(!ref) return;
     const ownerId = state.owner[i];
-    let cls = ref.el.className.replace(/\s*(owned|here|mort)/g, '');
-    if(ownerId !== null){
-      cls += ' owned';
-      ref.el.style.setProperty('--oc', P(ownerId).color);
+    const cls = ref.base + (ownerId !== null ? ' owned' : '') + (state.mortgaged[i] ? ' mort' : '') + (i === hereAt ? ' here' : '');
+    if(cls !== ref.cls){
+      ref.cls = cls;
+      ref.el.className = cls;
     }
-    if(state.mortgaged[i]) cls += ' mort';
-    ref.el.className = cls;
-    if(ref.own){
-      ref.own.style.display = ownerId === null ? 'none' : 'block';
-      if(ownerId !== null) ref.own.style.background = P(ownerId).color;
+    if(ownerId !== ref.ownedBy){
+      ref.ownedBy = ownerId;
+      if(ref.own){
+        ref.own.style.display = ownerId === null ? 'none' : 'block';
+        if(ownerId !== null) ref.own.style.background = P(ownerId).color;
+      }
+      if(ownerId !== null) ref.el.style.setProperty('--oc', P(ownerId).color);
     }
     const h = state.houses[i];
     if(ref.houseCount !== h){
       ref.houseCount = h;
       ref.houses.innerHTML = h === 5 ? '<i class="hotel"></i>' : h > 0 ? '<i></i>'.repeat(h) : '';
     }
-    ref.el.classList.toggle('here', here.some(p => !p.bankrupt && p.pos === i && p.id === state.turn));
   });
 }
 
 function renderPlayers(){
   const wrap = $('#players');
-  wrap.innerHTML = state.players.map(p => {
+  const html = state.players.map(p => {
     const n = ownedBy(p).length;
     return '<div class="pchip ' + (p.id === state.turn && !state.over ? 'active' : '') + (p.bankrupt ? ' dead' : '') +
       '" data-p="' + p.id + '" style="--pc:' + p.color + '">' +
@@ -1244,9 +1269,17 @@ function renderPlayers(){
       '<span class="sub">' + n + ' deed' + (n === 1 ? '' : 's') + (p.inJail ? ' · held' : '') + (p.cards ? ' · pass' : '') + '</span>' +
       '</div></div>';
   }).join('');
+  if(html !== playerChips){
+    playerChips = html;
+    wrap.innerHTML = html;
+  }
   const p = state.over ? null : cur();
   const roundTxt = state.roundLimit ? 'R' + state.round + '/' + state.roundLimit : 'R' + state.round;
-  $('#turnlabel').textContent = state.over ? 'Game over' : p.name + ' to play · ' + roundTxt;
+  const label = state.over ? 'Game over' : p.name + ' to play · ' + roundTxt;
+  if(label !== turnLabel){
+    turnLabel = label;
+    $('#turnlabel').textContent = label;
+  }
 }
 
 function addBtn(label, act, cls){
@@ -1266,52 +1299,67 @@ function noteEl(text){
   return el;
 }
 
-function renderActions(){
-  const bar = $('#actionbar');
-  bar.innerHTML = '';
+function actionList(){
+  const list = [];
+  const button = (label, act, cls) => list.push({label: label, act: act, cls: cls});
+  const note = text => list.push({note: text});
   if(state.over){
-    addBtn('New game', 'newgame', 'primary');
-    addBtn('Final scores', 'menu', 'ghost');
-    return;
+    button('New game', 'newgame', 'primary');
+    button('Final scores', 'menu', 'ghost');
+    return list;
   }
   if(!running){
-    addBtn('▶ Start game', 'newgame', 'primary pulse');
-    return;
+    button('▶ Start game', 'newgame', 'primary pulse');
+    return list;
   }
   const p = cur();
   const k = state.pending;
-  if(k === 'roll') addBtn(p.inJail ? '🎲 Roll for doubles' : '🎲 Roll dice', 'roll', 'primary pulse');
+  if(k === 'roll') button(p.inJail ? '🎲 Roll for doubles' : '🎲 Roll dice', 'roll', 'primary pulse');
   else if(k === 'again'){
-    addBtn('🎲 Roll again (doubles)', 'roll', 'primary pulse');
-    addBtn('End turn', 'end', 'ghost');
+    button('🎲 Roll again (doubles)', 'roll', 'primary pulse');
+    button('End turn', 'end', 'ghost');
   }
-  else if(k === 'endturn') addBtn('✅ End turn', 'end', 'green');
+  else if(k === 'endturn') button('✅ End turn', 'end', 'green');
   else if(k === 'buy'){
-    if(offerCard) bar.appendChild(noteEl('Choose on the deed card'));
+    if(offerCard) note('Choose on the deed card');
     else {
-      addBtn('🏷 Buy ' + money(TILES[p.pos].price), 'buy', 'primary');
-      addBtn('Pass', 'pass', 'ghost');
+      button('🏷 Buy ' + money(TILES[p.pos].price), 'buy', 'primary');
+      button('Pass', 'pass', 'ghost');
     }
   }
-  else if(k === 'auction') bar.appendChild(noteEl('Auction · bid on the sheet'));
-  else if(k === 'trade') bar.appendChild(noteEl('Trade offer on the sheet'));
+  else if(k === 'auction') note('Auction · bid on the sheet');
+  else if(k === 'trade') note('Trade offer on the sheet');
   else if(k === 'jail'){
-    addBtn('💵 Pay ' + money(BAIL), 'bail', 'primary');
-    if(p.cards > 0) addBtn('🔑 Use card', 'usecard', 'ghost');
-    addBtn('🎲 Roll', 'roll', 'ghost');
+    button('💵 Pay ' + money(BAIL), 'bail', 'primary');
+    if(p.cards > 0) button('🔑 Use card', 'usecard', 'ghost');
+    button('🎲 Roll', 'roll', 'ghost');
   }
-  else bar.appendChild(noteEl(state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details'));
-  if(!state.over && alive().length > 1 && p.human && (k === 'endturn' || k === 'again')){
-    addBtn('Trade', 'trade', 'ghost');
-  }
+  else note(state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details');
+  if(!state.over && alive().length > 1 && p.human && (k === 'endturn' || k === 'again')) button('Trade', 'trade', 'ghost');
+  return list;
+}
+
+function renderActions(){
+  const bar = $('#actionbar');
+  const list = actionList();
+  let key = '';
+  list.forEach(a => { key += (a.note != null ? 'n' + a.note.length + ':' + a.note : 'b' + a.act + ':' + a.cls + ':' + a.label) + '|'; });
+  if(key === actionBarKey) return;
+  actionBarKey = key;
+  bar.innerHTML = '';
+  list.forEach(a => {
+    if(a.note != null) bar.appendChild(noteEl(a.note));
+    else addBtn(a.label, a.act, a.cls);
+  });
 }
 
 function render(){
   if(!state) return;
+  const geo = tokenGeometry();
   renderBoard();
   renderPlayers();
   renderActions();
-  positionTokens();
+  positionTokens(false, geo);
   const dice = $('#dice');
   if(dice) dice.classList.toggle('live', state.pending === 'roll');
 }

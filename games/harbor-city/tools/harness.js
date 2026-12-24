@@ -4,18 +4,40 @@ const vm = require('vm');
 
 const GAME = path.join(__dirname, '..', 'index.html');
 
+const DOM = { writes: 0, classWrites: 0, htmlWrites: 0, reads: 0, flushes: 0, dirty: false };
+const domWrite = kind => {
+  DOM.writes++;
+  DOM.dirty = true;
+  if (kind === 'class') DOM.classWrites++;
+  else if (kind === 'html') DOM.htmlWrites++;
+};
+const domRead = () => { DOM.reads++; if (DOM.dirty) { DOM.flushes++; DOM.dirty = false; } };
+globalThis.__dom = {
+  reset() { DOM.writes = 0; DOM.classWrites = 0; DOM.htmlWrites = 0; DOM.reads = 0; DOM.flushes = 0; DOM.dirty = false; },
+  peek() { return { writes: DOM.writes, classWrites: DOM.classWrites, htmlWrites: DOM.htmlWrites, reads: DOM.reads, flushes: DOM.flushes }; }
+};
+
+function mkStyle() {
+  const target = {
+    setProperty() { domWrite(); },
+    removeProperty() { domWrite(); }
+  };
+  return new Proxy(target, {
+    set(t, k, v) { if (t[k] !== v) domWrite(); t[k] = v; return true; }
+  });
+}
+
 function mkEl(tag) {
   const el = {
     tagName: tag || 'div',
     children: [],
     _cls: new Set(),
-    style: { setProperty() {}, removeProperty() {} },
+    style: mkStyle(),
     dataset: {},
-    textContent: '',
     disabled: false,
     onclick: null,
-    appendChild(c) { if (c) { c._parent = this; this.children.push(c); } return c; },
-    append(...cs) { cs.forEach(c => { if (c) { c._parent = this; this.children.push(c); } }); },
+    appendChild(c) { if (c) { c._parent = this; this.children.push(c); domWrite(); } return c; },
+    append(...cs) { cs.forEach(c => { if (c) { c._parent = this; this.children.push(c); domWrite(); } }); },
     remove() {
       const p = this._parent;
       if (p && p.children) {
@@ -23,6 +45,7 @@ function mkEl(tag) {
         if (i >= 0) p.children.splice(i, 1);
       }
       this._parent = null;
+      domWrite();
     },
     addEventListener() {},
     removeEventListener() {},
@@ -42,7 +65,7 @@ function mkEl(tag) {
       return a;
     },
     getAnimations() { return (this._anims || []).filter(a => !a.cancelled); },
-    getBoundingClientRect() { return { left: 0, top: 0, width: 30, height: 30, right: 30, bottom: 30 }; },
+    getBoundingClientRect() { domRead(); return { left: 0, top: 0, width: 30, height: 30, right: 30, bottom: 30 }; },
     clientWidth: 34,
     clientHeight: 30,
     offsetWidth: 30,
@@ -50,20 +73,25 @@ function mkEl(tag) {
     offsetTop: 0,
     classList: {
       _s: new Set(),
-      add(...a) { a.forEach(x => this._s.add(x)); },
-      remove(...a) { a.forEach(x => this._s.delete(x)); },
-      toggle(c, v) { const on = v === undefined ? !this._s.has(c) : !!v; if (on) this._s.add(c); else this._s.delete(c); },
+      add(...a) { a.forEach(x => { if (!this._s.has(x)) { this._s.add(x); domWrite('class'); } }); },
+      remove(...a) { a.forEach(x => { if (this._s.delete(x)) domWrite('class'); }); },
+      toggle(c, v) { const on = v === undefined ? !this._s.has(c) : !!v; if (on === this._s.has(c)) return; if (on) this._s.add(c); else this._s.delete(c); domWrite('class'); },
       contains(c) { return this._s.has(c); }
     }
   };
   let _html = '';
+  let _text = '';
   Object.defineProperty(el, 'innerHTML', {
     get() { return _html; },
-    set(v) { _html = String(v); if (_html === '') el.children.length = 0; }
+    set(v) { _html = String(v); if (_html === '') el.children.length = 0; domWrite('html'); }
+  });
+  Object.defineProperty(el, 'textContent', {
+    get() { return _text; },
+    set(v) { const next = v == null ? '' : String(v); if (next !== _text) { _text = next; domWrite(); } }
   });
   Object.defineProperty(el, 'className', {
     get() { return [...el.classList._s].join(' '); },
-    set(v) { el.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); }
+    set(v) { el.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); domWrite('class'); }
   });
   return el;
 }
@@ -281,12 +309,25 @@ executeTrade = (function(orig){
     return orig(me, partner, t, quiet);
   };
 })(executeTrade);
+globalThis.__frame = { log: [] };
+const __renderOrig = render;
+render = function(){
+  globalThis.__dom.reset();
+  __renderOrig();
+  globalThis.__frame.log.push(globalThis.__dom.peek());
+};
 ;globalThis.__h = {
   fxCounts: () => Object.assign({}, globalThis.__fx),
   moveAndLand, sendToJail, drawCard,
   act, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
   getState: () => state,
   isRunning: () => running,
+  render: () => render(),
+  frameLog: () => globalThis.__frame.log.slice(),
+  frameClear: () => { globalThis.__frame.log.length = 0; },
+  tileClass: i => (tileEls[i] && tileEls[i].el ? tileEls[i].el.className : ''),
+  chipsHTML: () => document.querySelector('#players').innerHTML,
+  actionBar: () => document.querySelector('#actionbar').children.map(b => b.textContent).join('|'),
   getSheet: () => sheetResolve,
   answerSheet(v){ const r = sheetResolve; sheetResolve = null; if(r) r.res(v); },
   sheetOpen: () => !document.querySelector('#sheet').classList.contains('hidden'),
@@ -2071,6 +2112,80 @@ async function fxTest() {
   console.log('fx: money=' + c.money + ' go=' + c.go + ' jail=' + c.jail + ' card=' + c.card + ' burst=' + c.burst + ' turn=' + c.turn);
 }
 
+const FRAME_IDLE_WRITES = 0;
+const FRAME_IDLE_FLUSHES = 0;
+const FRAME_STEP_WRITES = 4;
+const FRAME_STEP_FLUSHES = 0;
+
+function frameTally(log) {
+  return log.reduce((t, e) => {
+    t.writes = Math.max(t.writes, e.writes);
+    t.classWrites = Math.max(t.classWrites, e.classWrites);
+    t.htmlWrites += e.htmlWrites;
+    t.reads = Math.max(t.reads, e.reads);
+    t.flushes = Math.max(t.flushes, e.flushes);
+    t.hidden = t.hidden + (e.htmlWrites > 0 ? 1 : 0);
+    return t;
+  }, { writes: 0, classWrites: 0, htmlWrites: 0, reads: 0, flushes: 0, hidden: 0 });
+}
+
+async function frameTest(){
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: true, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const st = h.getState();
+  st.owner.fill(1);
+  st.players.forEach(p => { p.cash = 9000; });
+  const a = st.players[0];
+
+  h.render();
+  h.frameClear();
+  h.render();
+  const idle = frameTally(h.frameLog());
+  if (idle.writes > FRAME_IDLE_WRITES) {
+    failures.push(`frame: a render with nothing changed still writes the DOM ${idle.writes} time(s), ${idle.classWrites} of them class writes`);
+  }
+  if (idle.flushes > FRAME_IDLE_FLUSHES) {
+    failures.push(`frame: a render with nothing changed forces ${idle.flushes} layout flush(es) with nothing to flush`);
+  }
+
+  a.pos = 5;
+  h.render();
+  h.frameClear();
+  a.pos = 6;
+  h.render();
+  const step = frameTally(h.frameLog());
+  if (step.htmlWrites) failures.push(`frame: a single token step rebuilds ${step.htmlWrites} innerHTML block(s) — the chip list and the action bar have not changed`);
+  if (step.writes > FRAME_STEP_WRITES) failures.push(`frame: a single token step writes the DOM ${step.writes} time(s), budget is ${FRAME_STEP_WRITES}`);
+  if (step.flushes > FRAME_STEP_FLUSHES) failures.push(`frame: a single token step forces ${step.flushes} layout flush(es), budget is ${FRAME_STEP_FLUSHES}`);
+
+  a.pos = 6;
+  h.render();
+  h.frameClear();
+  await h.moveAndLand(a, 4);
+  const walk = frameTally(h.frameLog());
+  if (walk.hidden > 1) failures.push(`frame: a four-step walk rebuilds an innerHTML block on ${walk.hidden} renders — only the landing's rent may change the chips`);
+  if (walk.flushes > FRAME_STEP_FLUSHES) failures.push(`frame: a four-step walk forces ${walk.flushes} layout flush(es) on one render, budget is ${FRAME_STEP_FLUSHES}`);
+  if (walk.writes > FRAME_STEP_WRITES) failures.push(`frame: a four-step walk writes the DOM ${walk.writes} time(s) on one render, budget is ${FRAME_STEP_WRITES}`);
+
+  a.pos = 12;
+  st.owner[12] = a.id;
+  st.mortgaged[12] = true;
+  a.cash = 4321;
+  st.pending = 'endturn';
+  h.render();
+  const cls12 = h.tileClass(12);
+  if (cls12.indexOf('owned') < 0) failures.push('frame: the memoised board dropped the owned class');
+  if (cls12.indexOf('mort') < 0) failures.push('frame: the memoised board dropped the mortgage class');
+  if (cls12.indexOf('here') < 0) failures.push('frame: the memoised board dropped the here ring');
+  if (h.tileClass(6).indexOf('here') >= 0) failures.push('frame: the memoised board left the here ring on the last square');
+  if (h.chipsHTML().indexOf('4,321') < 0) failures.push('frame: the memoised chips kept the old cash');
+  if (h.actionBar().indexOf('End turn') < 0) failures.push('frame: the memoised action bar did not follow the pending state');
+
+  return 'idle render ' + idle.writes + ' writes/' + idle.flushes + ' flushes, token step ' + step.writes +
+    ' writes (' + step.classWrites + ' class)/' + step.flushes + ' flush/' + step.reads + ' reads, walk worst ' +
+    walk.writes + ' writes/' + walk.flushes + ' flushes, ' + walk.hidden + ' chip rebuild in 4 steps';
+}
+
 const mode = process.argv[2] || 'all';
 
 (async () => {
@@ -2131,6 +2246,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'perf') {
     const out = await perfTest();
     if (out) console.log('perf: ' + out);
+  }
+  if (mode === 'all' || mode === 'frame') {
+    const out = await frameTest();
+    if (out) console.log('frame: ' + out);
   }
   if (mode === 'all' || mode === 'timbre') {
     const out = await timbreTest();
