@@ -9,6 +9,57 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.14.0] — 2026-12-24
+
+The board was correct but still: the water held its breath, the anchor hung motionless, and the
+page behind the board was bare paper. This entry gives the harbour a pulse — motion that reads as
+water and tide, not as decoration — and deepens the small physical details the thumb rests on.
+
+Every piece is still a gradient, an outline or a shadow. No image, no font, no asset, no new file.
+
+### Added
+
+- **`--chart`** and **`--sea-glint`** — the chart grid line and the glint highlight, defined in both
+  looks. Forty-five tokens now, and `look` mode still finds every one defined and read.
+- **A living sea.** `.hc-water`'s two scallop rows now drift on a `tide` 11-second loop — the near row
+  and the far row slide two tile-widths per cycle at the same speed, so the parallax reads as one body
+  of water rather than two patterns. A fourth layer, a soft `--sea-glint` band 120px wide, crosses the
+  water once per cycle and loops seamlessly (the shift is exactly one tile period).
+- **A buoyant medallion.** The brass anchor badge in the centre bobs on a `buoy` 3.6-second ease —
+  2px of lift and 5° of combined tilt, the way a moored buoy rides a swell. It holds still in the
+  reduced-motion look, like every other animation in the game.
+- **A chart under the board.** The page behind the board gains two faint `--chart` grids — hairlines
+  every 26px, horizontal and vertical — so the backdrop reads as the paper of a nautical chart instead
+  of bare parchment. At .06 alpha in the light look and .05 in the dark it is texture, not noise, and
+  the board's own `--sh-3` shadow still separates it cleanly.
+
+### Changed
+
+- **The dice read as engraved ivory.** The die face gains a top-left sheen, a `--brass-2` outer rim and
+  a faint `--brass-deep` inner shadow, so it sits like a piece of bone on the felt. The pips are now
+  domed dimples — a radial highlight over an inset shadow — instead of flat dark dots, with the old
+  reversed highlight removed: pips read as carved in, not printed on.
+- **Player tokens rest on the board.** `.tok` carries a soft drop shadow and an inner light rim at all
+  times, so the pieces stand off the tile faces instead of floating on them; the active gold ring is
+  unchanged and still outranks it.
+- **House markers have a gloss.** Houses and hotels gain a top-to-bottom gradient of their own colours —
+  a highlight that catches the eye the same way the bevelled group bars do. Size, 5px floor, and hit
+  geometry untouched.
+
+### Verified
+
+- `look` passes: **45 tokens on both looks**, none undefined, none dead, dark theme complete, and every
+  structural anchor it pins still holds — `#board` moulding, `.tile` sheen, the 160° bar bevel, the
+  `repeating-conic-gradient` rose, the `--brass-2` crest bezel, the 5px house marker.
+- `check.mjs` and `harness.js all` pass, run twice; size 188 KB of 400.
+- `.hc-water` and `.hc-badge` are in both the `html.calm` list and the `prefers-reduced-motion` block,
+  so the motion off-switch covers the two new animations.
+- **No browser here, so the screenshot remains the evidence and the next screenshot is the proof.**
+  The drift arithmetic is the check: both ripple rows move 34px — two 17px periods — so the loop is
+  seamless by construction, and the glint moves exactly its own 120px period for the same reason.
+
+
+
 ## [0.13.1] — 2026-12-24
 
 A screenshot from a phone, and three of the four things 0.13.0 added were not what they looked like in the
