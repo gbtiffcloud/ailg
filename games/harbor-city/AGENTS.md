@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.28.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.30.2** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -128,7 +128,8 @@ one line per effect and ends with the bed, the bed-versus-cue gap and the stack.
 `SND.render(from, count, at)` exists for this: it plays bars from an index without the scheduler, which
 is how the bench measures one section on its own.
 
-Baseline at 0.25.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
+Baseline at 0.25.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1). `VOL` is `4.0` since 0.30.2, so the
+absolute figures in this table sit 2.6 dB above today's: read them as comparisons between cues, not levels.
 
 | Reading | Value |
 |---|---|

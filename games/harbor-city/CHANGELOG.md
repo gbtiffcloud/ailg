@@ -9,6 +9,25 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.30.2] — 2026-12-24
+
+Everything is 2.6 dB quieter. Not the music against the effects, not the drop against the groove — the whole
+output, turned down together, because the complaint was the game as a whole and nothing else.
+
+One constant does it: every voice is multiplied by `VOL`, so `5.4` became `4.0`, and the balance is the same
+arrangement it was a minute ago. Checked rather than assumed: the drop still sits +3.3 dB over the groove,
+the breakdown 3.1 dB under it, the music bed 23.9 dB under the loudest cue, and the two mix sliders still
+scale only their own bus.
+
+The side effect is the interesting part. The master limiter was clamping 6.0 dB during the drop — sitting
+exactly on the ceiling that three releases had been fighting over — and now it works 3.5 dB at 7% duty
+instead of 23%. Turning the input down means the limiter stops shaping the drop, so the kick and the harbour
+accents keep their own transients instead of being pressed into a wall. If the last roughness at volume was
+the limiter rather than the arrangement, this is the first release that has a chance to show it.
+
+If it now sits too quiet, the Settings sliders and the system volume are the right place to get it back; the
+mix maths is unaffected by how loud you run it.
+
 ## [0.30.1] — 2026-12-24
 
 The police car was the one animation in the game that moved the whole board, and it did it three times in one
