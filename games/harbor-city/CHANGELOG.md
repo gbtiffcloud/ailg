@@ -9,6 +9,59 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.30.1] — 2026-12-24
+
+The police car was the one animation in the game that moved the whole board, and it did it three times in one
+second and a half. `fxShake()` animates `#boardwrap` — all forty gradient tiles, the brass moulding, the frame's
+ten-layer shadow — with no `will-change`, and its keyframes included `scale(1.01)`. An unpromoted transform on
+that element makes the browser composite and re-raster the entire board every frame, and the scale changes the
+raster size as well, so every vibration re-rendered everything. It fired at 0 ms, 310 ms and 460 ms, which is
+why the sequence felt like it was fighting itself.
+
+It also strobed the screen through `filter: hue-rotate()` on a `position:fixed; inset:0` layer — a
+full-viewport filter pass, every frame, for 2.2 s.
+
+### Smooth
+
+- **The shake is composited now.** `fxShake()` sets `will-change:transform` for the duration and clears it on
+  finish, and drops the `scale`, so the board is a texture that moves instead of a board that is redrawn. There
+  are **two** board reactions in a detention instead of three: a nudge when the car reaches you, and the impact
+  when you land. The arrival is carried by the car itself.
+- **The siren is two washes cross-faded on opacity** — red and blue gradients, `opacity` only, no filter. Same
+  alternating strobe, nothing for the rasteriser to do.
+- **Fewer layers, weighted.** Speed lines went from 8 randomly-sized, randomly-placed lines to 4 deliberate ones
+  on fixed lanes; the arrest sparks from 20 to 8, the landing's from 24 to 10, the lock burst from 8 to 5, and
+  the second dust puff is gone. The sequence starts **42 animations instead of ~70**.
+
+### Deliberate
+
+The sequence is a beat sheet with named times instead of literals scattered through `setTimeout`, so the phases
+cannot drift apart:
+
+| Phase | Base | At ×FXT | What happens |
+|---|---|---|---|
+| pickup | 300 | 450 ms | car enters from the left and stops beside you — STOP stamp, cuffs, one nudge |
+| ride | 620 | 930 ms | the crossing, speed lines only here, the piece fading into the car |
+| arrive | 920 | 1380 ms | the token is at Detention and the piece is back |
+| beat | 180 | 270 ms | **nothing fires.** The board is still. This is the pause that makes it read as deliberate |
+| tail | 700 | 1050 ms | the impact: rings, sparks, DETENTION stamp, one shake |
+
+The piece now disappears exactly between pickup and arrival (450-1380 ms) — it used to vanish before the car had
+even reached the player — and the impact lands *after* the token arrives instead of during the drive.
+
+### The bench
+
+`node tools/harness.js jail` measures the sequence itself: it audits every animation started, and fails if any
+of them animates anything but `transform` or `opacity`; fails if the board shake is unpromoted or contains a
+`scale`; caps the sequence at 44 animations; requires exactly one landing, fired after the token is on square 10;
+requires the glyph's fade to start at pickup and end at arrival; requires the beat to be at least 150 ms; and
+checks `@keyframes siren` / `sirenBlue` for `filter` and `box-shadow`.
+
+Proved by mutation four ways: dropping `will-change` prints "the board shake runs unpromoted ... every frame
+re-rasters all forty squares"; putting `scale` back prints "the board shake scales the board"; reaching for
+`filter` again prints "@keyframes siren filters the whole screen every frame"; and firing the impact early prints
+"the landing fired while the player was still on square 5".
+
 ## [0.30.0] — 2026-12-24
 
 The three indicators that never stop moving — the red ring around the dice while it is your turn, the roll
