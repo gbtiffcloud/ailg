@@ -76,7 +76,8 @@ Menu (top left) holds the player-facing preferences. All of them persist in `loc
 |---|---|---|
 | Sound | on / off | Mutes effects and music together. The speaker button in the top bar does the same. |
 | Music | on / off | Music only. |
-| Volume | 100% / 135% / 60% | Master level; the mix is limited just under 0 dBFS. |
+| Music | 0-100% slider | Music level on its own, saved in `hc.musicVol`. Under **Menu → Mix**. |
+| Effects | 0-100% slider | Sound-effect level on its own, saved in `hc.fxVol`. The two sliders are independent: moving one never moves the other. |
 | Motion | full / calm | Calm disables shake, flashes, the siren strobe and speed lines, and caps particles. Defaults to calm when the OS asks for reduced motion. |
 | Haptics | on / off | Vibration on dice, steps, money, jail and bankruptcy where the platform supports it. |
 | Look | auto / light / dark | `auto` follows the device's light or dark setting and keeps following it; the other two pin the board. Stored in `hc.theme`. |
@@ -216,6 +217,12 @@ centroid and highest partial per voice. The pulse waves are band-limited by pitc
 energy far above themselves. It fails if any pulse voice's spectral centroid passes 2800 Hz, which is the
 twang, or if any partial passes 6200 Hz. Before this bench existed the brightest voice measured a
 centroid of 12,490 Hz with partials out to 47.5 kHz; it now reads 2,416 Hz and 5.2 kHz.
+
+The audio benches also hold the production techniques in place: `mix` fails if the build stops opening a
+filter (a start at or under 500 Hz arriving over 12 kHz), if the bar before the drop stops being a hole
+under bar 13 by 3 dB, if bar 19 stops voicing its chord extension (the ninth the phrase resolves to), or
+if either mix slider leaks into the other bus. `dance` fails if the 16th hats lose their swing (under 3
+ms off the grid).
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,

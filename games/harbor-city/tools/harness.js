@@ -941,6 +941,52 @@ async function mixTest(){
   const bedPeak = mixPeak(bed);
   if (!isFinite(bedPeak.db)) failures.push('mix: the music bed measured no level');
 
+  const probeBar = () => {
+    mixDrain();
+    s.render(0, 1, clock + 400);
+    return mixPeak(mixVoices(mixDrain())).sum;
+  };
+  const probeCue = () => {
+    mixDrain();
+    globalThis.__setAudioTime(clock + 401);
+    s.slam();
+    return mixPeak(mixVoices(mixDrain())).sum;
+  };
+  const barFull = probeBar();
+  const cueFull = probeCue();
+  if (!(barFull > 0) || !(cueFull > 0)) {
+    failures.push('mix: the mixer probe measured nothing');
+  } else {
+    s.setMusicVol(.5);
+    s.setFxVol(1);
+    const barHalf = probeBar();
+    const cueSame = probeCue();
+    s.setMusicVol(1);
+    s.setFxVol(.5);
+    const barSame = probeBar();
+    const cueHalf = probeCue();
+    s.setFxVol(1);
+    const rBar = barHalf / barFull;
+    const rCue = cueHalf / cueFull;
+    if (Math.abs(rBar - .5) > .02) {
+      failures.push('mix: the Music slider at 50% left the bed at ' + Math.round(rBar * 100) +
+        '% — it must scale the music alone');
+    }
+    if (Math.abs(rCue - .5) > .02) {
+      failures.push('mix: the Effects slider at 50% left a cue at ' + Math.round(rCue * 100) +
+        '% — it must scale the effects alone');
+    }
+    if (Math.abs(cueSame / cueFull - 1) > .02) {
+      failures.push('mix: the Music slider moved the effects (' + Math.round(cueSame / cueFull * 100) + '%)');
+    }
+    if (Math.abs(barSame / barFull - 1) > .02) {
+      failures.push('mix: the Effects slider moved the music (' + Math.round(barSame / barFull * 100) + '%)');
+    }
+    console.log('mix: mixer            music 50% -> bed ' + Math.round(rBar * 100) + '%, effects ' +
+      Math.round(rCue * 100) + '%; effects 50% -> cue ' + Math.round(rCue * 100) + '%, music ' +
+      Math.round(barSame / barFull * 100) + '%');
+  }
+
   console.log('mix: section          voices   peak       mean   grMax    swing   grDuty');
   const profile = {};
   let dropItems = [], dropPeak = null;
@@ -1064,6 +1110,40 @@ async function mixTest(){
     console.log('mix: drop motif: ' + dropA.length + ' upper voices, identical at bar 24 on the same chord');
   }
 
+  const sweep = typeof s.filterEvents === 'function' ? s.filterEvents() : [];
+  const opens = sweep.filter(e => e.m === 'setValueAtTime' && e.v <= 500).length;
+  const reaches = sweep.filter(e => e.m === 'exponentialRampToValueAtTime' && e.v >= 12000).length;
+  if (!opens || !reaches) {
+    failures.push('timbre: the build does not open a filter — ' + opens + ' low starts and ' +
+      reaches + ' high arrivals, needs both (filter automation is the tension)');
+  }
+
+  const barSum = idx => {
+    mixDrain();
+    s.render(idx, 1, clock + 600);
+    return mixPeak(mixVoices(mixDrain())).sum;
+  };
+  const b13 = barSum(13);
+  const b15 = barSum(15);
+  if (b13 > 0 && b15 > 0) {
+    const dropOut = mixDb(b13) - mixDb(b15);
+    if (dropOut < 3) {
+      failures.push('mix: the bar before the drop is only ' + dropOut.toFixed(1) +
+        'dB under the one before it — the gap that makes the drop land is missing');
+    } else {
+      console.log('mix: pre-drop gap     bar 15 sits ' + dropOut.toFixed(1) + 'dB under bar 13');
+    }
+  }
+
+  mixDrain();
+  s.render(19, 1, clock + 700);
+  const ninthHz = 440 * Math.pow(2, (69 - 69) / 12);
+  const hasNinth = mixVoices(mixDrain()).some(v => v.kind === 'tone' && v.f &&
+    Math.abs(v.f - ninthHz) < 2);
+  if (!hasNinth) {
+    failures.push('mix: bar 19 never voices the chord extension — the phrase has no ninth to resolve to');
+  }
+
   const loud = rows.slice().sort((a, b) => b.db - a.db).slice(0, 2).map(r => r.name);
   if (dropPeak) globalThis.__setAudioTime(dropPeak.at);
   mixDrain();
@@ -1127,6 +1207,7 @@ const DANCE_KICK = 4;
 const DANCE_HAT = 10;
 const DANCE_HAT_PATTERNS = 3;
 const DANCE_OFFBEAT = 4;
+const DANCE_SWING = 3;
 
 function danceSignature(hits){
   return hits.slice().sort((a, b) => (a.b - b.b) || (a.r < b.r ? -1 : a.r > b.r ? 1 : 0))
@@ -1162,7 +1243,7 @@ async function danceTest(){
       const key = role + '@' + slot.toFixed(2);
       if (seen.has(key)) return;
       seen.add(key);
-      hits.push({ r: role, b: slot });
+      hits.push({ r: role, b: slot, raw: b });
     });
     bars.push(hits);
   }
@@ -1236,6 +1317,16 @@ async function danceTest(){
     failures.push('dance: the drop only uses ' + hatDrop + ' hat patterns, needs ' + DANCE_HAT_PATTERNS +
       ' — every bar is the same hat');
   }
+  const swung = [];
+  bars.forEach(h => h.filter(x => x.r === 'hat').forEach(x => {
+    const g16 = Math.round(x.raw * 4);
+    if (Math.abs(g16) % 2 === 1) swung.push((x.raw * 4 - g16) * .25 * beat * 1000);
+  }));
+  const swing = swung.length ? swung.reduce((a, b) => a + b, 0) / swung.length : 0;
+  if (swing < DANCE_SWING) {
+    failures.push('dance: the 16th hats sit ' + swing.toFixed(1) + 'ms off the grid, needs ' +
+      DANCE_SWING + 'ms of swing');
+  }
   const gro = profile.groove;
   if (gro) {
     if (gro.distinct < DANCE_GROOVE_DISTINCT) {
@@ -1255,6 +1346,7 @@ async function danceTest(){
   }
   return 'one pass is ' + whole + ' distinct bars of 32, quietest section ' + worst.name + ' ' +
     worst.distinct + ', ' + hatDrop + ' hat patterns in the drop against ' + hatGroove + ' in the groove, ' +
+    swing.toFixed(1) + 'ms of swing, ' +
     (drop ? 'drop ' + drop.distinct + ' bars in 12 with ' + drop.kick.toFixed(2) + ' kicks and ' +
     drop.off.toFixed(1) + ' off-beat accents a bar' : 'drop missing');
 }
