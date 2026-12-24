@@ -944,9 +944,9 @@ async function mixTest(){
   console.log('mix: section          voices   peak       mean   grMax    swing   grDuty');
   const profile = {};
   let dropItems = [], dropPeak = null;
-  [['groove', 0], ['break', 8], ['build', 12], ['drop', 16], ['outro', 28]].forEach(part => {
+  [['groove', 0, 8], ['break', 8, 4], ['build', 12, 4], ['drop', 16, 12], ['outro', 28, 4]].forEach(part => {
     mixDrain();
-    s.render(part[1], 4, clock + 100);
+    s.render(part[1], part[2], clock + 100);
     const items = mixVoices(mixDrain());
     if (!items.length) { failures.push('mix: the ' + part[0] + ' section rendered no voices'); return; }
     const peak = mixPeak(items);
@@ -1024,7 +1024,7 @@ async function mixTest(){
   }
 
   mixDrain();
-  s.render(48, 4, clock + 200);
+  s.render(48, 12, clock + 200);
   const secondPass = mixVoices(mixDrain());
 
   if (!profile.groove || !profile.drop || !profile.break || !secondPass.length) {
@@ -1116,6 +1116,147 @@ async function mixTest(){
   return done(rows.length + ' effects, worst ' + (worst ? worst.name + ' ' + mixShow(worst.db) : 'none') +
     'dB, bed ' + mixShow(bedPeak.db) + 'dB, gap ' + gap.toFixed(1) + 'dB, stack ' + mixShow(whole.db) +
     'dB, ' + chips.length + ' chip voices, ' + fresh + ' dirt stage, ' + dropA.length + ' drop upper voices');
+}
+
+const DANCE_GRID = .25;
+const DANCE_PASS = 32;
+const DANCE_DISTINCT = 18;
+const DANCE_DROP_DISTINCT = 6;
+const DANCE_GROOVE_DISTINCT = 3;
+const DANCE_KICK = 4;
+const DANCE_HAT = 10;
+const DANCE_HAT_PATTERNS = 3;
+const DANCE_OFFBEAT = 4;
+
+function danceSignature(hits){
+  return hits.slice().sort((a, b) => (a.b - b.b) || (a.r < b.r ? -1 : a.r > b.r ? 1 : 0))
+    .map(x => x.r + '@' + x.b.toFixed(2)).join(' ');
+}
+
+async function danceTest(){
+  const s = h.SND;
+  if (!s) { failures.push('dance: SND missing'); return null; }
+  if (!s.on()) s.toggle();
+  s.resume();
+  s.click();
+  mixDrain();
+  if (s.musicOn()) s.musicToggle();
+  const beat = typeof s.beat === 'function' ? s.beat() : .435;
+  const barLen = beat * 4;
+  let clock = 900;
+  const bars = [];
+  for (let i = 0; i < DANCE_PASS; i++){
+    clock += barLen + 1;
+    globalThis.__setAudioTime(clock);
+    const at = clock;
+    mixDrain();
+    s.render(i, 1, at);
+    const seen = new Set();
+    const hits = [];
+    mixDrain().forEach(v => {
+      const role = v.node && v.node._role ? v.node._role : null;
+      if (!role) return;
+      const b = (v.start - at) / beat;
+      if (!(b > -.02) || b > 4.02) return;
+      const slot = Math.round(b / DANCE_GRID) * DANCE_GRID;
+      const key = role + '@' + slot.toFixed(2);
+      if (seen.has(key)) return;
+      seen.add(key);
+      hits.push({ r: role, b: slot });
+    });
+    bars.push(hits);
+  }
+  if (!bars.some(b => b.length)) {
+    failures.push('dance: no percussion was routed through a role — the arrangement is silent or untagged');
+    return null;
+  }
+
+  const isBack = b => Math.abs(b - 1) < .01 || Math.abs(b - 3) < .01;
+  const isOff = b => Math.abs(b % 1 - .5) < .01;
+  const isGrid8 = b => Math.abs(b * 2 - Math.round(b * 2)) < .01;
+
+  const profile = {};
+  let worst = null;
+  const sections = [['groove', 0, 8], ['break', 8, 12], ['build', 12, 16], ['drop', 16, 28], ['outro', 28, 32]];
+  sections.forEach(sec => {
+    const name = sec[0];
+    const slice = bars.slice(sec[1], sec[2]).filter(h => h.length);
+    if (!slice.length) return;
+    const sigs = slice.map(danceSignature);
+    const p = {
+      bars: slice.length,
+      distinct: new Set(sigs).size,
+      kick: slice.reduce((n, h) => n + h.filter(x => x.r === 'kick').length, 0) / slice.length,
+      hat: slice.reduce((n, h) => n + h.filter(x => x.r === 'hat').length, 0) / slice.length,
+      off: slice.reduce((n, h) => n + h.filter(x => isOff(x.b) && x.r !== 'tom' && x.r !== 'crash').length, 0) / slice.length,
+      back: slice.filter(h => h.some(x => isBack(x.b) && (x.r === 'snare' || x.r === 'clap'))).length,
+      sync: slice.reduce((n, h) => n + h.filter(x => !isGrid8(x.b)).length, 0) / slice.length
+    };
+    profile[name] = p;
+    if (!worst || p.distinct < worst.distinct) worst = { name: name, distinct: p.distinct };
+  });
+
+  console.log('dance: section        bars  distinct  kick/bar  hat/bar  offbeat  backbeat  off-grid');
+  Object.keys(profile).forEach(name => {
+    const p = profile[name];
+    console.log('dance:   ' + (name + '          ').slice(0, 12) + ('    ' + p.bars).slice(-5) +
+      ('        ' + p.distinct).slice(-8) + ('       ' + p.kick.toFixed(2)).slice(-8) +
+      ('      ' + p.hat.toFixed(1)).slice(-8) + ('      ' + p.off.toFixed(1)).slice(-8) +
+      ('       ' + p.back + '/' + p.bars).slice(-10) + ('        ' + p.sync.toFixed(1)).slice(-9));
+  });
+
+  const whole = new Set(bars.filter(h => h.length).map(danceSignature)).size;
+  const drop = profile.drop;
+  if (!drop) failures.push('dance: the drop rendered no percussion');
+  else {
+    if (drop.distinct < DANCE_DROP_DISTINCT) {
+      failures.push('dance: the drop repeats itself — ' + drop.distinct + ' distinct bars in 12, needs ' +
+        DANCE_DROP_DISTINCT);
+    }
+    if (drop.kick < DANCE_KICK) {
+      failures.push('dance: the drop averages ' + drop.kick.toFixed(2) + ' kicks a bar, needs ' + DANCE_KICK);
+    }
+    if (drop.hat < DANCE_HAT) {
+      failures.push('dance: the drop averages ' + drop.hat.toFixed(1) + ' hats a bar, needs ' + DANCE_HAT);
+    }
+    if (drop.off < DANCE_OFFBEAT) {
+      failures.push('dance: the drop has ' + drop.off.toFixed(1) + ' off-beat accents a bar, needs ' +
+        DANCE_OFFBEAT);
+    }
+    if (drop.back < drop.bars) {
+      failures.push('dance: ' + (drop.bars - drop.back) + ' of the drop\'s bars have no backbeat');
+    }
+  }
+  const hatKeys = (from, to) => new Set(bars.slice(from, to)
+    .map(h => h.filter(x => x.r === 'hat').map(x => x.b.toFixed(2)).sort().join(','))
+    .filter(k => k)).size;
+  const hatDrop = hatKeys(16, 28);
+  const hatGroove = hatKeys(0, 8);
+  if (hatDrop < DANCE_HAT_PATTERNS) {
+    failures.push('dance: the drop only uses ' + hatDrop + ' hat patterns, needs ' + DANCE_HAT_PATTERNS +
+      ' — every bar is the same hat');
+  }
+  const gro = profile.groove;
+  if (gro) {
+    if (gro.distinct < DANCE_GROOVE_DISTINCT) {
+      failures.push('dance: the groove repeats itself — ' + gro.distinct + ' distinct bars in 8, needs ' +
+        DANCE_GROOVE_DISTINCT);
+    }
+    if (gro.back < gro.bars) {
+      failures.push('dance: ' + (gro.bars - gro.back) + ' of the groove\'s bars have no backbeat');
+    }
+    if (gro.kick < 4) {
+      failures.push('dance: the groove averages ' + gro.kick.toFixed(2) + ' kicks a bar, needs 4');
+    }
+  }
+  if (whole < DANCE_DISTINCT) {
+    failures.push('dance: only ' + whole + ' distinct bars in a 32-bar pass, needs ' + DANCE_DISTINCT +
+      ' — the arrangement is a loop of a loop');
+  }
+  return 'one pass is ' + whole + ' distinct bars of 32, quietest section ' + worst.name + ' ' +
+    worst.distinct + ', ' + hatDrop + ' hat patterns in the drop against ' + hatGroove + ' in the groove, ' +
+    (drop ? 'drop ' + drop.distinct + ' bars in 12 with ' + drop.kick.toFixed(2) + ' kicks and ' +
+    drop.off.toFixed(1) + ' off-beat accents a bar' : 'drop missing');
 }
 
 async function deedDeckTest() {
@@ -1696,6 +1837,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'mix') {
     const out = await mixTest();
     if (out) console.log('mix: ' + out);
+  }
+  if (mode === 'all' || mode === 'dance') {
+    const out = await danceTest();
+    if (out) console.log('dance: ' + out);
   }
   if (mode === 'all' || mode === 'deeds') {
     const out = await deedDeckTest();

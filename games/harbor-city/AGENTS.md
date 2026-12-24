@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.24.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.25.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix look ai settings`).
+offer auction slots money sound mix dance look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -128,15 +128,15 @@ one line per effect and ends with the bed, the bed-versus-cue gap and the stack.
 `SND.render(from, count, at)` exists for this: it plays bars from an index without the scheduler, which
 is how the bench measures one section on its own.
 
-Baseline at 0.24.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
+Baseline at 0.25.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
 
 | Reading | Value |
 |---|---|
-| Music bed standing | −3.2 dB (duty pulses, 508 chip voices, 1 dirt stage) |
+| Music bed standing | −2.2 dB (duty pulses, 959 chip voices, 1 dirt stage) |
 | Quietest cues | `click` +0.7, `siren` +2.3, `turnChime` +2.6, `whoosh` +2.9 |
 | Mid cues | `step` +5.6, `paper` +6.2, `lose` +6.7, `boing` +7.6, `coin` +7.4 |
 | Loud cues | `land` +12.1, `cash` +13.3, `build` +13.4, `clang` +15.6, `win` +16.6, `slam` +17.4 |
-| `slam`+`win` over the drop | +22.5, 22.4 dB above the bed |
+| `slam`+`win` over the drop | +22.5, 22.7 dB above the bed |
 | Post-limiter output | −3.8 to −2.9 dBFS, never above −2.8 |
 
 `CUE_TRIM` in `SND` is where the effect balance lives — one factor per cue, applied in `tone()` and
@@ -145,22 +145,27 @@ big events move least (slam .71, win .71, clang .72) because they are the refere
 against; the incidental sounds move most (`step` .55, `roll` .7, `land` .75). `step` used to measure
 +10.8 dB, louder than `coins`, `paper` or `lose`.
 
-Section profile, time-weighted mean level of four bars each — this is what "heavier" and "breakdown"
-mean numerically:
+Section profile — this is what "heavier" and "breakdown" mean numerically. It renders **every bar of
+every section**, not four of each: until 0.25.0 it measured the first four bars of the drop, which is
+why a whole new 8-bar arc could be added to the second half of it without moving a number.
 
 | Section | Bars | Voices | Peak | Mean | GR max | GR duty |
 |---|---|---|---|---|---|---|
-| groove | 0-7 | 281 | −3.2 dB | −10.5 dB | 0.8 dB | 2% |
+| groove | 0-7 | 599 | −2.2 dB | −10.3 dB | 1.7 dB | 8% |
 | break | 8-11 | 99 | −2.9 dB | −16.1 dB | 0.7 dB | 1% |
 | build | 12-15 | 215 | −2.2 dB | −8.9 dB | 1.7 dB | 3% |
-| drop | 16-27 | 523 | +4.0 dB | −3.9 dB | 5.1 dB | 41% |
-| outro | 28-31 | 247 | −5.4 dB | −12.8 dB | 0.0 dB | 0% |
+| drop | 16-27 | 1509 | +3.7 dB | −5.0 dB | 5.5 dB | 31% |
+| outro | 28-31 | 228 | −5.3 dB | −13.9 dB | 0.0 dB | 0% |
+
+Means are time-weighted, so sections of different lengths stay comparable; peaks and duty are honest
+over their new spans.
 
 **GR duty is the number that decides whether the music pumps.** A section above the limiter's −4 dBFS
 threshold gets compressed on every dense moment and released between them, which the ear hears as the
 music ducking itself. The rule is that the *music* stays largely out of the limiter — it is there to
 catch the effects — so `grDuty`, the share of a section's length the limiter holds at least 0.5 dB of
-reduction on, must stay under 45%. The groove reads 2% and the drop 41%.
+reduction on, must stay under 45%. The groove reads 8% and the drop 31% — the groove's 8% is the extra
+claps and syncopated kicks of 0.25.0 landing with the bass, a 1.7 dB poke rather than riding.
 
 `grSwing` (max − min over a section) was the old guard and it was the wrong instrument: a section with
 both dense and sparse bars always reports `min = 0`, so it was `max` in disguise and forbade any
@@ -202,6 +207,47 @@ see the distortion**: the dirt stage is a `WaveShaperNode`, and the bench only m
 so it under-reports that path and never predicts the harmonics or the intermodulation. Dirt on a dense
 mix turns to mush, which is why only the bass group goes through it.
 
+### The dance bench (variety and energy)
+
+"More variety" is a countable thing, so it has an instrument of its own: `node tools/harness.js dance`.
+
+    cd games/harbor-city && node tools/harness.js dance
+
+It renders each of the 32 bars separately, buckets every percussion hit to a 16th of a beat, and
+compares bars by what lands where. To make that possible the drum helpers tag the voices they build —
+`kick`, `snare`, `clap`, `hats`/`hats16`, `tom` and `crash` set `drumRole`, `tone()` and `noise()` copy it
+onto the node as `_role`, and the bench reads it back off `node._role`.
+
+Readings at 0.25.0, one pass:
+
+| Section | Bars | Distinct | Kicks/bar | Hats/bar | Off-beat | Backbeat | Off-grid |
+|---|---|---|---|---|---|---|---|
+| groove | 8 | 4 | 4.50 | 12.0 | 4.3 | 8/8 | 4.5 |
+| break | 3 | 3 | 1.00 | 5.3 | 3.0 | 0/3 | 0.0 |
+| build | 4 | 3 | 1.50 | 7.0 | 3.0 | 1/4 | 0.0 |
+| drop | 12 | 8 | 4.17 | 10.7 | 4.7 | 12/12 | 3.3 |
+| outro | 4 | 4 | 1.50 | 7.0 | 3.0 | 4/4 | 0.0 |
+
+The headline is **distinct bars in a pass: 20 of 32**, against 13 before this bench existed — the groove
+was 2 bars on repeat and the drop was 3 bars spread over 12. It also counts **hat patterns**: 4 in the
+drop and 4 in the groove.
+
+The suite fails on: fewer than 18 distinct bars in a pass, fewer than 6 in the drop or 3 in the groove,
+fewer than 3 hat patterns in the drop, a drop averaging under 4 kicks or under 10 hats a bar, under 4
+off-beat accents a bar, or any groove or drop bar without a backbeat. The kick floor of 4 encodes
+four-on-the-floor; the rest encode "not a loop of a loop".
+
+Proved by putting faults back: one hat pattern everywhere → `the drop only uses 2 hat patterns, needs 3`;
+hats with no off-beat → `the drop has 0.7 off-beat accents a bar`; the kick untagged → `the drop averages
+0.00 kicks a bar` and `5 distinct bars in 12, needs 6`. One trap to know: collapsing the stabs to a
+single rhythm, or the hats to a single pattern, can still clear the distinct-bar count, because the kick
+syncopation and the drop's arc carry it — which is why hat patterns are counted separately.
+
+Three things it does not measure. It only sees **percussion**, so the melodic variety of `PHRASES` is
+invisible to it and rests on the ear. It reads a bar signature by **role and grid position**, so two bars
+with the same hits at different pitches or velocities are "the same bar". And it says nothing about
+whether the result is any good — 20 distinct bars could be 20 bad ones.
+
 ### How the music is built
 
 `PROG` is eight chords in A minor at 138 BPM; `section()` maps a bar index to
@@ -209,16 +255,28 @@ mix turns to mush, which is why only the bass group goes through it.
 receives the chord, the next chord and the bar index:
 
 - **`pass`** is `⌊bar/32⌋ % 2`, so the arrangement repeats every **64 bars**, not 32. The second pass
-  swaps the hat pattern and its panning, adds off-beat kicks to the groove and the drop, voices the
-  stabs with a ninth, inverts the hook's contour, adds a fifth below it and puts a 16-note fused
-  arpeggio in the drop. That is the variety — not new chords.
+  rotates the hat patterns again, adds off-beat kicks to the groove and the drop, rotates the stabs to a
+  different rhythm, voices the stabs with a ninth, inverts the hook's contour, adds a fifth below it and
+  puts a 16-note fused arpeggio in the drop. That is the variety — not new chords.
+- **Rotation inside the pass.** Patterns are chosen by phrase position `v = pos % 4`, not fixed per
+  section: `HATS16` (four 16th-note bars from `hatPattern(variant)` — 12 hits with the open "and", 16
+  busy, 8 half-time, and one that leaves the last 16th empty), `STABS` (four off-beat chord rhythms) and
+  `PHRASES = [HOOK, ANSWER, PUSH, ANSWER]` in the drop. That is what took the pass from 13 distinct bars
+  to 20. The drum helpers also tag their voices with a `_role` for the dance bench; nothing at runtime
+  reads it.
+- **The drop has an arc.** `arc = pos < 20 ? 0 : pos < 24 ? 1 : 2`. Bars 16-19 are the full band; bars
+  20-23 halve the kick and put the hats on the 8ths with a 16th shaker, which is what makes 24-27 land
+  when four-on-the-floor and the crash come back. Since the mix bench now renders all twelve bars, that
+  arc is measured rather than assumed.
 - **Chip timbre.** `duty(d)` builds a `PeriodicWave` from the Fourier series of a pulse wave,
   `imag[k] = (2/kπ)·sin(kπd)`, cached per duty. `.25` is the reedy lead, `.125` the nasal stab, `.5`
   the hollow octave. `tone({duty})` uses it and falls back to `type:'square'` when the browser has no
   `createPeriodicWave`. This is the single biggest difference from a plain oscillator and the reason the
   lead cuts through.
-- **The hook.** `HOOK` and `ANSWER` are two rhythmic phrases over a bar, played on the 25% pulse with no
-  distortion: `HOOK` is the call, `ANSWER` the response, taken on alternate drop bars. Both read their
+- **The hook.** `HOOK`, `ANSWER` and `PUSH` are three rhythmic phrases over a bar, played on the 25%
+  pulse with no distortion: `HOOK` is the call, `ANSWER` the response, `PUSH` a syncopated variant that
+  anticipates the next bar. The drop takes them in that rotation; the groove and outro still alternate
+  `HOOK`/`ANSWER`. Both read their
   pitches from the chord's own trio (`fig = [root, third, fifth, root+12]`), so the contour is
   memorable while the harmony moves underneath — the NES trick of implying chords from a single voice.
   The last note of each phrase falls with a `curve`, the stair-stepped sweep the hardware did.
