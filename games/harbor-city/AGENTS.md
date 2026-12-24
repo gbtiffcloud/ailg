@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.27.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.28.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -371,6 +371,19 @@ drop's pre-limiter peak and the limiter itself, not the object count.
   empty. The drop's arc adds an off-beat kick in 24-27, plus a 2.75 kick and an open 3.75 hat on
   alternating bars, which is where 22 distinct bars of 32 come from without adding a voice to play. The
   second pass swaps `HOOK`/`ANSWER` and adds a fourth below the melody in the drop.
+- **The nautical accent layer.** `bell`, `horn`, `ping`, `gull` and `wash` live inside `bar()` beside
+  the drum helpers and tag their voices with `_naut` through `nautRole`, the same mechanism as `_role`.
+  That tag is the only reason `mix` can assert the theme exists: it renders bar 8 and fails if no
+  `foghorn` sounds under the hook, bar 16 if no `bell`, bar 28 if no horn, bar 3 if no `ping`, bar 9 if
+  no gull. Keep the tags on anything new.
+  The bell is an inharmonic partial set (1, 2.76, 5.4 × f) on purpose — whole-number ratios would make it
+  a chord and it would fight the hook. The horn is a sawtooth pair behind a 320 Hz lowpass; the wash is
+  noise under a lowpass that opens. Everything sits 10-20 dB below the melody, because these are the
+  harbour, not the tune.
+  Headroom is the binding constraint here: the drop sits exactly on the 6 dB limiter ceiling, so the
+  bell's tail is .42 s rather than .9 s, it rings a 16th after the crash rather than with it, and the
+  layer costs 6 nodes in the drop bar. Any further accent has to be paid for by the limiter, not by
+  shaving the arrangement further.
 - **Drum helpers tag their voices** with `_role` (`kick`, `snare`, `clap`, `hat`, `tom`, `crash`) for the
   dance bench; nothing at runtime reads it.
 - **Filter automation is the build.** `musicBus` feeds a lowpass (`musicFilter`) before the master, and

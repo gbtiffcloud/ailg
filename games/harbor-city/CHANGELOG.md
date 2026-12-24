@@ -9,6 +9,47 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.28.0] — 2026-12-24
+
+The melody is untouched. What changed is everything around it: the accents are now harbour sounds
+instead of generic synth decoration, so the track sounds like where the game is set rather than like a
+dance loop that happens to play there.
+
+### What is playing, and where
+
+- **Ship's bell** — a struck metal partial set (1, 2.76 and 5.4 × the fundamental, 660 Hz) at the drop's
+  two landings, and a lighter buoy bell on the odd bars of the drop's last arc. Inharmonic partials are
+  what separate a bell from a tune: the ratios are deliberately not whole numbers, so it reads as an
+  object being hit rather than as another melody note competing with the hook.
+- **Foghorn** — a sawtooth pair at 74-88 Hz behind a 320 Hz lowpass, swelling over half a second, held
+  under the hook through the breakdown and again as the outro's sign-off. It is the only low-frequency
+  event in the quiet sections, which is exactly where a harbour would be heard.
+- **Sonar ping** — a 1.3 kHz sine with the delay send on it, once in the groove's second phrase and once
+  where the drop turns at bar 20. The echo is what makes it read as distance rather than as a beep.
+- **Gulls** — two bandpassed noise cries sweeping 1750 → 880 Hz, only in the breakdown, panned right. Two
+  notes, not a flock: any more and it is a sound-effects record.
+- **Wave wash** — noise under a lowpass opening 800 → 4800 Hz, on the build's last bar and where the drop
+  turns. This replaced a generic bright riser; surf does the same tension job and belongs here.
+
+### The constraint that shaped all of it
+
+The master limiter is still a 20:1 clamp at −4 dBFS and the drop already sat exactly against the 6 dB
+gain-reduction ceiling the bench enforces. Every accent had to be paid for out of that same budget: the
+bell's tail was shortened from .9 s to .42 s, the bell rings a 16th *after* the crash instead of on it,
+and the crash under it came down 2 dB. The whole layer costs **six nodes** in the drop bar (142 → 148,
+still inside the tightened 200 budget) and about 0.2 dB of the ceiling.
+
+That is worth saying plainly: there is no room left in the master. The next accent, or the next anything,
+has to come from the limiter rather than from the arrangement.
+
+### Verified
+
+`mix` now asserts the theme rather than trusting it: a foghorn under the breakdown's hook, a bell where
+the drop lands, a horn on the outro, a ping in the groove and gulls over the breakdown. Removing any one
+of them fails with its own message — proved by deleting the bar-8 horn and the bar-16 bell and watching
+both fire. Levels held: drop 3.3 dB over the groove, breakdown 3.1 dB under it, bed 23.9 dB under the
+loudest cue, limiter 6.0 dB maximum at 23% duty. `dance` still reads 22 distinct bars of 32.
+
 ## [0.27.0] — 2026-12-24
 
 The music is rewritten, and the cost of it is down again. The complaint was that the tune "sounds weird,
