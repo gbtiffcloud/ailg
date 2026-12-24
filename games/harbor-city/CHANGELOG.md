@@ -9,6 +9,31 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.19.0] — 2026-12-24
+
+The screenshot showed tiles saying only *Income* and *Luxury* — the tax and transit tiles carried
+deliberately truncated tags, and after 0.18.2's single-line rule there was no room to say more.
+This entry puts the full names on the board.
+
+### Added
+
+- **Full tile names on the icon tiles.** `TILE_TAGS` now carries *Income Tax*, *Luxury Tax*,
+  *North Line*, *East Line*, *South Line*, *West Line*, *Power Grid* and *Harbor Water* — the
+  single-word truncations are gone.
+- **Two-line labels on icon tiles.** The icon shrinks into the top half (`.tile>.ico` bottom
+  32% → 46%, 14px → 13px) and the label box grows to 46% with wrap allowed, so *Income Tax* reads
+  as two lines. The fitter caps a two-word label at what the box height fits
+  (`(boxHeight − 2) ÷ 2 lines`), then fits each line's width.
+- **One-line corners first.** `fitCornerLabel()` now tries the whole label on one line at the
+  height the corner allows before wrapping — so **GO** renders large instead of being shrunk to
+  the two-line budget, while FREE PARKING and GO TO DETENTION keep their two-line fit.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `fit` holds every label in its box; `look`
+  anchors untouched; 188 KB of 400.
+- **No browser here — the next screenshot is the proof.**
+
 ## [0.18.2] — 2026-12-24
 
 The corners still clipped — JUST VISITING, FREE PARKING — and the icon tiles' labels (Luxury, Income,
