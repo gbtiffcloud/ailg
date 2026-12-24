@@ -9,6 +9,31 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.18.2] — 2026-12-24
+
+The corners still clipped — JUST VISITING, FREE PARKING — and the icon tiles' labels (Luxury, Income,
+Water) broke mid-word. Two causes the 0.17.1 fitter did not know about.
+
+### Fixed
+
+- **Corners were never checked for height.** `fitCornerLabel()` only measured width, but a corner
+  tile must hold the medallion (54% of the tile) *and* two label lines — on a phone those add up to
+  more than the tile, so the second line was cut off by the tile's overflow. The fitter now caps the
+  label size at what the tile height allows after the medallion:
+  `(height − tileWidth×.54 − 6px) ÷ 2.15 lines`, and only then fits the width. It also adds the
+  `.cl` rule's `letter-spacing:.02em` per character, which it previously ignored, and widens the
+  horizontal margin to 8px.
+- **Icon-tile labels now fit as one line.** The 💸/💡/🚰/🚆 tiles carry a single-line label box,
+  but the fitter only guaranteed the longest *word* fitted — so a label could wrap mid-word into a
+  box with room for one line and show half a word. The fitter now measures the whole label for icon
+  tiles, and the label box is `white-space:nowrap` so it can never wrap mid-word.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `fit` unchanged on tile names; `look` anchors
+  untouched; 188 KB of 400.
+- **No browser here — the next screenshot is the proof.**
+
 ## [0.18.1] — 2026-12-24
 
 The rebuilt arrest was right in structure but wrong on the phone: it stuttered, and it still read
