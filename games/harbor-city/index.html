@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.20.0">
+<meta name="hc-version" content="0.21.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1964,110 +1964,210 @@ const SND = (function(){
     const st = BEAT / 4;
     const sec = section(barIdx);
     const pos = ((barIdx % 32) + 32) % 32;
-    const four = sec === 'groove' || sec === 'drop' || sec === 'outro';
+    const pass = ((Math.floor(barIdx / 32) % 2) + 2) % 2;
     const drop = sec === 'drop';
+    const thin = sec === 'build' && pos - 12 === 3;
 
-    function kick(beat, g){
-      tone({at: t0 + beat * BEAT, f: 168, f2: 44, a: .002, d: .17,
-        gain: g == null ? .24 : g, type: 'sine', bus: 'music'});
-      noise({at: t0 + beat * BEAT, type: 'lowpass', f: 260, q: 1, a: .001, d: .05,
+    function kick(beat, g, hard){
+      const at = t0 + beat * BEAT;
+      tone({at: at, f: 168, f2: 44, a: .002, d: .17, gain: g == null ? .24 : g,
+        type: 'sine', bus: 'music'});
+      noise({at: at, type: 'lowpass', f: 260, q: 1, a: .001, d: .05,
         gain: .11, bus: 'music'});
-    }
-    function snare(beat, g){
-      noise({at: t0 + beat * BEAT, type: 'bandpass', f: 1900, q: .9, a: .001, d: .13,
-        gain: g == null ? .16 : g, bus: 'music', pan: .12});
-      noise({at: t0 + beat * BEAT, type: 'highpass', f: 5200, q: .7, a: .001, d: .07,
-        gain: .07, bus: 'music', pan: -.1});
-      tone({at: t0 + beat * BEAT, f: 235, f2: 150, a: .001, d: .11, gain: .1,
-        type: 'triangle', bus: 'music'});
-    }
-    function hats(count, g){
-      for(let k = 0; k < count; k++){
-        if(count === 16 && k % 4 === 1) continue;
-        const open = count === 16 && k % 4 === 2;
-        const at = t0 + (k * 4 * BEAT) / count;
-        noise({at: at, type: 'highpass', f: 7200, q: .8, a: .001,
-          d: open ? .055 : .022, gain: open ? .058 : ((k % 2 ? .02 : .036) * (g == null ? 1 : g)),
-          bus: 'music', pan: -.28});
+      if(hard){
+        tone({at: at, f: 92, f2: 38, a: .001, d: .26, gain: .3, type: 'sine', bus: 'music'});
+        noise({at: at, type: 'bandpass', f: 3200, q: 1.2, a: .0005, d: .02, gain: .07, bus: 'music'});
       }
     }
+    function snare(beat, g, hard){
+      const at = t0 + beat * BEAT;
+      noise({at: at, type: 'bandpass', f: 1900, q: .9, a: .001, d: .13,
+        gain: g == null ? .16 : g, bus: 'music', pan: .12});
+      noise({at: at, type: 'highpass', f: 5200, q: .7, a: .001, d: .07,
+        gain: .07, bus: 'music', pan: -.1});
+      tone({at: at, f: 235, f2: 150, a: .001, d: .11, gain: .1,
+        type: 'triangle', bus: 'music'});
+      if(hard){
+        noise({at: at, type: 'bandpass', f: 1100, q: .8, a: .001, d: .19,
+          gain: .13, bus: 'music', pan: -.14});
+        tone({at: at, f: 180, f2: 118, a: .001, d: .13, gain: .12,
+          type: 'triangle', bus: 'music'});
+      }
+    }
+    function clap(beat, g){
+      for(let k = 0; k < 3; k++){
+        noise({at: t0 + beat * BEAT + k * .012, type: 'bandpass', f: 1800 + k * 380, q: 1.6,
+          a: .001, d: .05 + k * .02, gain: (g == null ? .06 : g) * (1 - k * .18),
+          bus: 'music', pan: .2});
+      }
+    }
+    function hats(count, g, flip){
+      for(let k = 0; k < count; k++){
+        if(count === 16 && k % 4 === 1 && !flip) continue;
+        const open = count === 16 && k % 4 === (flip ? 3 : 2);
+        const at = t0 + (k * 4 * BEAT) / count;
+        noise({at: at, type: 'highpass', f: flip ? 6900 : 7400, q: .8, a: .001,
+          d: open ? .055 : .022, gain: open ? .058 : ((k % 2 ? .02 : .036) * (g == null ? 1 : g)),
+          bus: 'music', pan: flip ? .26 : -.28});
+      }
+    }
+    function tom(beat, f, g){
+      tone({at: t0 + beat * BEAT, f: f, f2: f * .55, a: .002, d: .16,
+        gain: g == null ? .12 : g, type: 'sine', bus: 'music', pan: .2});
+      noise({at: t0 + beat * BEAT, type: 'bandpass', f: f * 2.2, q: 2.4,
+        a: .001, d: .05, gain: .05, bus: 'music'});
+    }
+    function crash(beat, g){
+      const lvl = g == null ? .1 : g;
+      noise({at: t0 + beat * BEAT, type: 'highpass', f: 4200, q: .7, a: .002,
+        d: .95, gain: lvl, bus: 'music', pan: .3});
+      noise({at: t0 + beat * BEAT, type: 'bandpass', f: 2600, q: .8, a: .004,
+        d: .6, gain: lvl * .5, bus: 'music', pan: -.3});
+      tone({at: t0 + beat * BEAT, f: 70, f2: 40, a: .002, d: .5, gain: lvl * .9,
+        type: 'sine', bus: 'music'});
+    }
 
-    if(four){
-      [0, 1, 2, 3].forEach(b => kick(b));
-      if(drop) kick(3.5, .15);
+    if(sec === 'groove'){
+      [0, 1, 2, 3].forEach(b => kick(b, .24));
+      if(pass){ kick(2.75, .16); kick(3.75, .14); }
       snare(1);
       snare(3);
-      hats(16);
-      if(drop) noise({at: t0 + 1.75 * BEAT, type: 'highpass', f: 6400, q: 1, a: .002, d: .09,
-        gain: .05, bus: 'music', pan: .3});
+      if(pass) clap(3, .05);
+      hats(16, 1, pass);
+      if(pos % 4 === 3){ tom(3.25, 170, .09); tom(3.5, 140, .1); }
     } else if(sec === 'break'){
-      if(pos === 8){
-        kick(0, .26);
-        noise({at: t0, type: 'highpass', f: 4800, q: .7, a: .004, d: .6, gain: .08, bus: 'music'});
+      if(pos === 8 && !pass){
+        noise({at: t0, type: 'highpass', f: 2800, f2: 8600, q: .6, a: .55, d: 1.3,
+          gain: .07, bus: 'music'});
+        tone({at: t0, f: hz(chord.b), a: .3, d: BEAT * 3.4, gain: .1,
+          type: 'sine', bus: 'music'});
+      } else if(pos === 8){
+        kick(0, .2, true);
+        kick(2, .18, true);
+        hats(8, .5, 1);
+        tone({at: t0, f: hz(chord.b), a: .2, d: BEAT * 3.2, gain: .11,
+          type: 'sine', bus: 'music'});
+      } else if(pos === 9){
+        kick(0, .2, true);
+        snare(2, .1);
+        hats(8, .55, 1);
+      } else if(pos === 10){
+        kick(0, .18, true);
+        kick(2.5, .14, true);
+        snare(2, .11);
+        hats(8, .5);
       } else {
-        kick(0, .18);
+        for(let k = 0; k < 8; k++){
+          noise({at: t0 + (k * 4 * BEAT) / 8, type: 'bandpass', f: 1900, q: 1.1,
+            a: .001, d: .06, gain: .05 + k * .009, bus: 'music', pan: .12});
+        }
+        tom(2, 240, .1); tom(2.5, 190, .11); tom(3, 150, .12); tom(3.5, 110, .13);
+        noise({at: t0 + 3 * BEAT, type: 'bandpass', f: 300, f2: 5400, q: 1.5,
+          a: .1, d: BEAT * .95, gain: .08, bus: 'music'});
       }
-      hats(8, .7);
-      noise({at: t0 + 2 * BEAT, type: 'bandpass', f: 2600, q: 1.4, a: .002, d: .16,
-        gain: .05, bus: 'music', pan: .2});
     } else if(sec === 'build'){
       const pb = pos - 12;
       const hits = 6 + pb * 6;
       for(let k = 0; k < hits; k++){
         const at = t0 + (k * 4 * BEAT) / hits;
         noise({at: at, type: 'bandpass', f: 2100, q: 1.1, a: .001, d: .09,
-          gain: (.06 + pb * .018) * (0.6 + .4 * (k / hits)), bus: 'music', pan: .1});
+          gain: (.06 + pb * .018) * (.6 + .4 * (k / hits)), bus: 'music', pan: .1});
       }
-      if(pb < 2) [0, 2].forEach(b => kick(b, .2));
-      hats(8, .55 + pb * .12);
+      kick(0, .2, true);
+      if(pb < 2) kick(2, .2, true);
+      if(pb === 2){ snare(1, .13); snare(3, .13); }
+      hats(thin ? 4 : 8, .55 + pb * .12);
+      tone({at: t0, f: 46 + pb * 5, f2: 58 + pb * 9, a: .06, d: BEAT * 3.6,
+        gain: .15, type: 'sine', bus: 'music'});
       noise({at: t0, type: 'bandpass', f: 300 + pb * 500, f2: 2600 + pb * 1400, q: 1.6,
         a: .08, d: BEAT * 3.6, gain: .05 + pb * .012, bus: 'music'});
-      if(pb === 3) noise({at: t0 + 3 * BEAT, type: 'highpass', f: 3000, f2: 9000, q: .8,
-        a: .05, d: BEAT, gain: .07, bus: 'music'});
+      if(pb === 3){
+        noise({at: t0 + 3 * BEAT, type: 'highpass', f: 3000, f2: 9000, q: .8,
+          a: .05, d: BEAT, gain: .07, bus: 'music'});
+      }
+    } else if(drop){
+      [0, 1, 2, 3].forEach(b => kick(b, .26, true));
+      kick(3.5, .15, true);
+      if(pass) kick(2.75, .18, true);
+      snare(1, .17, true);
+      snare(3, .17, true);
+      clap(1, .05);
+      clap(3, .05);
+      hats(16, 1, pass);
+      noise({at: t0 + 1.75 * BEAT, type: 'highpass', f: 6400, q: 1, a: .002, d: .09,
+        gain: .05, bus: 'music', pan: .3});
+      if(pos === 16 || pos === 24) crash(0, .1);
+      if(pos % 4 === 3){
+        tom(3, 200, .1); tom(3.25, 160, .1); tom(3.5, 130, .1); tom(3.75, 100, .12);
+      }
+    } else if(sec === 'outro'){
+      kick(0, .22);
+      kick(2, .2);
+      snare(1, .12);
+      snare(3, .12);
+      hats(8, .6, pass);
+      if(pos === 31) crash(0, .09);
     }
 
-    if(pos === 16 || pos === 0) noise({at: t0, type: 'highpass', f: 5200, q: .7, a: .004,
-      d: .45, gain: .075, bus: 'music', pan: .3});
-    if(pos === 16) tone({at: t0, f: 90, f2: 38, a: .002, d: .4, gain: .3, type: 'sine', bus: 'music'});
+    if(pos === 16 || pos === 0){
+      noise({at: t0, type: 'highpass', f: 5200, q: .7, a: .004, d: .45,
+        gain: .075, bus: 'music', pan: .3});
+    }
+    if(pos === 16){
+      tone({at: t0, f: 90, f2: 38, a: .002, d: .4, gain: .3, type: 'sine', bus: 'music'});
+    }
 
     const pat = sec === 'break' ? [0, 0, 0, 7] : [0, 0, 12, 0, 7, 0, 12, 10];
     const stepLen = sec === 'break' ? BEAT : BEAT / 2;
+    const bassGain = drop ? .13 : (sec === 'break' ? .1 : .12);
+    const bassLp = drop ? 1300 : (sec === 'break' ? 620 : 1100);
     pat.forEach((iv, i) => {
       const note = i === pat.length - 1 ? next.b - 1 : chord.b + iv;
       tone({at: t0 + i * stepLen, f: hz(note), type: 'sawtooth', a: .004,
-        d: stepLen * .88, gain: sec === 'break' ? .1 : .12,
-        lp: sec === 'break' ? 620 : 1100, lp2: 240, q: 7, bus: 'music'});
-    });
-    if(drop) pat.forEach((iv, i) => {
-      const note = i === pat.length - 1 ? next.b + 11 : chord.b + iv + 12;
-      tone({at: t0 + i * stepLen, f: hz(note), type: 'square', a: .004, d: stepLen * .5,
-        gain: .045, lp: 2400, q: 3, bus: 'music', pan: .2});
+        d: stepLen * .88, gain: bassGain, lp: bassLp, lp2: 240, q: 7, bus: 'music'});
+      if(drop){
+        tone({at: t0 + i * stepLen, f: hz(note - 12 >= 33 ? note - 12 : note), type: 'sine', a: .006,
+          d: stepLen * .92, gain: .16, bus: 'music'});
+      }
     });
 
-    const stabBeats = sec === 'break' ? [1.5, 3.5] : (sec === 'build' ? [3.5] : [.5, 1.5, 2.5, 3.5]);
-    stabBeats.forEach(beat => {
-      chord.v.slice(0, 3).forEach((n, i) => {
-        tone({at: t0 + beat * BEAT + i * .004, f: hz(n + 12), type: 'triangle',
-          a: .004, d: sec === 'break' ? .3 : .13, gain: .048, bus: 'music',
-          pan: i % 2 ? .32 : -.32, echo: true});
-      });
-    });
-
-    if(sec === 'build'){
-      const rise = [0, 1, 2, 3];
-      rise.forEach((vi, k) => {
+    if(sec === 'break'){
+      if(pos === 8 || pos === 10){
+        tone({at: t0 + 3.5 * BEAT, f: hz(chord.v[2] + 24), type: 'triangle', a: .02,
+          d: .8, gain: .04, bus: 'music', pan: .3, echo: true});
+      }
+    } else if(sec === 'build'){
+      if(!thin) [0, 1, 2, 3].forEach((vi, k) => {
         tone({at: t0 + (8 + k) * st, f: hz(chord.v[vi] + 24), type: 'square',
           a: .003, d: .08, gain: .04, lp: 4600, bus: 'music', pan: .26, echo: true});
       });
-    } else if(sec !== 'break'){
-      const arp = [0, 1, 2, 3, 2, 1, 0, 2];
+    } else {
+      const arp = (drop && pass) ? [0, 2, 1, 3, 2, 0, 3, 1] : [0, 1, 2, 3, 2, 1, 0, 2];
       arp.forEach((vi, k) => {
         const oct = (drop && k % 2 === 0) ? 36 : 24;
         tone({at: t0 + (8 + k) * st, f: hz(chord.v[vi] + oct), type: 'square',
-          a: .003, d: .085, gain: drop ? .05 : .042, lp: 4600, bus: 'music',
-          pan: .26, echo: true});
+          a: .003, d: .085, gain: drop ? .05 : .042, lp: 4600, bus: 'music', pan: .26, echo: true});
       });
+      if(drop && pass){
+        [7, 9, 12, 9, 7, 5, 7, 9].forEach((iv, k) => {
+          tone({at: t0 + (8 + k) * st, f: hz(chord.b + 24 + iv), type: 'triangle',
+            a: .004, d: .1, gain: .045, lp: 5200, bus: 'music', pan: -.26, echo: true});
+        });
+      }
     }
+
+    const stabBeats = sec === 'break' ? [3.5] : (sec === 'build' ? [3.5] : [.5, 1.5, 2.5, 3.5]);
+    const tones = pass ? [0, 1, 3] : [0, 1, 2];
+    stabBeats.forEach(beat => {
+      tones.forEach((vi, i) => {
+        const color = pass && vi === 2 ? 2 : 0;
+        tone({at: t0 + beat * BEAT + i * .004, f: hz(chord.v[vi] + 24 + color), type: 'triangle',
+          a: .004, d: sec === 'break' ? .3 : .13, gain: .048, bus: 'music',
+          pan: i % 2 ? .32 : -.32, echo: true});
+      });
+      if(drop) tone({at: t0 + beat * BEAT, f: hz(chord.v[0] + 12), type: 'sawtooth',
+        a: .006, d: .16, gain: .05, lp: 2200, bus: 'music'});
+    });
 
     if(pos === 27){
       noise({at: t0 + 2 * BEAT, type: 'bandpass', f: 380, f2: 7000, q: 1.6,
@@ -2182,6 +2282,12 @@ const SND = (function(){
     level: level, volume: () => vol, masterGain: () => (master ? master.gain.value : 0),
     repair: repair, state: () => (ctx ? ctx.state : 'none'),
     section: (b) => section(b),
+    render: (from, count, at) => {
+      for(let i = 0; i < count; i++){
+        const k = from + i;
+        bar(PROG[k % PROG.length], PROG[(k + 1) % PROG.length], at + i * 4 * BEAT, k);
+      }
+    },
     debug: () => ({
       active: musicActive,
       timer: !!musicTimer,
