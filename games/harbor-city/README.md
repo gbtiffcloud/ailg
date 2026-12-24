@@ -176,7 +176,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -219,6 +219,13 @@ inside 4 writes with no forced layout, and a four-step walk must not rebuild the
 render (only the landing's rent may change the chips). It also guards the other direction — that a change
 the board must show still reaches it: an owned or mortgaged tile, the here-ring moving, new cash in the
 chips, and the action bar following a new `pending` state.
+
+`jail` is the set-piece bench, and it exists because the detention sequence is the only animation in the game
+that moved the whole board. It audits every animation the sequence starts and fails if one of them animates
+anything but `transform` or `opacity`; fails if the board shake runs without `will-change` or scales the board;
+caps the sequence at 44 animations; requires exactly one landing, fired after the token is on square 10; requires
+the piece to fade out between the car's pickup and its arrival; requires the still beat at Detention to be at
+least 150 ms; and refuses `filter` or `box-shadow` in the siren keyframes.
 
 `dance` is the rhythm bench, and it exists because "more variety" and "more dance energy" are countable.
 The drum helpers tag the voices they build, so the bench can render each of the 32 bars on its own,

@@ -61,6 +61,12 @@ function mkEl(tag) {
         cancel() { this.cancelled = true; }, play() {}, pause() {}
       };
       (this._anims = this._anims || []).push(a);
+      if (globalThis.__animLog) {
+        globalThis.__animLog.push({
+          el: this, keyframes: keyframes, options: opts,
+          willChange: this.style ? String(this.style.willChange || '') : ''
+        });
+      }
       setTimeout(() => { if (a.onfinish) a.onfinish(); }, 0);
       return a;
     },
@@ -316,6 +322,13 @@ render = function(){
   __renderOrig();
   globalThis.__frame.log.push(globalThis.__dom.peek());
 };
+globalThis.__animLog = null;
+globalThis.__jailLand = null;
+const __jailLandOrig = fxJailLand;
+fxJailLand = function(){
+  if (globalThis.__jailLand) globalThis.__jailLand.push(state.players.map(p => p.pos).join(','));
+  return __jailLandOrig();
+};
 ;globalThis.__h = {
   fxCounts: () => Object.assign({}, globalThis.__fx),
   moveAndLand, sendToJail, drawCard,
@@ -323,6 +336,12 @@ render = function(){
   getState: () => state,
   isRunning: () => running,
   render: () => render(),
+  animLog: () => (globalThis.__animLog || []).slice(),
+  jailLand: () => (globalThis.__jailLand || []).slice(),
+  jailClear: () => { globalThis.__animLog = []; globalThis.__jailLand = []; },
+  jailDisarm: () => { globalThis.__animLog = null; globalThis.__jailLand = null; },
+  tokenInner: id => tokenInners[id],
+  jailTimeline: () => ({ pickup: JAIL_PICKUP, ride: JAIL_RIDE, beat: JAIL_BEAT, tail: JAIL_TAIL, arrive: JAIL_ARRIVE, fxt: FXT }),
   frameLog: () => globalThis.__frame.log.slice(),
   frameClear: () => { globalThis.__frame.log.length = 0; },
   tileClass: i => (tileEls[i] && tileEls[i].el ? tileEls[i].el.className : ''),
@@ -2199,6 +2218,77 @@ async function frameTest(){
     walk.writes + ' writes/' + walk.flushes + ' flushes, ' + walk.hidden + ' chip rebuild in 4 steps';
 }
 
+const JAIL_ANIMS = 44;
+const JAIL_BEAT_MS = 150;
+
+async function jailTest(){
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const st = h.getState();
+  st.owner.fill(1);
+  st.players.forEach(p => { p.cash = 9000; });
+  const a = st.players[0];
+  a.pos = 5;
+  h.render();
+
+  const board = h.boardEl();
+  const inner = h.tokenInner(a.id);
+  h.jailClear();
+  await h.sendToJail(a);
+
+  const log = h.animLog();
+  const painted = [];
+  log.forEach(an => (an.keyframes || []).forEach(k => Object.keys(k).forEach(prop => {
+    if (prop === 'offset' || prop === 'easing') return;
+    if (prop !== 'transform' && prop !== 'opacity') painted.push(prop);
+  })));
+  if (painted.length) {
+    failures.push('jail: the police sequence animates paint properties (' + [...new Set(painted)].join(', ') + ') instead of only transform and opacity');
+  }
+
+  const shakes = log.filter(an => an.el === board);
+  if (!shakes.length) failures.push('jail: the board never reacts to the arrest');
+  if (shakes.length > 2) failures.push('jail: ' + shakes.length + ' board shakes in one detention, budget is 2');
+  shakes.forEach(an => {
+    const frames = JSON.stringify(an.keyframes);
+    if (/scale\(/.test(frames)) failures.push('jail: the board shake scales the board, which re-rasterises it every frame');
+    if (an.willChange !== 'transform') failures.push('jail: the board shake runs unpromoted (no will-change), so every frame re-rasters all forty squares');
+  });
+
+  if (log.length > JAIL_ANIMS) failures.push('jail: the sequence starts ' + log.length + ' animations, budget is ' + JAIL_ANIMS);
+
+  const landings = h.jailLand();
+  if (landings.length !== 1) failures.push('jail: the landing fired ' + landings.length + ' times');
+  landings.forEach(poses => {
+    const own = poses.split(',')[a.id];
+    if (own !== '10') failures.push('jail: the landing fired while the player was still on square ' + own + ' — the impact must land after the token arrives');
+  });
+
+  const t = h.jailTimeline();
+  const fade = log.find(an => an.el === inner);
+  if (!fade) {
+    failures.push('jail: the token glyph never fades into the car');
+  } else {
+    const start = fade.options.delay || 0;
+    const end = start + (fade.options.duration || 0);
+    if (start !== Math.round(t.pickup * t.fxt)) failures.push('jail: the glyph starts leaving at ' + start + 'ms, the car reaches the player at ' + Math.round(t.pickup * t.fxt) + 'ms');
+    if (end !== Math.round(t.arrive * t.fxt)) failures.push('jail: the glyph is gone at ' + end + 'ms, the car arrives at ' + Math.round(t.arrive * t.fxt) + 'ms — they must meet');
+  }
+  if (t.beat < JAIL_BEAT_MS) failures.push('jail: the beat at Detention is ' + t.beat + 'ms, under the ' + JAIL_BEAT_MS + 'ms that reads as deliberate');
+
+  const sheet = (htmlRef.value.match(/<style>([\s\S]*?)<\/style>/) || [, ''])[1];
+  ['siren', 'sirenBlue'].forEach(name => {
+    const block = (sheet.match(new RegExp('@keyframes\\s+' + name + '\\s*\\{([\\s\\S]*?)\\}\\s*\\}')) || [])[1] || '';
+    if (/filter\s*:/.test(block)) failures.push('jail: @keyframes ' + name + ' filters the whole screen every frame (' + name + ')');
+    if (/box-shadow\s*:/.test(block)) failures.push('jail: @keyframes ' + name + ' repaints a shadow every frame');
+  });
+
+  h.jailDisarm();
+  return log.length + ' animations, ' + shakes.length + ' board shake(s) composited, ' + landings.length +
+    ' landing after arrival, beat ' + t.beat + 'ms, timeline pickup ' + t.pickup + ' ride ' + t.ride + ' beat ' + t.beat +
+    ' tail ' + t.tail + ' (x' + t.fxt + '), glyph hidden ' + Math.round(t.pickup * t.fxt) + '-' + Math.round(t.arrive * t.fxt) + 'ms';
+}
+
 const mode = process.argv[2] || 'all';
 
 (async () => {
@@ -2263,6 +2353,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'frame') {
     const out = await frameTest();
     if (out) console.log('frame: ' + out);
+  }
+  if (mode === 'all' || mode === 'jail') {
+    const out = await jailTest();
+    if (out) console.log('jail: ' + out);
   }
   if (mode === 'all' || mode === 'timbre') {
     const out = await timbreTest();
