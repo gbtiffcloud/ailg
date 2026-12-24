@@ -9,6 +9,39 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.17.0] — 2026-12-24
+
+The board was done; everything around it still looked like a different, flatter game. This pass brings
+the cards, sheets, chips and FX up to the same physical language as the board: every panel lit from
+above, every button with an edge, every pop with a spring.
+
+### Added
+
+- **A double brass rail** on the bottom sheet and the banner box: a 3px `--brass-2` cap with a 1px
+  `--brass-deep` line floating just above it, so the harbour's frame material continues into the UI.
+- **`bannerIn`** — the banner box now springs in (scale .9 → 1 with an overshoot curve) instead of
+  fading. It is registered in both the `calm` and the `prefers-reduced-motion` kill lists.
+- **A dark big-dice panel.** The full-screen dice tray had a hardcoded light background; dark theme
+  now gets its own `rgba(21,42,55,.98)` panel with matching rim light.
+
+### Changed
+
+- **Buttons everywhere get edges.** Deed buttons, sheet buttons (solid and ghost), the offer card's
+  Buy/Skip, settings chips, piece buttons, portfolio tiles and the player cards all gain a 1px lit
+  top edge via `--tile-sheen`; the solid ones gain a hard 1px underside; Buy gets the same 2px
+  extrusion as Roll dice; deed buttons and sheet buttons gain a pressed inset state.
+- **Panels get depth.** The bottom sheet, banner box, deed cards, the card-draw card and the mini
+  deed tags gain inner top highlights; the mini deed tag's cap switches from navy `--frame-3` to
+  `--brass-deep`, matching the brass rails. Rows in sheets and portfolio tiles read as inset trays.
+- **The toast gets a spring.** Its enter/exit transitions move to a `.26s cubic-bezier(.2,1.2,.4,1)`
+  with an inner rim light, instead of a flat `.2s`.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `look` anchors untouched (board rules not edited);
+  no new tokens, files or assets; 188 KB of 400.
+- **No browser here — the next screenshot is the proof.**
+
 ## [0.16.0] — 2026-12-24
 
 The 3D pass landed, but a third phone screenshot showed a sizing problem, not a detail problem: the
