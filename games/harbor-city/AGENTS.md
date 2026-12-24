@@ -39,11 +39,13 @@ nothing.
     gh pr create --repo gbtiffcloud/ailg --draft --head vibe/<slug>-<suffix> --title "$(cat /tmp/t.txt)" --body-file /tmp/b.md
     gh pr ready <n> && gh pr merge <n> --merge
 
-    # hop 2 — release merge into the branch Pages serves
+    # hop 2 — release into the branch Pages serves. Copy the game files, do NOT merge main.
     git remote set-branches --add origin vibe/pac-heroes-975c32   # a fresh clone needs this
     git fetch origin main vibe/pac-heroes-975c32
     git checkout -b vibe/publish-harbor-city-<ver>-<suffix> origin/vibe/pac-heroes-975c32
-    git merge --no-ff origin/main -m "Merge main (Harbor City <ver>) into the published site"
+    git checkout origin/main -- games/harbor-city/index.html games/harbor-city/README.md \
+        games/harbor-city/CHANGELOG.md games/harbor-city/AGENTS.md \
+        games/harbor-city/tools/harness.js
     node tools/check.mjs && node --max-old-space-size=900 tools/harness.js all
     git push -u origin vibe/publish-harbor-city-<ver>-<suffix>
     gh pr create --repo gbtiffcloud/ailg --base vibe/pac-heroes-975c32 --head <that branch> ...
@@ -53,8 +55,13 @@ nothing.
     gh api repos/gbtiffcloud/ailg/pages/builds/latest --jq '.status+" "+.commit'   # wait for "built <sha>"
     curl -s https://gbtiffcloud.github.io/ailg/games/harbor-city/ | grep -o 'hc-version" content="[^"]*"'
 
-Never push directly to the served branch, never force-push it, never delete it. It also carries
-`games/pac-heroes/` and a 0.6.1 fix that exists nowhere else.
+Never push directly to the served branch, never force-push it, never delete it. It carries
+`games/pac-heroes/`, a stricter `tools/check.mjs`, and until 0.21.0 a 0.6.1 fix that existed nowhere else.
+
+**Hop 2 copies files instead of merging, and that list is exact.** Do not run `git merge origin/main`
+into the served branch: it deletes `games/pac-heroes/` (trap 9), and it would replace the served branch's
+stricter `check.mjs` with main's looser one (trap 4). Copying that list of five files moves the game and
+nothing else; if a release changes a sixth file inside `games/harbor-city/`, add it to the list.
 
 A docs-only change (like this file) needs no release hop — only game changes do.
 
@@ -64,11 +71,9 @@ A docs-only change (like this file) needs no release hop — only game changes d
 2. **Fresh clones have no `origin/vibe/pac-heroes-975c32`.** `git fetch origin <branch>` fills `FETCH_HEAD`
    only; without `git remote set-branches --add` the checkout fails and you silently merge onto the wrong
    branch. I did exactly that once.
-3. **The served branch carries the 0.6.1 `fxDeedTag` fix.** The 52px deed badge was renamed so it stops
-   colliding with the full-screen `.fxDeed`. Every release merge resolves that conflict by keeping **both**
-   the rename and the new tokens. Afterwards: `grep -c fxDeedTag games/harbor-city/index.html` → 2, and
-   `git diff origin/main --stat -- games/harbor-city` shows only the 0.6.1 work.
-   Landing 0.6.1 on main would end this — it also makes draft PR #14 closeable.
+3. **The 0.6.1 `fxDeedTag` fix is now on `main` too** (it reached main with #55 and was kept on purpose by
+   #56), so `index.html` no longer diverges between the branches and release merges stop conflicting on
+   it. Keep it: `grep -c fxDeedTag games/harbor-city/index.html` → 2 on both branches.
 4. **The served branch's `check.mjs` is stricter than main's**: it rejects duplicate top-level class rules.
    Never edit `check.mjs` on main (it makes every release merge conflict there).
 5. **Version + changelog move in one commit.** New behaviour = MINOR, fixes = PATCH, save-format break =
@@ -82,6 +87,13 @@ A docs-only change (like this file) needs no release hop — only game changes d
 8. **The board is entirely CSS.** Colours are custom properties on `:root` with a dark set of the same names
    on `html[data-theme="dark"]` (43 tokens). `SETTINGS.applyTheme()` writes `data-theme` and repaints
    `<meta name="theme-color">`. Add a colour as a token in both blocks or the `look` mode fails.
+
+9. **`main`'s history has an add-then-remove of `games/pac-heroes/`, so merging main into the served
+   branch deletes the live draft game.** PR #55 was cut from the release branch instead of `main` and
+   carried the whole served tree onto `main`; #56 removed it again. A revert cannot undo that, because
+   the merge base between `main` and the served branch now *contains* `pac-heroes`, so `main`'s deletion
+   is what a three-way merge applies. This is why hop 2 copies files (see §2). Do not "clean up" the two
+   commits in `main`'s history without re-checking this.
 
 ## 4. Measuring AI strength (mandatory before claiming an improvement)
 
