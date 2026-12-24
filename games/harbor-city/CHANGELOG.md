@@ -9,6 +9,76 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.27.0] — 2026-12-24
+
+The music is rewritten, and the cost of it is down again. The complaint was that the tune "sounds weird,
+it's trying to do a lot" — and it was. Six rhythmic layers were playing at once, in the same registers,
+over a harmony that never repeated. That is not a busy tune, it is a tune with no hierarchy: nothing in
+it was allowed to be *the* thing.
+
+### What was making it feel busy
+
+Measured against the arrangement it replaced:
+
+| | 0.26.1 | 0.27.0 |
+| --- | --- | --- |
+| chords in the loop | 8, with a borrowed D major on the second pass | **4** (Am–F–C–G) |
+| notes in a bar that were part of a hook | 0 | **4** |
+| layers playing at once in the drop | 6 | **4** |
+| distinct bars in a 32-bar pass | 20 | 22 |
+| audio nodes in the drop bar | 291 | **142** |
+| voices in the drop bar | 121 | **68** |
+| panners in the drop bar | 3 | **3** |
+
+The old melody was not a melody. Every bar rebuilt its phrase from whichever chord was underneath
+(`fig = [root, third, fifth, root+12]`), so it was an arpeggio that changed shape eight times per pass and
+never once repeated itself. You cannot hum something that never comes back. `HOOK` and `ANSWER` are now
+literal MIDI notes — four per bar, four bars each, F4 to A5 — stated quietly in the groove, played alone
+in the breakdown, and doubled an octave down in the drop. Same notes every time, which is the whole trick.
+
+The 16th-note arpeggio and its fused twin are gone. They sat in the hook's own register and quantised with
+it, so the ear had two candidates for the tune and picked neither. Stabs dropped from four a bar to two in
+the groove. The progression went from eight chords with an E7♭9 cadence, ninth extensions and a modal-
+interchange D major on the second pass, to a four-bar loop you can predict after one hearing.
+
+Section order is now the one the production literature actually uses, and it is in service of the hook:
+groove 8 bars (beat, off-beat bass, chords, hook stated) → break 4 (drums down to a pulse, hook solo with
+echo, snare roll into the build) → build 4 (filter opens, roll accelerates, bar 15 empty) → drop 12
+(everything, hook doubled, arc at 20-23 so 24-27 lands) → outro 4.
+
+### The bass moved off the beat
+
+It now plays on the 16ths between the kicks (.25, 1.25, 2.25, 3.25) instead of eight notes landing on
+every kick. Musically that is the house/techno off-beat bass, and it is why the groove pushes instead of
+plodding. Mechanically it is the fix for a headroom problem: a kick and a bass note attacking on the same
+sample is the loudest thing in the bar, and the limiter was clamping 6 dB because of it. With them
+separated, the bed could come back up under the effects without the drop breaking the same ceiling — the
+two numbers that had been fighting each other for three releases stopped fighting.
+
+### Four more nodes out of every hit
+
+A hat was three nodes: buffer, highpass, gain. The filter is now baked into the buffer once, using the
+same RBJ biquad Web Audio would have instantiated, so the spectrum is identical and the hit costs two
+nodes and no filter CPU. Same for snare bodies, snaps, crashes and the bass click. Sweeping sounds still
+build a real filter, because a shape cannot sweep.
+
+### Numbers
+
+`perf`: 142 nodes and 68 voices in the drop, 142 per scheduler tick. `mix`: drop 3.5 dB over the groove,
+breakdown 4.1 dB under it, music bed 23.9 dB under the loudest cue, limiter riding the drop 23% of its
+length with a 6.0 dB maximum. `dance`: 22 distinct bars of 32, 10 of the drop's 12, four hat patterns,
+4.4 ms of swing, 4.5 off-beat accents a bar. Budgets in `perf` are tightened from 340/400 nodes to 200/240
+so a regression the size of 0.26.1 cannot pass silently again.
+
+### What this release cannot promise
+
+No bench can hear a hook. `dance` counts that the bars differ and the grid swings; `mix` counts that the
+levels add up; `timbre` counts that nothing is bright enough to sting. Whether the tune is *catchy* is the
+one thing here that is argued from theory — repetition, register separation, one idea at a time — and
+settled by your ears, not by `ALL SIMULATIONS PASSED`. The limiter still tops out at exactly the 6 dB
+ceiling during the drop, so if one thing in this build is still liable to sound torn at volume, it is
+still the master limiter rather than the arrangement.
+
 ## [0.26.1] — 2026-12-24
 
 A performance release: nothing about the tune changed, and that is the point. The report was that the
