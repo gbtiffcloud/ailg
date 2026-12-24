@@ -107,24 +107,49 @@ globalThis.document = {
   addEventListener: on('document'),
   body: mkEl('body')
 };
-function FParam(v){ this.value = v; }
-['setValueAtTime','linearRampToValueAtTime','exponentialRampToValueAtTime','setTargetAtTime',
- 'setValueCurveAtTime','cancelScheduledValues','cancelAndHoldAtTime'].forEach(m => {
+const AUTOMATION = ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime'];
+function FParam(v){
+  this.value = v;
+  this.events = [];
+}
+AUTOMATION.forEach(m => {
+  FParam.prototype[m] = function(v, t){
+    if (typeof v === 'number' && isFinite(v)) { this.events.push({ m: m, v: v, t: t }); this.value = v; }
+    return this;
+  };
+});
+FParam.prototype.setValueCurveAtTime = function(curve, t){
+  let top = 0;
+  if (curve && curve.length) for (let i = 0; i < curve.length; i++) if (curve[i] > top) top = curve[i];
+  if (top > 0) { this.events.push({ m: 'setValueCurveAtTime', v: top, t: t }); this.value = top; }
+  return this;
+};
+['cancelScheduledValues', 'cancelAndHoldAtTime'].forEach(m => {
   FParam.prototype[m] = function(){ return this; };
 });
-function FNode(ctx){ this.ctx = ctx; }
-FNode.prototype.connect = function(n){ return n; };
-FNode.prototype.disconnect = function(){};
+FParam.prototype.peak = function(){
+  let top = 0;
+  this.events.forEach(e => { if (e.v > top) top = e.v; });
+  return top;
+};
+function FNode(ctx){ this.ctx = ctx; this.outs = []; }
+FNode.prototype.connect = function(n){ if (n) this.outs.push(n); return n; };
+FNode.prototype.disconnect = function(){ this.outs.length = 0; };
 function FGain(ctx){ FNode.call(this, ctx); this.gain = new FParam(1); }
 FGain.prototype = Object.create(FNode.prototype);
+function FPanner(ctx){ FNode.call(this, ctx); this.pan = new FParam(0); }
+FPanner.prototype = Object.create(FNode.prototype);
 function FOsc(ctx){ FNode.call(this, ctx); this.type = 'sine'; this.frequency = new FParam(440); this.detune = new FParam(0); }
 FOsc.prototype = Object.create(FNode.prototype);
-FOsc.prototype.start = function(){ this.ctx.starts++; };
-FOsc.prototype.stop = function(){};
 function FSrc(ctx){ FNode.call(this, ctx); this.buffer = null; this.playbackRate = new FParam(1); }
 FSrc.prototype = Object.create(FNode.prototype);
-FSrc.prototype.start = function(){ this.ctx.starts++; };
-FSrc.prototype.stop = function(){};
+[FOsc, FSrc].forEach(K => {
+  K.prototype.start = function(t){
+    this.ctx.starts++;
+    this.ctx.voice(this, t);
+  };
+  K.prototype.stop = function(t){ if (this._v) this._v.stop = typeof t === 'number' ? t : this._v.stop; };
+});
 function FFilter(ctx){ FNode.call(this, ctx); this.type = 'lowpass'; this.frequency = new FParam(350); this.Q = new FParam(1); }
 FFilter.prototype = Object.create(FNode.prototype);
 function FComp(ctx){ FNode.call(this, ctx); this.threshold = new FParam(0); this.knee = new FParam(0); this.ratio = new FParam(1); this.attack = new FParam(0); this.release = new FParam(0); }
@@ -135,17 +160,31 @@ function FakeCtx(){
   this.starts = 0;
   this.state = 'running';
   this.resumes = 0;
+  this.voices = [];
+  this.nodes = [];
   this.destination = new FNode(this);
   FakeCtx.inst = this;
 }
-FakeCtx.prototype.createGain = function(){ return new FGain(this); };
-FakeCtx.prototype.createOscillator = function(){ return new FOsc(this); };
-FakeCtx.prototype.createBufferSource = function(){ return new FSrc(this); };
-FakeCtx.prototype.createBiquadFilter = function(){ return new FFilter(this); };
-FakeCtx.prototype.createDynamicsCompressor = function(){ return new FComp(this); };
+FakeCtx.prototype.voice = function(node, t){
+  const v = {
+    kind: node instanceof FSrc ? 'noise' : 'tone',
+    node: node,
+    start: typeof t === 'number' ? t : 0,
+    stop: null
+  };
+  node._v = v;
+  this.voices.push(v);
+  return v;
+};
+FakeCtx.prototype.mk = function(n){ this.nodes.push(n); return n; };
+FakeCtx.prototype.createGain = function(){ return this.mk(new FGain(this)); };
+FakeCtx.prototype.createOscillator = function(){ return this.mk(new FOsc(this)); };
+FakeCtx.prototype.createBufferSource = function(){ return this.mk(new FSrc(this)); };
+FakeCtx.prototype.createBiquadFilter = function(){ return this.mk(new FFilter(this)); };
+FakeCtx.prototype.createDynamicsCompressor = function(){ return this.mk(new FComp(this)); };
 FakeCtx.prototype.createBuffer = function(ch, len){ return { getChannelData: () => new Float32Array(len) }; };
-FakeCtx.prototype.createStereoPanner = function(){ return { pan: new FParam(0), connect(n){ return n; } }; };
-FakeCtx.prototype.createDelay = function(){ const n = new FNode(this); n.delayTime = new FParam(0); return n; };
+FakeCtx.prototype.createStereoPanner = function(){ return this.mk(new FPanner(this)); };
+FakeCtx.prototype.createDelay = function(){ const n = new FNode(this); n.delayTime = new FParam(0); return this.mk(n); };
 FakeCtx.prototype.resume = function(){ this.resumes++; this.state = 'running'; return Promise.resolve(); };
 globalThis.__setAudioState = st => { if (FakeCtx.inst) FakeCtx.inst.state = st; };
 
@@ -171,6 +210,8 @@ try{
 
 globalThis.window = { addEventListener: on('window'), innerWidth: 400, innerHeight: 800, devicePixelRatio: 3, AudioContext: FakeCtx };
 globalThis.__audioStarts = () => (FakeCtx.inst ? FakeCtx.inst.starts : 0);
+globalThis.__audioCtx = () => FakeCtx.inst;
+globalThis.__setAudioTime = t => { if (FakeCtx.inst) FakeCtx.inst.currentTime = t; };
 globalThis.localStorage = {
   getItem: k => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => store.set(k, String(v)),
@@ -677,6 +718,203 @@ async function soundTest() {
   if (gameVoices < 5) failures.push('sound: gameplay made no noise (' + gameVoices + ')');
   return fired + ' voices across ' + names.length + ' sounds, mute works, ' +
     musicVoices + ' music voices, ' + gameVoices + ' during a roll';
+}
+
+const MIX_COMP = { threshold: -4, ratio: 20 };
+const MIX_CEILING = 26;
+const MIX_STACK = 30;
+const MIX_BED_GAP = 20;
+const MIX_EFFECTS = ['click','step','land','slam','stamp','boing','roll','diceStop','cash','lose',
+  'build','demolish','siren','clang','whoosh','paper','fanfare','sad','turnChime','win','coins','coin'];
+
+const mixDb = x => (x > 0 ? 20 * Math.log10(x) : -Infinity);
+const mixLimit = db => (db <= MIX_COMP.threshold ? db : MIX_COMP.threshold + (db - MIX_COMP.threshold) / MIX_COMP.ratio);
+const mixShow = x => (isFinite(x) ? (x > 0 ? '+' : '') + x.toFixed(1) : ' -inf');
+
+function mixNodes(){ const c = globalThis.__audioCtx(); return c && c.nodes ? c.nodes : []; }
+
+function mixMaster(){
+  const comp = mixNodes().find(n => n instanceof FComp);
+  if (!comp) return null;
+  const master = mixNodes().find(n => n instanceof FGain && n.outs.indexOf(comp) >= 0);
+  return master ? { master: master, comp: comp } : null;
+}
+
+function mixDrain(){
+  const c = globalThis.__audioCtx();
+  if (!c) return [];
+  const out = c.voices.slice();
+  c.voices.length = 0;
+  return out;
+}
+
+function mixGainOf(node){
+  const seen = new Set();
+  let level = [node];
+  for (let d = 0; d < 4 && level.length; d++) {
+    const next = [];
+    for (const n of level) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      for (const o of (n.outs || [])) {
+        if (o instanceof FGain) return o;
+        next.push(o);
+      }
+    }
+    level = next;
+  }
+  return null;
+}
+
+function mixPathTo(gainNode, master){
+  const seen = new Set();
+  let level = [{ n: gainNode, g: 1 }];
+  for (let d = 0; d < 6 && level.length; d++) {
+    const next = [];
+    for (const cur of level) {
+      if (cur.n === master) return cur.g;
+      if (seen.has(cur.n)) continue;
+      seen.add(cur.n);
+      for (const o of (cur.n.outs || [])) {
+        next.push({ n: o, g: cur.g * (o instanceof FGain ? o.gain.value : 1) });
+      }
+    }
+    level = next;
+  }
+  return null;
+}
+
+function mixVoices(voices){
+  const m = mixMaster();
+  if (!m) return [];
+  const items = [];
+  voices.forEach(v => {
+    const g = mixGainOf(v.node);
+    if (!g) return;
+    const path = mixPathTo(g, m.master);
+    if (path == null) return;
+    const level = g.gain.peak() * path;
+    if (!(level > 0)) return;
+    const start = typeof v.start === 'number' ? v.start : 0;
+    const stop = typeof v.stop === 'number' ? v.stop : start + .6;
+    items.push({ kind: v.kind, level: level, path: path, start: start, stop: Math.max(stop, start + .001) });
+  });
+  return items;
+}
+
+function mixSumAt(items, t){
+  let sum = 0;
+  items.forEach(x => { if (x.start <= t && t < x.stop) sum += x.level; });
+  return sum;
+}
+
+function mixPeak(items){
+  const marks = [];
+  items.forEach(x => { marks.push(x.start); marks.push(x.stop); });
+  marks.sort((a, b) => a - b);
+  let best = 0, at = 0;
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const t = (marks[i] + marks[i + 1]) / 2;
+    const sum = mixSumAt(items, t);
+    if (sum > best) { best = sum; at = t; }
+  }
+  return { sum: best, db: mixDb(best), at: at };
+}
+
+async function mixTest(){
+  const s = h.SND;
+  if (!s) { failures.push('mix: SND missing'); return null; }
+  if (!s.on()) s.toggle();
+  s.resume();
+  s.click();
+  mixDrain();
+  const m = mixMaster();
+  if (!m) { failures.push('mix: no master gain feeding the limiter'); return null; }
+  if (Math.abs(m.master.gain.value - 1) > 1e-9) {
+    failures.push('mix: master gain is ' + m.master.gain.value + ', expected 1');
+  }
+  if (m.comp.threshold.value !== MIX_COMP.threshold) {
+    failures.push('mix: limiter threshold is ' + m.comp.threshold.value + ', expected ' + MIX_COMP.threshold);
+  }
+  if (m.comp.ratio.value !== MIX_COMP.ratio) {
+    failures.push('mix: limiter ratio is ' + m.comp.ratio.value + ', expected ' + MIX_COMP.ratio);
+  }
+
+  console.log('mix: effect            voices   at master   limited');
+  const rows = [];
+  let clock = 1;
+  MIX_EFFECTS.forEach(k => {
+    if (typeof s[k] !== 'function') { failures.push('mix: missing ' + k); return; }
+    clock += 4;
+    globalThis.__setAudioTime(clock);
+    mixDrain();
+    s[k]();
+    const items = mixVoices(mixDrain());
+    if (!items.length) { failures.push('mix: ' + k + ' produced no measurable voice'); return; }
+    const peak = mixPeak(items);
+    rows.push({ name: k, voices: items.length, db: peak.db, out: mixLimit(peak.db) });
+    console.log('mix:   ' + (k + '              ').slice(0, 14) +
+      ('     ' + items.length).slice(-7) + '  ' + ('       ' + mixShow(peak.db)).slice(-9) + 'dB  ' +
+      ('        ' + mixShow(mixLimit(peak.db))).slice(-9) + 'dB');
+  });
+
+  const run = async ms => {
+    for (let spent = 0; spent < ms; spent += 20) {
+      clock += .02;
+      globalThis.__setAudioTime(clock);
+      await new Promise(r => realSetTimeout(r, 20));
+    }
+  };
+
+  s.musicToggle();
+  await run(240);
+  const bed = mixVoices(mixDrain());
+  if (!bed.length) failures.push('mix: the music bed is missing');
+  const bedPeak = mixPeak(bed);
+  if (!isFinite(bedPeak.db)) failures.push('mix: the music bed measured no level');
+
+  const loud = rows.slice().sort((a, b) => b.db - a.db).slice(0, 2).map(r => r.name);
+  globalThis.__setAudioTime(bedPeak.at);
+  mixDrain();
+  loud.forEach(k => s[k]());
+  const cueItems = mixVoices(mixDrain());
+  s.musicToggle();
+  if (s.musicOn()) failures.push('mix: music did not stop');
+  if (!cueItems.length) { failures.push('mix: the cue stack made no measurable sound'); return null; }
+
+  const cue = mixPeak(cueItems);
+  const under = mixSumAt(bed, cue.at);
+  const gap = cue.db - mixDb(under);
+  const whole = mixPeak(bed.concat(cueItems));
+
+  let worst = null;
+  rows.forEach(r => { if (!worst || r.db > worst.db) worst = r; });
+  if (worst && worst.db > MIX_CEILING) {
+    failures.push('mix: ' + worst.name + ' peaks at ' + mixShow(worst.db) + 'dB before the limiter, above the ' +
+      mixShow(MIX_CEILING) + 'dB ceiling');
+  }
+  rows.forEach(r => {
+    if (!isFinite(r.db)) failures.push('mix: ' + r.name + ' measured no level');
+    if (r.out > 0) failures.push('mix: ' + r.name + ' would leave the limiter above 0 dBFS (' + mixShow(r.out) + ')');
+  });
+  if (whole.db > MIX_STACK) {
+    failures.push('mix: ' + loud.join('+') + ' over the bed peaks at ' + mixShow(whole.db) +
+      'dB before the limiter, above the ' + mixShow(MIX_STACK) + 'dB stack ceiling');
+  }
+  if (mixLimit(whole.db) > 0) {
+    failures.push('mix: ' + loud.join('+') + ' over the bed clamps the limiter above 0 dBFS (' +
+      mixShow(mixLimit(whole.db)) + ')');
+  }
+  if (gap < MIX_BED_GAP) {
+    failures.push('mix: the music bed is only ' + gap.toFixed(1) + 'dB under ' + loud.join('+') +
+      ', needs ' + MIX_BED_GAP);
+  }
+
+  console.log('mix: bed ' + mixShow(bedPeak.db) + 'dB, ' + loud.join('+') + ' ' + mixShow(cue.db) +
+    'dB over it (' + gap.toFixed(1) + 'dB apart), ' + mixShow(whole.db) + 'dB together, ' +
+    cueItems.length + ' cue voices against ' + bed.length + ' bed voices');
+  return rows.length + ' effects, worst ' + (worst ? worst.name + ' ' + mixShow(worst.db) : 'none') +
+    'dB, bed ' + mixShow(bedPeak.db) + 'dB, stack ' + mixShow(whole.db) + 'dB';
 }
 
 async function deedDeckTest() {
@@ -1253,6 +1491,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'sound') {
     const out = await soundTest();
     if (out) console.log('sound: ' + out);
+  }
+  if (mode === 'all' || mode === 'mix') {
+    const out = await mixTest();
+    if (out) console.log('mix: ' + out);
   }
   if (mode === 'all' || mode === 'deeds') {
     const out = await deedDeckTest();

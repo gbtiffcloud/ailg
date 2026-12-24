@@ -167,12 +167,20 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `look`, `ai`, `settings`.
+
+`mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
+the harness can add up the voices that sound at the same instant and report each effect's level at
+the master bus in dBFS, plus what survives the limiter. It prints one line per effect and fails if a
+single cue asks the limiter for more than 26 dB, a cue over the music bed asks for more than 30 dB,
+the bed sits less than 20 dB under the loudest cue, or the post-limiter peak leaves 0 dBFS. The
+figures are the linear sum of the voices' envelope peaks, so they are an upper bound rather than a
+real meter, and ducking is not modelled — the bed always reads at its unducked level.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
 full CPU games through to bankruptcy, human-turn games, deed-deck grouping and swipe cycling,
-the purchase card (its contents, the Buy and Skip answers, the shortfall state, and that it closes
+the audio mix on top of the sound coverage above, the purchase card (its contents, the Buy and Skip answers, the shortfall state, and that it closes
 on every exit), the auction a skip opens (bids inside cash, the last bidder paying, an empty auction
 leaving the deed with the bank, and no auction reaching a save), the music arrangement shape, AudioContext suspend/close recovery, the save-slot round trip
 (metadata, `pending` clearing, delete, refusing finished games, and the autosave following every turn

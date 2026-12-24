@@ -9,6 +9,53 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.20.0] — 2026-12-24
+
+Sound design had no instrument. The AI section of the handover says the bench comes before the tuning,
+and the reason is written down there: without a measurement, three confident conclusions turned out to be
+wrong. Audio had nothing at all — the harness could count that voices started, and that was the whole of
+it. You also cannot hear the game here, so every mix claim was unverifiable by construction.
+
+This entry adds the measurement and changes nothing players hear.
+
+### Added
+
+- **`mix` mode in `tools/harness.js`, the audio bench.** The stubbed Web Audio context now records gain
+  automation (`setValueAtTime`, the two ramps, `setTargetAtTime`, value curves), the graph between nodes,
+  and the start/stop window of every oscillator and noise source; `__audioCtx()` and `__setAudioTime()`
+  expose it. On top of that the bench finds each voice's envelope peak, multiplies it by every `FGain` on
+  the path to the master bus — so music is counted through `musicBus` at `MUSIC_GAIN × vol` — and sums the
+  voices whose windows overlap. It prints a table of all 22 effects in dBFS at the master bus, the music
+  bed standing alone, the bed under the two loudest cues, and what each reading becomes after the limiter.
+- **Four mix assertions**, so the numbers can fail a build: a single cue above +26 dBFS before the limiter;
+  a cue-over-bed stack above +30 dBFS; a music bed less than 20 dB under the loudest cue; and any reading
+  whose predicted post-limiter peak leaves 0 dBFS. The bench also asserts the model it depends on — master
+  gain 1, limiter at −4 dB and 20:1 — and that every effect produces a measurable voice, so the instrument
+  cannot silently measure nothing.
+- **Determinism.** Two runs print identical tables; the levels do not depend on the random pans and the
+  random noise fill.
+
+### Measured
+
+Baseline for the next session, `vol = 1`:
+
+- The music bed stands at **+0.1 dBFS**; `slam` is the loudest cue at **+20.4**, `win` +19.6, `clang`
+  +18.5, `build` +15.9, `cash` +15.5, `land` +14.6, down to `click` +0.7 and `whoosh` +2.9.
+- `slam`+`win` fired over the bed reaches **+25.3 dBFS**, 27.4 dB above the bed.
+- The limiter holds every reading between **−3.8 and −2.8 dBFS**; nothing reaches 0.
+- The finding worth acting on: **a UI `click` is as loud as the entire music bed** (+0.7 against +0.1), so
+  the bed masks the tick. `slam`/`win` sit 24 dB above the limiter threshold, `click` 4.7 dB above it.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice, `mix` prints an identical table on both runs.
+- The bench catches what it is for: raising `VOL` from 5.4 to 16 trips the cue ceiling and the stack
+  ceiling; raising `MUSIC_GAIN` from .18 to .62 trips the bed gap at 16.6 dB; dropping the limiter to 1.5:1
+  trips the model assertion. All three were reverted.
+- **No browser here — the bench cannot hear.** Its figures are the linear sum of envelope peaks, an upper
+  bound rather than a meter, the limiter prediction ignores the 2 dB knee, and ducking is not modelled.
+  193 KB of 400.
+
 ## [0.19.0] — 2026-12-24
 
 The screenshot showed tiles saying only *Income* and *Luxury* — the tax and transit tiles carried
