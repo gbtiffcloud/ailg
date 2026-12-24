@@ -173,7 +173,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -197,6 +197,15 @@ filtered before it is clipped, and every voice has to have a measurable path to 
 so they are an upper bound rather than a real meter; they say nothing about pitch, and nothing about
 distortion, which the bench cannot model; and ducking is not modelled, so the bed always reads at its
 unducked level.
+
+`perf` is the cost bench, and it exists because "scratchy at dense points" and "laggy after a while" are
+not level problems and no other mode can see them. It renders one bar per section and counts the audio
+objects each one builds — the drop costs 291 nodes across 121 voices and every other section is cheaper —
+then multiplies by the bars one scheduler tick must build and fails above 400 nodes per tick, or above
+340 nodes in any single bar. It also fails if a voice is left in the graph after it ends: every voice must
+carry an `onended` teardown, because undiscarded nodes are walked on every render block and make a long
+game progressively slower. It measures objects, not CPU, and it cannot hear the limiter, which is where
+remaining roughness would come from.
 
 `dance` is the rhythm bench, and it exists because "more variety" and "more dance energy" are countable.
 The drum helpers tag the voices they build, so the bench can render each of the 32 bars on its own,

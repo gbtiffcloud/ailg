@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.26.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.26.1** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre look ai settings`).
+offer auction slots money sound mix dance timbre perf look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -257,7 +257,7 @@ both 0-1, default 1 = the mix every bench measures). The routing that makes them
     effect voices -> fxBus (fxVol) ---------------------------------------> master -> limiter
 
 Both are gain nodes *ahead of* the notes. Multiplying at note-creation time would only take effect on
-the next note, and the scheduler runs 3.2 s of lookahead, so a slider would lag by seconds. `duck()`
+the next note, and the scheduler runs 1.2 s of lookahead, so a slider would lag by seconds. `duck()`
 reads `musicLevel()` so pumping follows the music slider, and `mix` asserts the separation every run:
 Music at 50% leaves the bed at 50% and the effects at 100%, Effects at 50% leaves a cue at 50% and the
 music at 100%.
@@ -292,6 +292,46 @@ against the partials below it.
 
 Proved by mutation: 27 fixed harmonics → `6245Hz, above 2800 — that is the twang`; the arp back up an
 octave → `3204Hz`; the band limit opened to 9 kHz → `3050Hz` and `runs to 9328Hz of partials`.
+
+### The perf bench (cost)
+
+`node tools/harness.js perf` is the one bench that never listens. It renders one bar per section through
+`SND.render`, counts every audio object the bar built, and finds the worst bar; it then multiplies by how
+many bars a single scheduler tick has to build and asserts that burst. Modes of failure it exists for are
+"scratchy at dense points" and "laggy after a while", neither of which a level bench can see.
+
+    section   voices  nodes
+    groove        72    175
+    break         24     62
+    build         49    128
+    drop         121    291
+    drop2        112    264
+    outro         55    127
+
+Budgets are `PERF_BAR_NODES = 340` on the worst bar and `PERF_TICK_NODES = 400` on the worst tick. The
+second is the load-bearing one: a tick that builds several hundred objects is a main-thread turn long
+enough to be heard as a stutter, and the tick is where 0.26.1's biggest win was.
+
+- **Scheduler constants.** `MUSIC_LOOKAHEAD = 1.2` (seconds of music scheduled ahead), `MUSIC_TICK = 250`
+  (how often the tick runs), `MUSIC_GUARD = 2` (bars per tick, a ceiling). At 138 BPM a bar is 1.74 s, so
+  the lookahead covers one bar and the guard rarely binds. Do not raise the lookahead back toward 3.2 s to
+  "be safe": it tripled the per-tick burst (774 nodes) and changed nothing audible. The bench computes
+  `barsPerTick = min(guard, ceil(lookahead / barLen))` from these three, so a tuning change is measured,
+  not argued about.
+- **The teardown contract.** Every voice is created through `tone()` or `noise()`, and both register an
+  `onended` that disconnects the source, its own gain and any local filter — never a shared panner. A node
+  that is not disconnected stays in the graph for the life of the page and is walked on every render block,
+  so cost grows with play time even though the bar looks unchanged. `perf` fails if any registered voice has
+  no teardown. If you add a raw `createOscillator` outside these helpers, you own its `onended`.
+- **Shared pan buses.** `panBus(pan, target)` returns a cached `StereoPanner` for a (destination, pan ±.01)
+  pair, so a bar pays for about three panners instead of one per voice — 63 → 3 in the drop. The cache is
+  keyed to the bus object, and `music()` filters it back to the live `fxBus` whenever the bus is rebuilt;
+  a panner that outlives its bus is a leak. `output()` applies pan before the echo send and the echo
+  branches from the gain, not from the panner, so panning never doubles the send.
+
+What it cannot say: node count is not CPU time and it is not the ear. The master limiter's gain reduction
+during the drop is invisible here, so if the music still sounds torn at density the next suspects are the
+drop's pre-limiter peak and the limiter itself, not the object count.
 
 ### How the music is built
 
