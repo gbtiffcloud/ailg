@@ -94,6 +94,12 @@ frame, a paper sheen across every tile face, a beveled gradient over each colour
 flat chip, brass bezels on the four corner crests and the harbour medallion, a compass tick ring behind
 the medallion, roofed house markers, and a warm halo on the square the player to move is standing on.
 
+Type is sized for a phone held at arm's length rather than for a desktop: sheet body copy is `15px`, the
+smallest label anywhere in the chrome is `11px`, and the deed card's rent ladder is `11.5px` stacked and
+`13px` full screen. Board names are the exception — forty tiles on a phone leave about 26px of width — so
+`fitTileLabels()` measures each name against its own tile and shrinks it to fit, from a `8.3px` cap down
+to whatever the narrowest tiles allow. Raise that cap, not a per-tile size, if the board reads too small.
+
 ## Saves
 
 Four slots, all in `localStorage`, all reachable from **Menu → Saves**:
@@ -123,6 +129,10 @@ storage is unavailable or full, saving reports it with a toast rather than faili
 ## Developing
 
 There is nothing to build. `index.html` is the source and the artifact.
+
+Working on the game with an agent (or after a break)? Read [`AGENTS.md`](AGENTS.md) first: the two-hop
+release path to the live site, the traps around the served branch, and the seeded method for measuring
+AI changes before believing them.
 
 To work on it, edit `index.html` and open it in a browser. The whole game — markup,
 stylesheet and script — lives in that one file so it can be opened from a phone download
