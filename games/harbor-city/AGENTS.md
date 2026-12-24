@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.26.1** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.27.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -301,14 +301,16 @@ many bars a single scheduler tick has to build and asserts that burst. Modes of 
 "scratchy at dense points" and "laggy after a while", neither of which a level bench can see.
 
     section   voices  nodes
-    groove        72    175
-    break         24     62
-    build         49    128
-    drop         121    291
-    drop2        112    264
-    outro         55    127
+    groove        40     80
+    break         19     42
+    build         38     80
+    drop          68    142
+    drop2         65    137
+    outro         26     52
 
-Budgets are `PERF_BAR_NODES = 340` on the worst bar and `PERF_TICK_NODES = 400` on the worst tick. The
+Budgets are `PERF_BAR_NODES = 200` on the worst bar and `PERF_TICK_NODES = 240` on the worst tick —
+tightened in 0.27.0, because the 0.26.1 figures they were set from (291 a bar) would now hide a
+regression the size of that whole release. The
 second is the load-bearing one: a tick that builds several hundred objects is a main-thread turn long
 enough to be heard as a stutter, and the tick is where 0.26.1's biggest win was.
 
@@ -323,6 +325,11 @@ enough to be heard as a stutter, and the tick is where 0.26.1's biggest win was.
   that is not disconnected stays in the graph for the life of the page and is walked on every render block,
   so cost grows with play time even though the bar looks unchanged. `perf` fails if any registered voice has
   no teardown. If you add a raw `createOscillator` outside these helpers, you own its `onended`.
+- **Shaped noise buffers.** A hat, a snare body or a crash is noise plus a filter, and the filter was a
+  node per hit — 13 of them a bar in the drop. `shapedBuf(kind)` renders the band once into a buffer with
+  the same RBJ biquad Web Audio would have used, so the spectrum and level are unchanged while the hit
+  costs two nodes instead of three and no filter CPU at all. Kinds are `hat`, `hatLow`, `body`, `snap`,
+  `tick`, `crash`; anything that sweeps (`f2`) still builds a real filter, because a shape cannot sweep.
 - **Shared pan buses.** `panBus(pan, target)` returns a cached `StereoPanner` for a (destination, pan ±.01)
   pair, so a bar pays for about three panners instead of one per voice — 63 → 3 in the drop. The cache is
   keyed to the bus object, and `music()` filters it back to the live `fxBus` whenever the bus is rebuilt;
@@ -335,71 +342,70 @@ drop's pre-limiter peak and the limiter itself, not the object count.
 
 ### How the music is built
 
-`PROG` is eight chords in A minor at 138 BPM; `section()` maps a bar index to
-`groove 0-7 / break 8-11 / build 12-15 / drop 16-27 / outro 28-31`. Everything else is `bar()`, which
-receives the chord, the next chord and the bar index:
-
-- **`pass`** is `⌊bar/32⌋ % 2`, so the arrangement repeats every **64 bars**, not 32. The second pass
-  rotates the hat patterns again, adds off-beat kicks to the groove and the drop, rotates the stabs to a
-  different rhythm, voices the stabs with a ninth, inverts the hook's contour, adds a fifth below it and
-  puts a 16-note fused arpeggio in the drop. That is the variety — not new chords.
-- **Rotation inside the pass.** Patterns are chosen by phrase position `v = pos % 4`, not fixed per
-  section: `HATS16` (four 16th-note bars from `hatPattern(variant)` — 12 hits with the open "and", 16
-  busy, 8 half-time, and one that leaves the last 16th empty), `STABS` (four off-beat chord rhythms) and
-  `PHRASES = [HOOK, ANSWER, PUSH, ANSWER]` in the drop. That is what took the pass from 13 distinct bars
-  to 20. The drum helpers also tag their voices with a `_role` for the dance bench; nothing at runtime
-  reads it.
-- **Harmony carries extensions and borrowed chords.** Every `PROG` entry has an `e` — an extension tone
-  the melody can resolve to: Am9, Fmaj7, Cadd9, Gadd9, Dm(add9), and an **E7♭9** cadence (the
-  harmonic-minor dominant with a flat ninth). Bar 7's `w` array is a **D major** — the Dorian IV — used
-  on the second pass, which is modal interchange, not a new chord from the key. `toneMap` picks between
-  `v` and `w` per pass, so nothing else in `bar()` needs to know.
+- **Four chords, one loop.** `PROG` is Am–F–C–G — i–VI–III–VII — one chord a bar at 138 BPM, so the
+  harmony comes round every 1.7 s and the arrangement every 32 bars. 0.26.0 had eight chords, an E7♭9
+  cadence, a borrowed D major on the second pass and ninth extensions on every entry. Nobody can predict
+  that inside a 55-second loop, and harmony you cannot predict is harmony you cannot remember.
+- **The hook is written down, not derived.** `HOOK` and `ANSWER` hold literal MIDI notes — four per bar,
+  four bars each, F4 to A5, nothing above 880 Hz. This is the change that mattered: the old melody was
+  rebuilt every bar from whichever chord was current (`fig = [root, third, fifth, root+12]`), which is an
+  arpeggio wearing a tune's clothes. It never repeated, so there was nothing to catch. A hook is the same
+  notes every time. `HOOK` is the call over bars 1-4 of the cycle, `ANSWER` the response over bars 5-8;
+  they alternate every four bars, and both end on the tonic A over the G chord so the loop restarts
+  without a seam.
+- **Order.** groove 0-7 (beat, bass, chords, hook stated quietly), break 8-11 (drums down to a pulse, hook
+  alone with echo, snare roll on 11), build 12-15 (filter opens, roll accelerates, bar 15 empty), drop
+  16-27 (everything, hook doubled an octave below, harmony on the second pass), outro 28-31. The hook is
+  alone in the breakdown on purpose: that is where the ear learns it, and the drop is where it pays off.
+- **Four layers, not six.** The 16th-note arpeggio, its fused twin, the ninth voicing and the second-pass
+  contour inversion are gone — the arp sat in the hook's own register and fought it. What plays is drums,
+  bass, chords and hook, plus one riser per build. Stabs are two a bar in the groove and four in the drop;
+  the hook sits at .055 against the drop's .074, present without taking over.
+- **The bass plays off the beat.** Notes land on .25, 1.25, 2.25 and 3.25 — the 16ths between the kicks —
+  so a kick and a bass note never attack on the same sample. That coincidence is what made the limiter
+  work hardest, and moving the bass bought headroom in both directions at once: the bed could come back
+  up under the 24 dB ceiling without the drop breaking the 6 dB gain-reduction ceiling. Four notes a bar
+  instead of eight.
+- **Variety is per bar in the drums and per phrase in the melody.** `HATS16` rotates four 16th patterns by
+  bar (`v = pos % 4`) — 12 hits with the open "and", 16 busy, 8 half-time, one that leaves the last 16th
+  empty. The drop's arc adds an off-beat kick in 24-27, plus a 2.75 kick and an open 3.75 hat on
+  alternating bars, which is where 22 distinct bars of 32 come from without adding a voice to play. The
+  second pass swaps `HOOK`/`ANSWER` and adds a fourth below the melody in the drop.
+- **Drum helpers tag their voices** with `_role` (`kick`, `snare`, `clap`, `hat`, `tom`, `crash`) for the
+  dance bench; nothing at runtime reads it.
 - **Filter automation is the build.** `musicBus` feeds a lowpass (`musicFilter`) before the master, and
   the build opens it `420 → 700 → 1400 → 3200 → 15000 Hz`, one exponential ramp per bar, reset to 20 kHz
   in every other section. This is the tension mechanism from the arrangement literature rather than a
   volume rise. `mix` asserts the automation exists (a start at or under 500 Hz and an arrival at or over
   12 kHz) because the bench models gains, not filters.
 - **The bar before the drop is empty.** Bar 15 keeps only a rising noise sweep and a last-beat zap — no
-  kick, no bass past the second beat, no stabs, no arp. It measures 13.3 dB under bar 13 and the drop
-  lands into that hole. `mix` fails if the gap closes below 3 dB.
+  kick, no bass, no stabs, no hook. It measures ~13 dB under bar 13 and the drop lands into that hole.
+  `mix` fails if the gap closes below 3 dB.
 - **Swing, in sixteenths.** `hats16` delays the off-16ths by `.07` of a 16th, which is 7.6 ms at
   138 BPM. The unit is the *sixteenth*, not the beat: `.018` reads as a plausible constant but measures
   2 ms and is inaudible. `dance` reads the actual offsets and fails under 3 ms.
 - **The drop has an arc.** `arc = pos < 20 ? 0 : pos < 24 ? 1 : 2`. Bars 16-19 are the full band; bars
   20-23 halve the kick and put the hats on the 8ths with a 16th shaker, which is what makes 24-27 land
-  when four-on-the-floor and the crash come back. Since the mix bench now renders all twelve bars, that
+  when four-on-the-floor and the crash come back. Since the mix bench renders all twelve bars, that
   arc is measured rather than assumed.
 - **Chip timbre.** `duty(d, f)` builds a `PeriodicWave` from the Fourier series of a pulse wave,
   `imag[k] = (2/kπ)·sin(kπd)`, cached per duty **and** harmonic count. The count is
   `min(28, ⌊PULSE_TOP/f⌋ + 1)` with `PULSE_TOP = 5000`, so the series is band-limited by pitch: a 110 Hz
   bass keeps 27 harmonics and a 933 Hz lead gets 5. Without that the same 27 harmonics rode every note
   and the high ones had a spectral centroid of 12.5 kHz. `.25` is the reedy lead, `.125` the nasal stab,
-  `.5` the hollow octave. Nothing in the arrangement plays above 933 Hz — the arpeggio and the build
-  stabs used to sit an octave higher at 1760 Hz, which is where the twang was loudest. `tone({duty})` uses it and falls back to `type:'square'` when the browser has no
-  `createPeriodicWave`. This is the single biggest difference from a plain oscillator and the reason the
-  lead cuts through.
-- **Motif development.** Beyond the three phrases: the drop's fourth bar of each phrase resolves its
-  last two notes to the chord's ninth rather than the root (`ninth = drop && pos % 4 === 3`), and the
-  second pass **sequences** the drop's final phrase up a whole tone (`seq`). `mix` renders bar 19 and
-  fails if no voice sounds the chord's extension.
-- **The hook.** `HOOK`, `ANSWER` and `PUSH` are three rhythmic phrases over a bar, played on the 25%
-  pulse with no distortion: `HOOK` is the call, `ANSWER` the response, `PUSH` a syncopated variant that
-  anticipates the next bar. The drop takes them in that rotation; the groove and outro still alternate
-  `HOOK`/`ANSWER`. Both read their
-  pitches from the chord's own trio (`fig = [root, third, fifth, root+12]`), so the contour is
-  memorable while the harmony moves underneath — the NES trick of implying chords from a single voice.
-  The last note of each phrase falls with a `curve`, the stair-stepped sweep the hardware did.
-- **Heaviness.** The bass is now a **triangle**, the NES bass channel, where it used to be a filtered
-  sawtooth: 16ths on a root/fifth/octave pattern, with a pick click on every note, an octave pulse on
-  the drop, a sine at `note−12` clamped at MIDI 33, and `kick(beat, gain, hard)` adding a 92→38 Hz sine
-  plus a 3.2 kHz click. `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump.
-- **The sub is one voice per downbeat, behind the kick.** At the drop's loudest instant the bench counts
-  28 voices and the top of the pile was 38–44 Hz sine from *four* layers landing together: the hard
-  kick's own sub (.3, on top of the kick body at .245), the bar-16 boom (.3), the crash sub (.9 × level)
-  and the bass sub layer. Four near-identical sub sines on one instant is mud and headroom, not weight,
-  and a phone speaker cannot reproduce them anyway. They are now .18 at +12 ms, .18 at +20 ms, .5 at
-  +15 ms and .052 at +14 ms. That single change bought **3.7 dB** of limiter headroom — at 0.22.0's bus
-  level the drop asks 7.8 dB instead of 11.5 — which is what let `MUSIC_GAIN` go back up.
+  `.5` the hollow octave. Nothing in the arrangement plays above 933 Hz — the hook tops out at A5, 880
+  Hz, which is where the 0.25.1 twang fix put the ceiling. `tone({duty})` uses it and falls back to
+  `type:'square'` when the browser has no `createPeriodicWave`. This is the single biggest difference
+  from a plain oscillator and the reason the lead cuts through.
+- **Heaviness.** The bass is a **triangle**, the NES bass channel: four notes a bar with a pick click on
+  the first and third, a sine at `note−12` and a hollow octave pulse in the drop. `kick(beat, gain,
+  hard)` is a 170→44 Hz sine; `hard` adds a lowpassed thump, a 92→38 Hz sub 12 ms late and a click.
+  `snare(beat, gain, hard)` is a shaped-noise body plus a 235→150 Hz triangle, with a bright snap when
+  `hard`.
+- **The sub is one voice per downbeat.** At the drop's loudest instant the bench counts 68 voices, and
+  the low end is three sources rather than seven: the hard kick's sub (.115, +12 ms), the bass sine
+  (.055, +12 ms) and the crash sub (.5 × level, +15 ms). Stacking near-identical sub sines on one
+  instant is mud and headroom, not weight, and a phone speaker cannot reproduce them anyway.
 - **The effect balance is a table, not a scatter of gains.** `CUE_TRIM` maps each cue to one factor,
   applied by `trimmed(name, fn)` through a `cueTrim` the tone/noise builders multiply in for anything
   off the music bus. The ceiling on the cue group is the `MIX_BED_OVER` gap, so the loud events can
@@ -412,15 +418,12 @@ receives the chord, the next chord and the bar index:
   generates. Only the triangle bass goes through it, and `mix` enforces that no noise voice and nothing
   above 500 Hz may be routed there. `dropDirt(target)` prunes a chain when `runBus` is swapped.
 - **Ducking is proportional, shallow and slow.** `duck(k, ramp)` takes a *fraction* of
-  `MUSIC_GAIN × vol` (now `.13`) and clamps it at .3, ramping down in 120 ms and back over 1.15 s. It
+  `MUSIC_GAIN × vol` (now `.155`) and clamps it at .3, ramping down in 120 ms and back over 1.15 s. It
   used to take an absolute level — `.07` on an `.18` bus, a −8 dB hole with a 60 ms dive and a 750 ms
-  recovery,
-  fired by every cash, stamp, slam, clang and win. That was the "fading in weird spots". `mix` fails if
-  a cue ever takes the music below 30% of its level.
-- **Breakdown** is bar 8 of even passes: no kick at all for a full bar, a rising noise bed and a low
-  sine pedal. Bar 11 turns it around with eight accelerating snares, a four-tom run and a sweep.
-- Fills at `pos % 4 === 3` in the drop (four toms on the last beat), crashes on bars 16 and 24, and a
-  crash on the last bar of the outro.
+  recovery, fired by every cash, stamp, slam, clang and win. That was the "fading in weird spots". `mix`
+  fails if a cue ever takes the music below 30% of its level.
+- Fills at `pos % 4 === 3` in the drop (two toms on the last beat), crashes on bars 16 and 24, a riser on
+  bar 27, and a crash on the last bar of the outro.
 
 ## 5. How the AI works today
 
