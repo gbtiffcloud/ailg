@@ -9,6 +9,71 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.21.0] — 2026-12-24
+
+The music was in the right key and the right mood, and it did the same thing every 32 bars: eight bars
+of groove, four of near-silence, four of build, twelve of the same drop. The brief was more hype, a
+heavier drop, a real breakdown, and variation instead of a loop. The bench from 0.20.0 is what turned
+"heavier" into a number, and measured against the old arrangement the drop was only **1.5 dB** above
+the groove — the "hype" was mostly the same level played twice.
+
+### Added
+
+- **A second pass.** `pass` is `⌊bar/32⌋ % 2`, so the arrangement now repeats every **64 bars**. The
+  second pass flips the hi-hat pattern and its stereo side, adds off-beat kicks to the groove and the
+  drop, voices the stabs as a ninth instead of a plain triad, reorders the drop arpeggio and lays a
+  counter-melody over it. Fills land on the last beat of every fourth drop bar, with crashes on bars
+  16 and 24 and a last-bar crash in the outro.
+- **A breakdown that breaks down.** Bar 8 of even passes has no kick at all for a full bar — a rising
+  noise bed and a low sine pedal instead — then bar 11 turns it around with eight accelerating snares,
+  a four-tom run and a sweep into the build. On the second pass the same bar keeps a half-time kick so
+  the two breakdowns are not the same event.
+- **Weight in the drum machine.** `kick(beat, gain, hard)` adds a 92→38 Hz sine and a 3.2 kHz click;
+  `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump; there are new `clap()`, `tom()` and
+  `crash()` voices. The drop doubles every bass note with a sine at `note−12`, clamped at MIDI 33.
+- **A build that ends in nothing.** The last build bar halves the hats, drops the eighth-note arpeggio
+  and leaves a lone sweep, so the drop lands after a gap rather than on top of the build.
+- **`SND.render(from, count, at)`** — plays bars from an index without the scheduler. It is a test hook:
+  it is how the bench measures one section in isolation.
+
+### Measured, before and after
+
+Time-weighted mean and peak of four bars, `vol = 1`, measured by running the bench over each
+arrangement through the same `SND.render` hook:
+
+| Section | Before mean | After mean | Before peak | After peak |
+|---|---|---|---|---|
+| groove | −6.7 dB | −6.6 dB | +0.1 dB | +0.1 dB |
+| break | −13.7 dB | −10.8 dB | −3.9 dB | +1.7 dB |
+| build | −8.9 dB | −4.3 dB | −2.5 dB | +2.4 dB |
+| drop | −5.2 dB | **+1.2 dB** | +2.5 dB | **+8.3 dB** |
+| outro | −6.8 dB | −8.6 dB | +0.1 dB | −1.7 dB |
+
+The drop gained **6.4 dB** of mean level and 5.8 dB of peak without touching `MUSIC_GAIN`: the weight is
+in the arrangement, not in the master. The breakdown is deliberately *not* quieter on average than the
+old one (−10.8 against −13.7 dB) — the old four bars were merely empty, while these have a real full stop
+in bar 8 and a turnaround in bar 11 that peaks 5.6 dB higher. That is the difference between space and a
+breakdown. The outro is 1.8 dB quieter so the drop gets more contrast on the way back in.
+
+The second pass of the drop is 433 voices against 369, so the loop is no longer identical. The loudest
+cues over the drop now read +25.6 dB and 21.3 dB above the bed, against 27.8 dB before — the tightest of
+the mix guardrails, at 1.3 dB of slack over its floor. The limiter still holds everything between −3.8
+and −2.8 dBFS.
+
+Measured against the old arrangement, the new assertions would have failed two of the three: the drop
+was 1.5 dB over the groove where the floor is 3, and the second pass repeated the first exactly.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `mix` prints an identical table on two runs.
+- Three new assertions, proved by mutation rather than assumed: forcing `pass = 0` trips *the second
+  pass repeats the first exactly*; giving the breakdown its groove drums back trips *the breakdown is
+  only 1.0 dB under the groove*; and stripping the drop's sub layer and hard kicks leaves it 5.2 dB
+  above the groove, still passing — the weight is not hanging on one layer.
+- **No browser here, so nobody has heard this.** The bench measures level, not pitch or timbre; the
+  register choices (the 55 Hz clamp on the sub layer, the sine pedal on bar 8) were made by hand, and
+  the phone is the judge. 202 KB of 400.
+
 ## [0.20.0] — 2026-12-24
 
 Sound design had no instrument. The AI section of the handover says the bench comes before the tuning,

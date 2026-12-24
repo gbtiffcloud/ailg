@@ -724,6 +724,8 @@ const MIX_COMP = { threshold: -4, ratio: 20 };
 const MIX_CEILING = 26;
 const MIX_STACK = 30;
 const MIX_BED_GAP = 20;
+const MIX_DROP_LIFT = 3;
+const MIX_BREAK_DROP = 3;
 const MIX_EFFECTS = ['click','step','land','slam','stamp','boing','roll','diceStop','cash','lose',
   'build','demolish','siren','clang','whoosh','paper','fanfare','sad','turnChime','win','coins','coin'];
 
@@ -808,10 +810,14 @@ function mixSumAt(items, t){
   return sum;
 }
 
-function mixPeak(items){
+function mixMarks(items){
   const marks = [];
   items.forEach(x => { marks.push(x.start); marks.push(x.stop); });
-  marks.sort((a, b) => a - b);
+  return marks.sort((a, b) => a - b);
+}
+
+function mixPeak(items){
+  const marks = mixMarks(items);
   let best = 0, at = 0;
   for (let i = 0; i + 1 < marks.length; i++) {
     const t = (marks[i] + marks[i + 1]) / 2;
@@ -819,6 +825,18 @@ function mixPeak(items){
     if (sum > best) { best = sum; at = t; }
   }
   return { sum: best, db: mixDb(best), at: at };
+}
+
+function mixMean(items){
+  const marks = mixMarks(items);
+  let energy = 0, span = 0;
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const dt = marks[i + 1] - marks[i];
+    if (!(dt > 0)) continue;
+    energy += mixSumAt(items, (marks[i] + marks[i + 1]) / 2) * dt;
+    span += dt;
+  }
+  return { sum: span > 0 ? energy / span : 0, db: mixDb(span > 0 ? energy / span : 0) };
 }
 
 async function mixTest(){
@@ -873,8 +891,47 @@ async function mixTest(){
   const bedPeak = mixPeak(bed);
   if (!isFinite(bedPeak.db)) failures.push('mix: the music bed measured no level');
 
+  console.log('mix: section          voices   peak       mean');
+  const profile = {};
+  let dropItems = [], dropPeak = null;
+  [['groove', 0], ['break', 8], ['build', 12], ['drop', 16], ['outro', 28]].forEach(part => {
+    mixDrain();
+    s.render(part[1], 4, clock + 100);
+    const items = mixVoices(mixDrain());
+    if (!items.length) { failures.push('mix: the ' + part[0] + ' section rendered no voices'); return; }
+    const peak = mixPeak(items);
+    const mean = mixMean(items);
+    profile[part[0]] = { db: mean.db, peak: peak.db, voices: items.length, sum: Math.round(mean.sum * 1000) };
+    if (part[0] === 'drop') { dropItems = items; dropPeak = peak; }
+    console.log('mix:   ' + (part[0] + '            ').slice(0, 12) + ('      ' + items.length).slice(-7) +
+      '  ' + ('       ' + mixShow(peak.db)).slice(-9) + 'dB' + ('        ' + mixShow(mean.db)).slice(-9) + 'dB');
+  });
+
+  mixDrain();
+  s.render(48, 4, clock + 200);
+  const secondPass = mixVoices(mixDrain());
+
+  if (!profile.groove || !profile.drop || !profile.break || !secondPass.length) {
+    failures.push('mix: the section profile is incomplete');
+  } else {
+    const lift = profile.drop.db - profile.groove.db;
+    const rest = profile.groove.db - profile.break.db;
+    if (lift < MIX_DROP_LIFT) {
+      failures.push('mix: the drop is only ' + lift.toFixed(1) + 'dB above the groove, needs ' + MIX_DROP_LIFT);
+    }
+    if (rest < MIX_BREAK_DROP) {
+      failures.push('mix: the breakdown is only ' + rest.toFixed(1) + 'dB under the groove, needs ' + MIX_BREAK_DROP);
+    }
+    const second = mixMean(secondPass);
+    if (secondPass.length === profile.drop.voices && Math.round(second.sum * 1000) === profile.drop.sum) {
+      failures.push('mix: the second pass of the drop repeats the first exactly');
+    }
+    console.log('mix: section profile: drop +' + lift.toFixed(1) + 'dB over the groove, breakdown ' +
+      rest.toFixed(1) + 'dB under it, second pass ' + secondPass.length + ' voices against ' + profile.drop.voices);
+  }
+
   const loud = rows.slice().sort((a, b) => b.db - a.db).slice(0, 2).map(r => r.name);
-  globalThis.__setAudioTime(bedPeak.at);
+  if (dropPeak) globalThis.__setAudioTime(dropPeak.at);
   mixDrain();
   loud.forEach(k => s[k]());
   const cueItems = mixVoices(mixDrain());
@@ -883,9 +940,9 @@ async function mixTest(){
   if (!cueItems.length) { failures.push('mix: the cue stack made no measurable sound'); return null; }
 
   const cue = mixPeak(cueItems);
-  const under = mixSumAt(bed, cue.at);
+  const under = mixSumAt(dropItems, cue.at);
   const gap = cue.db - mixDb(under);
-  const whole = mixPeak(bed.concat(cueItems));
+  const whole = mixPeak(dropItems.concat(cueItems));
 
   let worst = null;
   rows.forEach(r => { if (!worst || r.db > worst.db) worst = r; });
@@ -910,9 +967,9 @@ async function mixTest(){
       ', needs ' + MIX_BED_GAP);
   }
 
-  console.log('mix: bed ' + mixShow(bedPeak.db) + 'dB, ' + loud.join('+') + ' ' + mixShow(cue.db) +
-    'dB over it (' + gap.toFixed(1) + 'dB apart), ' + mixShow(whole.db) + 'dB together, ' +
-    cueItems.length + ' cue voices against ' + bed.length + ' bed voices');
+  console.log('mix: bed ' + mixShow(bedPeak.db) + 'dB standing, ' + loud.join('+') + ' ' + mixShow(cue.db) +
+    'dB over the drop (' + gap.toFixed(1) + 'dB apart), ' + mixShow(whole.db) + 'dB together, ' +
+    cueItems.length + ' cue voices against ' + dropItems.length + ' drop voices');
   return rows.length + ' effects, worst ' + (worst ? worst.name + ' ' + mixShow(worst.db) : 'none') +
     'dB, bed ' + mixShow(bedPeak.db) + 'dB, stack ' + mixShow(whole.db) + 'dB';
 }
