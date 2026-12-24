@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.24.0">
+<meta name="hc-version" content="0.25.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1485,6 +1485,7 @@ const SND = (function(){
     boing: .82, lose: .85, paper: .88, step: .55
   };
   let cueTrim = 1;
+  let drumRole = null;
   const BPM = 138;
   const BEAT = 60 / BPM;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -1662,6 +1663,7 @@ const SND = (function(){
         if(o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t + (o.slide == null ? a + d : o.slide));
       }
       if(o.detune) osc.detune.value = o.detune;
+      if(drumRole) osc._role = drumRole;
       const peak = Math.max(o.gain == null ? .3 : o.gain, .0002) * VOL * vol *
         (o && o.bus === 'music' ? 1 : cueTrim);
       g.gain.setValueAtTime(.0001, t);
@@ -1701,6 +1703,7 @@ const SND = (function(){
       if(o.f2) bq.frequency.exponentialRampToValueAtTime(Math.max(40, o.f2), t + a + d);
       bq.Q.value = o.q || 1;
       const g = ctx.createGain();
+      if(drumRole) n._role = drumRole;
       const peak = Math.max(o.gain == null ? .3 : o.gain, .0002) * VOL * vol *
         (o && o.bus === 'music' ? 1 : cueTrim);
       g.gain.setValueAtTime(.0001, t);
@@ -2018,6 +2021,38 @@ const SND = (function(){
     {b: 3.75, n: 0, d: .62}
   ];
 
+  const PUSH = [
+    {b: 0, n: 0, d: .3},
+    {b: .5, n: 2, d: .3},
+    {b: 1, n: 1, d: .3},
+    {b: 1.75, n: 3, d: .7},
+    {b: 2.5, n: 2, d: .3},
+    {b: 3, n: 1, d: .3},
+    {b: 3.75, n: 3, d: .3}
+  ];
+  const PHRASES = [HOOK, ANSWER, PUSH, ANSWER];
+
+  function hatPattern(variant){
+    const out = [];
+    for(let k = 0; k < 16; k++){
+      const slot = k % 4;
+      if(variant === 0 && slot === 1) continue;
+      if(variant === 2 && slot !== 0 && slot !== 2) continue;
+      if(variant === 3 && slot === 3) continue;
+      let g = slot === 0 ? .036 : slot === 2 ? .05 : .024;
+      let d = .022;
+      if(variant === 1 && slot === 1) g = .026;
+      if(variant === 1 && slot === 3) g = .03;
+      if(slot === 2) d = .055;
+      if(variant === 3 && slot === 1) g = .03;
+      out.push({k: k, g: g, d: d});
+    }
+    return out;
+  }
+  const HATS16 = [hatPattern(0), hatPattern(1), hatPattern(2), hatPattern(3)];
+
+  const STABS = [[.5, 1.5, 2.5, 3.5], [.75, 1.75, 2.75, 3.75], [.5, 1.75, 3.25], [.75, 2.5]];
+
   let leadSend = null, leadDelay = null, runBus = null;
 
   function musicBusGet(){
@@ -2071,17 +2106,20 @@ const SND = (function(){
     const thin = sec === 'build' && pos - 12 === 3;
 
     function kick(beat, g, hard){
+      drumRole = 'kick';
       const at = t0 + beat * BEAT;
       tone({at: at, f: 168, f2: 44, a: .002, d: .17, gain: g == null ? .24 : g,
         type: 'sine', bus: 'music'});
       noise({at: at, type: 'lowpass', f: 260, q: 1, a: .001, d: .05,
         gain: .11, bus: 'music'});
       if(hard){
-        tone({at: at + .012, f: 92, f2: 38, a: .001, d: .26, gain: .18, type: 'sine', bus: 'music'});
+        tone({at: at + .012, f: 92, f2: 38, a: .001, d: .26, gain: .16, type: 'sine', bus: 'music'});
         noise({at: at, type: 'bandpass', f: 3200, q: 1.2, a: .0005, d: .02, gain: .07, bus: 'music'});
       }
+      drumRole = null;
     }
     function snare(beat, g, hard){
+      drumRole = 'snare';
       const at = t0 + beat * BEAT;
       noise({at: at, type: 'bandpass', f: 1900, q: .9, a: .001, d: .13,
         gain: g == null ? .16 : g, bus: 'music', pan: .12});
@@ -2095,15 +2133,19 @@ const SND = (function(){
         tone({at: at, f: 180, f2: 118, a: .001, d: .13, gain: .12,
           type: 'triangle', bus: 'music'});
       }
+      drumRole = null;
     }
     function clap(beat, g){
+      drumRole = 'clap';
       for(let k = 0; k < 3; k++){
         noise({at: t0 + beat * BEAT + k * .012, type: 'bandpass', f: 1800 + k * 380, q: 1.6,
           a: .001, d: .05 + k * .02, gain: (g == null ? .06 : g) * (1 - k * .18),
           bus: 'music', pan: .2});
       }
+      drumRole = null;
     }
     function hats(count, g, flip){
+      drumRole = 'hat';
       for(let k = 0; k < count; k++){
         if(count === 16 && k % 4 === 1 && !flip) continue;
         const open = count === 16 && k % 4 === (flip ? 3 : 2);
@@ -2112,14 +2154,27 @@ const SND = (function(){
           d: open ? .055 : .022, gain: open ? .058 : ((k % 2 ? .02 : .036) * (g == null ? 1 : g)),
           bus: 'music', pan: flip ? .26 : -.28});
       }
+      drumRole = null;
+    }
+    function hats16(pat, g){
+      drumRole = 'hat';
+      pat.forEach(h => {
+        noise({at: t0 + h.k * BEAT / 4, type: 'highpass', f: 7400, q: .8, a: .001,
+          d: h.d || .022, gain: h.g * (g == null ? 1 : g), bus: 'music',
+          pan: h.k % 2 ? .26 : -.28});
+      });
+      drumRole = null;
     }
     function tom(beat, f, g){
+      drumRole = 'tom';
       tone({at: t0 + beat * BEAT, f: f, f2: f * .55, a: .002, d: .16,
         gain: g == null ? .12 : g, type: 'sine', bus: 'music', pan: .2});
       noise({at: t0 + beat * BEAT, type: 'bandpass', f: f * 2.2, q: 2.4,
         a: .001, d: .05, gain: .05, bus: 'music'});
+      drumRole = null;
     }
     function crash(beat, g){
+      drumRole = 'crash';
       const lvl = g == null ? .1 : g;
       noise({at: t0 + beat * BEAT, type: 'highpass', f: 4200, q: .7, a: .002,
         d: .95, gain: lvl, bus: 'music', pan: .3});
@@ -2127,16 +2182,21 @@ const SND = (function(){
         d: .6, gain: lvl * .5, bus: 'music', pan: -.3});
       tone({at: t0 + beat * BEAT + .015, f: 70, f2: 40, a: .002, d: .5, gain: lvl * .5,
         type: 'sine', bus: 'music'});
+      drumRole = null;
     }
 
     if(sec === 'groove'){
+      const v = pos % 4;
       [0, 1, 2, 3].forEach(b => kick(b, .24));
-      if(pass){ kick(2.75, .16); kick(3.75, .14); }
+      if(v === 1) kick(3.5, .13);
+      if(v === 3) kick(2.75, .13);
+      if(pass && v !== 1) kick(3.75, .12);
       snare(1);
       snare(3);
-      if(pass) clap(3, .05);
-      hats(16, 1, pass);
-      if(pos % 4 === 3){ tom(3.25, 170, .09); tom(3.5, 140, .1); }
+      clap(1, .04);
+      clap(3, .045);
+      hats16(HATS16[(v + pass * 2) % 4], 1);
+      if(v === 3){ tom(3.25, 170, .09); tom(3.5, 140, .1); }
     } else if(sec === 'break'){
       if(pos === 8 && !pass){
         noise({at: t0, type: 'highpass', f: 2800, f2: 8600, q: .6, a: .55, d: 1.3,
@@ -2188,26 +2248,37 @@ const SND = (function(){
           a: .05, d: BEAT, gain: .07, bus: 'music'});
       }
     } else if(drop){
-      [0, 1, 2, 3].forEach(b => kick(b, .245, true));
-      kick(3.5, .15, true);
-      if(pass) kick(2.75, .18, true);
+      const v = pos % 4;
+      const arc = pos < 20 ? 0 : (pos < 24 ? 1 : 2);
+      if(arc === 1){
+        kick(0, .24, true);
+        kick(2, .22, true);
+        for(let k = 1; k < 16; k += 2){
+          noise({at: t0 + k * BEAT / 4, type: 'highpass', f: 9000, q: .7, a: .001,
+            d: .03, gain: .03, bus: 'music', pan: .12});
+        }
+      } else {
+        [0, 1, 2, 3].forEach(b => kick(b, .23, true));
+        kick(3.5, .15, true);
+        if((arc === 2 && v % 2 === 0) || pass) kick(2.75, .16, true);
+      }
       snare(1, .17, true);
       snare(3, .17, true);
-      clap(1, .05);
-      clap(3, .05);
-      hats(16, 1, pass);
+      clap(1, .036);
+      clap(3, .04);
+      hats16(HATS16[arc === 1 ? 2 : (v + pass * 2) % 4], 1);
       noise({at: t0 + 1.75 * BEAT, type: 'highpass', f: 6400, q: 1, a: .002, d: .09,
         gain: .05, bus: 'music', pan: .3});
       if(pos === 16 || pos === 24) crash(0, .1);
-      if(pos % 4 === 3){
+      if(v === 3){
         tom(3, 200, .1); tom(3.25, 160, .1); tom(3.5, 130, .1); tom(3.75, 100, .12);
       }
     } else if(sec === 'outro'){
       kick(0, .22);
-      kick(2, .2);
+      if(pos % 2) kick(2, .2);
       snare(1, .12);
       snare(3, .12);
-      hats(8, .6, pass);
+      hats(pos === 30 ? 4 : 8, .6, pass);
       if(pos === 31) crash(0, .09);
     }
 
@@ -2230,15 +2301,20 @@ const SND = (function(){
         d: .018, gain: .016, bus: 'music'});
       if(drop){
         tone({at: t0 + i * stepLen, f: hz(note + 12), duty: .5, a: .002,
-          d: stepLen * .85, gain: .04, bus: 'music'});
+          d: stepLen * .85, gain: .035, bus: 'music'});
         tone({at: t0 + i * stepLen + .014, f: hz(note - 12 >= 33 ? note - 12 : note), type: 'sine', a: .006,
-          d: stepLen * .9, gain: .052, bus: 'music'});
+          d: stepLen * .9, gain: .047, bus: 'music'});
       }
     });
 
     if(sec === 'groove' || drop || sec === 'outro'){
+      const v = pos % 4;
+      if((sec === 'groove' || drop) && (v === 1 || v === 3)){
+        tone({at: t0 + 3.75 * BEAT, f: hz(chord.b + 12), type: 'triangle', a: .002,
+          d: BEAT * .2, gain: drop ? .06 : .05, bus: 'music', dirt: true});
+      }
       const fig = [chord.v[0] + 12, chord.v[1] + 12, chord.v[2] + 12, chord.v[0] + 24];
-      const phrase = (drop && pos % 2) ? ANSWER : HOOK;
+      const phrase = drop ? PHRASES[pos % 4] : (pos % 2 ? ANSWER : HOOK);
       const leadGain = drop ? .062 : .042;
       phrase.forEach((n, i) => {
         const idx = (pass && drop) ? 3 - n.n : n.n;
@@ -2282,7 +2358,7 @@ const SND = (function(){
       }
     }
 
-    const stabBeats = sec === 'break' ? [3.5] : (sec === 'build' ? [3.5] : [.5, 1.5, 2.5, 3.5]);
+    const stabBeats = sec === 'break' || sec === 'build' ? [3.5] : STABS[(pos + (pass ? 2 : 0)) % 4];
     const tones = pass ? [0, 1, 3] : [0, 1, 2];
     stabBeats.forEach(beat => {
       tones.forEach((vi, i) => {
@@ -2411,6 +2487,7 @@ const SND = (function(){
     duckFloor: () => duckFloor,
     repair: repair, state: () => (ctx ? ctx.state : 'none'),
     section: (b) => section(b),
+    beat: () => BEAT,
     render: (from, count, at) => {
       for(let i = 0; i < count; i++){
         const k = from + i;

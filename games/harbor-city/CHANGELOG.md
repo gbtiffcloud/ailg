@@ -9,6 +9,92 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.25.0] — 2026-12-24
+
+"More variety and dance energy" is not a vibe, it is a count: how many bars of the 32-bar pass are
+actually different from each other. So the bench got a rhythm instrument before the music got touched,
+and it said the arrangement was **13 distinct bars out of 32** — the groove was **2 bars on repeat** for
+all 8, and the drop was **3 bars** spread over 12. That is what "no variety" is. It now reads **20**.
+
+The percussion had to become measurable first. `kick`, `snare`, `clap`, `hats`, `tom` and `crash` now tag
+the voices they build with a `_role`, and `node tools/harness.js dance` renders each bar on its own,
+buckets every hit to a 16th and compares bars by what lands where. It reports, per section: how many
+bars are distinct, kicks a bar, hats a bar, off-beat accents, how many bars carry a backbeat, and how
+many hits sit off the 8th grid.
+
+### Changed
+
+- **Hats rotate through four patterns instead of one.** `hatPattern(variant)` builds four 16th-note
+  bars — the old 12-hit bar with the open "and", a busy 16-hit bar, a half-time bar on the 8ths, and a
+  bar that leaves the last 16th empty — and the bar picks one by `pos % 4`, rotated again by `pass`. The
+  drop uses four distinct hat patterns across its twelve bars; so does the groove.
+- **Kicks are syncopated by phrase position.** The groove is four-on-the-floor plus a kick on the "and"
+  of 4 in bar 1 of the phrase, a kick on the "and" of 3 in bar 3, and the second pass keeps its 3.75
+  push. 4.50 kicks a bar, and no two groove bars are the same.
+- **The backbeat is clapped, not just snared.** `clap` used to fire once, on the third beat, and only on
+  the second pass. It now hits both backbeats in the groove and the drop, at .04 and .045, so every bar
+  in both sections carries a backbeat.
+- **The stabs rotate onto four rhythms.** `STABS` holds `.5,1.5,2.5,3.5`, a pushed 8th version,
+  `.5,1.75,3.25`, and a pair, selected by `pos % 4` and rotated by pass — so the off-beat chord no longer
+  lands in the same place for eight bars running.
+- **The bass anticipates.** On phrase positions 1 and 3 an extra triangle note on the "a" of 4 runs
+  through the dirt stage, which is the pickup that makes a bar lean into the next one.
+- **The drop has an internal arc, not twelve identical bars.** Bars 16-19 are the full band. Bars 20-23
+  drop to a half-time kick with the hats off the 8th grid and a 16th shaker — the "hands up" four bars.
+  Bars 24-27 come back to four-on-the-floor with the extra kick and the crash on 24. That single change
+  is most of the extra distinct bars.
+- **A third phrase, `PUSH`,** joins `HOOK` and `ANSWER`, and the drop rotates `PHRASES = [HOOK, ANSWER,
+  PUSH, ANSWER]` by bar instead of alternating two. The first drop bar is still `HOOK` and bars 16 and
+  24 still match on the same chord, so the call-and-response reading holds.
+- **The outro thins out** — the second kick goes to alternate bars and the hats to an 8th bar before the
+  final crash, instead of eight identical bars.
+
+### The measurement
+
+`node tools/harness.js dance`, one 32-bar pass:
+
+| Section | Bars | Distinct | Kicks/bar | Hats/bar | Off-beat | Backbeat | Off-grid |
+|---|---|---|---|---|---|---|---|
+| groove | 8 | 2 → **4** | 4.00 → **4.50** | 12.0 → **12.0** | 4.0 → **4.3** | 8/8 → **8/8** | 4.3 → **4.5** |
+| break | 3 | 3 → 3 | 1.00 | 5.3 | 3.0 | 0/3 | 0.0 |
+| build | 4 | 3 → 3 | 1.50 | 7.0 | 3.0 | 1/4 | 0.0 |
+| drop | 12 | 3 → **8** | 5.00 → **4.17** | 12.0 → **10.7** | 5.0 → **4.7** | 12/12 → **12/12** | 4.5 → **3.3** |
+| outro | 4 | 2 → **4** | 2.00 → **1.50** | 8.0 → **7.0** | 4.0 → **3.0** | 4/4 → **4/4** | 0.0 |
+
+Whole pass: **13 → 20** distinct bars of 32, with **4** hat patterns in the drop and **4** in the groove.
+The drop gives back some kick and hat density on purpose: 4 of its 12 bars are the half-time hands-up
+bars, which is what makes the last four hit.
+
+Levels moved, and the mix bench was extended to catch it: it used to measure **four bars of each
+section**, which meant two thirds of the drop — including the whole new arc — was never measured. It now
+renders every bar of every section (groove 8, break 4, build 4, drop 12, outro 4) and the second pass
+over the same twelve. The bed rises .1 dB and the drop asks for 5.5 dB of gain reduction over its full
+twelve bars against 5.0 over its first four, because the second half is now denser.
+
+| Section | Voices | Peak | Mean | GR max | GR duty |
+|---|---|---|---|---|---|
+| groove | 599 | −2.2 dB | −10.3 dB | 1.7 dB | 8% |
+| break | 99 | −2.9 dB | −16.1 dB | 0.7 dB | 1% |
+| build | 215 | −2.2 dB | −8.9 dB | 1.7 dB | 3% |
+| drop | 1509 | +3.7 dB | −5.0 dB | 5.5 dB | 31% |
+| outro | 228 | −5.3 dB | −13.9 dB | 0.0 dB | 0% |
+
+The bed stands at −2.2 dB, the cue gap at 22.7 dB, the stack at +22.5, the drop 5.4 dB over the groove,
+the breakdown 5.9 under it, the duck floor at 55%. The groove now rides the limiter 8% of the time at
+1.7 dB, which is the cost of the extra claps and syncopated kicks landing with the bass; it is a
+transient poke, well inside the 45% duty cap.
+
+### Verification
+
+- `node tools/check.mjs` — static checks pass, 205 KB of 400, version 0.25.0 matches the changelog.
+- `node --max-old-space-size=900 tools/harness.js all` — `ALL SIMULATIONS PASSED`, twice.
+- Dance guards proved by putting each fault back: one hat pattern everywhere → `the drop only uses 2 hat
+  patterns, needs 3`; hats with no off-beat → `the drop has 0.7 off-beat accents a bar, needs 4`; the
+  kick untagged → `the drop averages 0.00 kicks a bar` and `5 distinct bars in 12, needs 6`.
+- Also proved earlier in this line of work: a single stab rhythm and a single hat pattern both still pass
+  the distinct-bar count, because the kick syncopation and the arc carry the variety on their own. That
+  is why the hat guard counts *hat patterns* specifically rather than trusting the bar count.
+
 ## [0.24.0] — 2026-12-24
 
 0.23.0 fixed the pumping and the fried mids, and broke the balance doing it: the music was left **7.3 dB
