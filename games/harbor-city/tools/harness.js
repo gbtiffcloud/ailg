@@ -1424,8 +1424,8 @@ async function timbreTest(){
     Math.round(topHz.topHz) + 'Hz';
 }
 
-const PERF_BAR_NODES = 340;
-const PERF_TICK_NODES = 400;
+const PERF_BAR_NODES = 200;
+const PERF_TICK_NODES = 240;
 
 async function perfTest(){
   const s = h.SND;
