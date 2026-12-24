@@ -23,12 +23,13 @@ to Harbor City.
   so they defend their colour groups, lift their mortgages, and in a game of three or more come to you
   with trade offers of their own (see [Trading](#trading)).
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
-  so there are no audio files to download and the game works offline. The track is a 64-bar
-  arrangement at 138 BPM in A minor that moves through a groove, a breakdown with a full bar of
-  silence, a build and a drop, and the second pass through it is played differently from the first.
-  Its voices are built the way a Famicom built them — pulse waves at 12.5%, 25% and 50% duty, a
-  triangle bass, noise percussion — with a distorted bass and a lead hook that answers itself on
-  alternate bars.
+  so there are no audio files to download and the game works offline. The track loops a four-chord
+  i–VI–III–VII progression at 138 BPM in A minor — Am, F, C, G — under a written eight-bar hook, and
+  moves through a groove, a breakdown where that hook plays alone, a build, a drop that doubles it an
+  octave down, and an outro, with the bar before the drop left empty. The second time through, the call
+  and the answer swap and the drop gains a harmony line. Its voices are built the way a Famicom built
+  them — pulse waves at 12.5%, 25% and 50% duty, a triangle bass, noise percussion — with a distorted
+  bass and a hook that repeats rather than wanders.
 - The match saves automatically at the start of each turn, and can be parked in any of three
   manual save slots (see [Saves](#saves)).
 
