@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.13.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.20.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound look ai settings`).
+offer auction slots money sound mix look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -100,6 +100,44 @@ old implementations, and tallies wins, net-worth margin, sets, houses, bankruptc
 to confirm identical output, then trust it. Delete it before committing.
 
 **Do not claim a gain below +8 points over null on 200+ games.** Parity is parity — say so.
+
+### The mix bench (sound design)
+
+Sound has the same problem the AI had — you cannot hear it in this sandbox — so the numbers are the
+only evidence. `node tools/harness.js mix` is that instrument:
+
+    cd games/harbor-city && node tools/harness.js mix
+
+The stub records every gain automation and the connections between nodes, so the bench finds each
+voice's envelope peak, multiplies it by the gain on the path to the master bus (music arrives through
+`musicBus` at `MUSIC_GAIN × vol`), and adds up the voices whose start/stop windows overlap. It prints
+one line per effect and ends with the bed, the bed-versus-cue gap and the stack.
+
+Baseline at 0.20.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
+
+| Reading | Value |
+|---|---|
+| Music bed standing | +0.1 dB |
+| Quietest cues | `click` +0.7, `siren` +2.3, `turnChime` +2.6, `whoosh` +2.9 |
+| Mid cues | `paper` +7.3, `lose` +8.1, `boing` +9.3 |
+| Loud cues | `land` +14.6, `cash` +15.5, `build` +15.9, `clang` +18.5, `win` +19.6, `slam` +20.4 |
+| `slam`+`win` over the bed | +25.3, 27.4 dB above the bed |
+| Post-limiter output | −3.8 to −2.8 dBFS, never above −2.8 |
+
+Four failures guard it: a single cue above +26 dB pre-limiter, a cue-over-bed stack above +30 dB, a
+bed less than 20 dB under the loudest cue, or anything that leaves the limiter above 0 dBFS. Changing
+any gain in `SND` — `VOL`, a voice's `gain`, `MUSIC_GAIN`, the limiter — means running `mix` and
+putting the new table in the CHANGELOG entry.
+
+Read it for what it is: the figures are the **linear sum of envelope peaks**, an upper bound, not a
+meter. Real voices are not phase-aligned, so the true output is lower; the limiter prediction ignores
+the 2 dB knee, so it is slightly optimistic; ducking is not modelled, so the bed always reads at its
+unducked level; and the fake clock only advances when the bench drives it, so a run of springy game
+timers collapses into one instant (measure a single cue, never a whole action, from real gameplay).
+
+The first thing the bench said is the one worth acting on later: **a UI `click` (+0.7 dB) is as loud as
+the entire music bed (+0.1 dB)**, so the bed masks the tick, and `slam`/`win` sit 24 dB above the limiter
+threshold while `click` sits 4.7 dB above it.
 
 ## 5. How the AI works today
 
