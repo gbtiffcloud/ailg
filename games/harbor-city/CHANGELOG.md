@@ -9,6 +9,41 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.13.1] — 2026-12-24
+
+A screenshot from a phone, and three of the four things 0.13.0 added were not what they looked like in the
+source. This entry corrects what the screen showed.
+
+### Fixed
+
+- **The left and right column names were being clipped.** `fitTileLabels()` sized every name against
+  `ref.el.clientWidth` — the whole tile — but on the left and right columns the colour bar takes 23% of the
+  width, so the name box is only 77% of what the fitter assumed. Names were set about 30% too large, broke
+  mid-word, and the short tile clipped the result: `Ironworks` drew as `ronworks`, `Saltmarsh` as
+  `altmarsh`, `Tidewater` as `idewater`. The fitter now measures `ref.nm.clientWidth`, the box the text
+  actually occupies, and falls back to the tile width when that is unreadable.
+- **The dashed mooring line never painted.** `outline:2px dashed var(--brass-2)` at
+  `outline-offset:5px` produced no visible dashes on device — not faint, absent. It is replaced by a brass
+  pinstripe built from the same box-shadow rings as the rest of the frame, which demonstrably render:
+  `0 0 0 6px var(--frame-3),0 0 0 7px var(--brass-2),0 0 0 8px var(--frame-3)` leaves a 1px brass inlay
+  line inside the navy band.
+- **The water read as a dotted divider.** The scallop row sat exactly along the top edge of `.hc-water`, so
+  it looked like a decorative border drawn across the board, and the fill beneath it was too faint to read
+  as water at all. The crests now sit inside the band at 9px and 17px, the fill deepens from `--sea-wash`
+  to `--sea-line` toward the bottom, and the band is 28% tall with the shoreline rule moved to match.
+- **The compass rose was legible but faint.** `--rose` goes from .16 to .24 in the light look and .18 to
+  .26 in the dark, so the tick ring reads at arm's length.
+
+### Verified
+
+- New `fit` assertion: the suite now models the real geometry — it sets each label box to 77% of the tile
+  width on horizontal tiles, re-fits, and fails any name that no longer fits its own box. Run against the
+  old fitter it reproduces the phone exactly: *Ridgeline, Saltmarsh, Tidewater, Vantage, Luxury, Crown
+  Harbor* all reported as breaking mid-word. With the fix it passes.
+- `look` still passes: 43 tokens on both looks, every anchor intact.
+- `check.mjs` and `harness all` pass; size 187 KB of 400.
+- **No browser here, so the screenshot is the evidence and the next screenshot is the proof.**
+
 ## [0.13.0] — 2026-12-24
 
 The board was tidy but flat: a harbour ring on a brass frame, a compass ring in the middle, and vertical
