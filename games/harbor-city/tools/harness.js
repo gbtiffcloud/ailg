@@ -240,7 +240,7 @@ executeTrade = (function(orig){
     return out; },
   charge,
   fitTileLabels,
-  fitInfo(){ return TILES.map((t, i) => { const r = tileEls[i]; return r && r.nm ? { i, text: r.nm.textContent, size: parseFloat(r.nm.style.fontSize) || 0, tileW: r.el.clientWidth } : null; }); },
+  fitInfo(){ return TILES.map((t, i) => { const r = tileEls[i]; return r && r.nm ? { i, text: r.nm.textContent, size: parseFloat(r.nm.style.fontSize) || 0, tileW: r.el.clientWidth, nmW: r.nm.clientWidth, nmEl: r.nm, horiz: !!(r.el.classList && r.el.classList.contains('horiz')) } : null; }); },
   actionButtons(){ const bar = document.querySelector('#actionbar'); return bar.children.map(b => ({ label: b.textContent, act: b.dataset.act })); },
   SND,
   SETTINGS,
@@ -1063,6 +1063,15 @@ async function fitTest() {
     if (info.size <= 0) failures.push(`fit: no size set for tile ${info.i} (${info.text})`);
     if (widthAtSize > avail + 0.6) failures.push(`fit: "${info.text}" overflows at ${info.size}px (need <= ${avail.toFixed(1)}, got ${widthAtSize.toFixed(1)})`);
     worst = Math.max(worst, widthAtSize / avail);
+  });
+  const labels = infos.filter(i => i.text && i.i % 10 !== 0 && i.nmEl);
+  labels.forEach(info => { info.nmEl.clientWidth = info.horiz ? Math.round(info.tileW * 0.77) : info.tileW; });
+  h.fitTileLabels();
+  h.fitInfo().filter(Boolean).filter(i => i.text && i.i % 10 !== 0).forEach(info => {
+    const longest = info.text.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '');
+    const need = longest.length * 0.56 * info.size;
+    const room = info.nmW - 2.5;
+    if (need > room + 0.6) failures.push(`fit: "${info.text}" ignores its label box · needs ${need.toFixed(1)}px of ${room.toFixed(1)}px, so it wraps mid-word and the tile clips it`);
   });
   const sizes = infos.filter(i => i.text && i.i % 10 !== 0).map(i => i.size);
   console.log('fit: ' + sizes.length + ' labels, smallest=' + Math.min(...sizes).toFixed(2) +

@@ -90,13 +90,14 @@ Changing the look is a repaint, not a rebuild: nothing about the match, the save
 `pending` prompt changes when the theme does.
 
 The board carries the same idea into its furniture: a brass moulding with a deep bevel around the
-frame, a dashed mooring line stitched into the navy band between its brass rings, a soft harbour
+frame, a brass pinstripe inlaid in the navy band between its brass rings, a soft harbour
 reflection beneath it, a paper sheen across every tile face, a beveled gradient over each colour-group
 bar instead of a flat chip, roofed house markers, and a warm halo on the square the player to move is
 standing on.
 
 The harbour in the middle is drawn as water rather than as a panel: a shoreline rule across the centre, two
-rows of scalloped ripple crests at the bottom, and a compass rose of 15° ticks with four bold cardinal rays
+rows of scalloped ripple crests set inside a wash that deepens toward the bottom, and a compass rose of 15°
+ticks with four bold cardinal rays
 behind the medallion. The four corner crests are struck as medallions — a radial sheen inside a double
 brass rim, with a dashed ring inset just inside the edge.
 
