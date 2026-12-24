@@ -9,6 +9,47 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.13.0] — 2026-12-24
+
+The board was tidy but flat: a harbour ring on a brass frame, a compass ring in the middle, and vertical
+stripes standing in for water. Nothing on it looked made. This entry draws the nautical detail the theme
+was promising — a mooring line stitched into the frame, a proper rose, ripples instead of stripes, and
+crests that read as engraved brass rather than white dots.
+
+Every piece is a gradient, an outline or a shadow. No image, no font, no asset, no new file.
+
+### Added
+
+- **`--sea-line`** and **`--rose-2`** — the ripple stroke and the cardinal ray, defined in both looks.
+  Forty-three tokens now, and `look` mode still finds every one defined and read.
+- **A mooring line in the frame.** `#board` gains `outline:2px dashed var(--brass-2)` at
+  `outline-offset:5px`, which lands in the `--frame-3` navy band between the brass rings — rope stitching
+  around the harbour. Outlines take no space in layout, so the grid and every tile size are untouched.
+- **A shoreline.** A hairline `--sea-line` rule across `#center` at 73.2%, just above the water, so the
+  harbour has a horizon instead of fading out.
+- **Cardinal rays.** `#center:before` keeps its 15° tick ring and gains a second `repeating-conic-gradient`
+  at 90° intervals in `--rose-2`, so the rose has four bold points among the fine ticks.
+- **Ripples.** `.hc-water` drops the `repeating-linear-gradient` mask — which drew vertical bars, not water
+  — for two offset rows of scalloped `radial-gradient` crests at 17×9px, over the same `--sea-wash` fade.
+- **Engraved crests.** `.tile.corner>.cico` becomes a struck medallion: a radial sheen instead of flat
+  white, a double brass rim (`--brass-2` then `--brass-deep`), and a dashed `--brass` ring inset 4px inside
+  the edge. The emoji still sits in the middle; the disc just looks minted now.
+- **Harbour reflection.** `#boardwrap` gains a second soft `--sea-wash` ellipse below the board, so the
+  frame appears to sit in water rather than on a page.
+
+### Verified
+
+- `look` passes: **43 tokens on both looks**, no token undefined, none dead, dark theme complete, and every
+  structural anchor it pins still holds — `#board` moulding, `.tile` sheen, the 160° bar bevel, the
+  `repeating-conic-gradient` rose, the `--brass-2` crest bezel, and the 5px house marker.
+- `check.mjs` passes on `main`; run against `vibe/pac-heroes-975c32`'s stricter audit it reports exactly one
+  failure, the pre-existing duplicate `.fxDeed` rule from the 0.6.1 divergence — byte-identical to the same
+  run on pristine `main`, so this change adds no new violation. The fix for that one is landing 0.6.1 on
+  `main`, not this entry.
+- `harness.js all` passes twice; `fit` unchanged (labels still cap at 8.30px, widest fill 1.00).
+- **No browser here, so no screenshot and no claim about how it looks.** The contrast figures are hand
+  computed and the geometry is arithmetic; the verdict on whether it is beautiful is a phone in your hand.
+
 ## [0.12.0] — 2026-12-24
 
 The type was too small to read on a phone. The sheet's body copy sat at 13px, its rows and notes at

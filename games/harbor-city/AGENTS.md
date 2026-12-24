@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.12.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.13.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -80,7 +80,7 @@ A docs-only change (like this file) needs no release hop — only game changes d
 7. **No browser in the sandbox.** You cannot screenshot. Visual claims rest on `check.mjs`, the `look` mode,
    hand-computed contrast, and the human looking at their phone. Say so instead of implying you saw it.
 8. **The board is entirely CSS.** Colours are custom properties on `:root` with a dark set of the same names
-   on `html[data-theme="dark"]` (38 tokens). `SETTINGS.applyTheme()` writes `data-theme` and repaints
+   on `html[data-theme="dark"]` (43 tokens). `SETTINGS.applyTheme()` writes `data-theme` and repaints
    `<meta name="theme-color">`. Add a colour as a token in both blocks or the `look` mode fails.
 
 ## 4. Measuring AI strength (mandatory before claiming an improvement)
