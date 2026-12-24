@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.20.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.21.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -113,7 +113,10 @@ voice's envelope peak, multiplies it by the gain on the path to the master bus (
 `musicBus` at `MUSIC_GAIN × vol`), and adds up the voices whose start/stop windows overlap. It prints
 one line per effect and ends with the bed, the bed-versus-cue gap and the stack.
 
-Baseline at 0.20.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
+`SND.render(from, count, at)` exists for this: it plays bars from an index without the scheduler, which
+is how the bench measures one section on its own.
+
+Baseline at 0.21.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
 
 | Reading | Value |
 |---|---|
@@ -121,23 +124,55 @@ Baseline at 0.20.0, with `vol = 1` (`VOL = 5.4`, limiter −4 dB at 20:1):
 | Quietest cues | `click` +0.7, `siren` +2.3, `turnChime` +2.6, `whoosh` +2.9 |
 | Mid cues | `paper` +7.3, `lose` +8.1, `boing` +9.3 |
 | Loud cues | `land` +14.6, `cash` +15.5, `build` +15.9, `clang` +18.5, `win` +19.6, `slam` +20.4 |
-| `slam`+`win` over the bed | +25.3, 27.4 dB above the bed |
+| `slam`+`win` over the drop | +25.6, 21.3 dB above the bed |
 | Post-limiter output | −3.8 to −2.8 dBFS, never above −2.8 |
 
-Four failures guard it: a single cue above +26 dB pre-limiter, a cue-over-bed stack above +30 dB, a
-bed less than 20 dB under the loudest cue, or anything that leaves the limiter above 0 dBFS. Changing
-any gain in `SND` — `VOL`, a voice's `gain`, `MUSIC_GAIN`, the limiter — means running `mix` and
-putting the new table in the CHANGELOG entry.
+Section profile, time-weighted mean level of four bars each — this is what "heavier" and "breakdown"
+mean numerically:
+
+| Section | Bars | Voices | Peak | Mean |
+|---|---|---|---|---|
+| groove | 0-7 | 221 | +0.1 dB | −6.6 dB |
+| break | 8-11 | 83 | +1.7 dB | −10.8 dB |
+| build | 12-15 | 183 | +2.4 dB | −4.3 dB |
+| drop | 16-27 | 369 | +8.3 dB | +1.2 dB |
+| outro | 28-31 | 187 | −1.7 dB | −8.6 dB |
+
+Seven failures guard it: a single cue above +26 dB pre-limiter, a cue-over-drop stack above +30 dB, a
+bed less than 20 dB under the loudest cue, anything that leaves the limiter above 0 dBFS, a drop less
+than 3 dB above the groove, a breakdown less than 3 dB under the groove, or a second pass that repeats
+the first exactly. Changing any gain in `SND` — `VOL`, a voice's `gain`, `MUSIC_GAIN`, the limiter — or
+any of the arrangement means running `mix` and putting the new numbers in the CHANGELOG entry.
+
+The bed-versus-cue gap is the tightest of those: 21.3 dB against a 20 dB floor. Raising the music
+again means either re-baselining that floor deliberately or cutting a cue.
 
 Read it for what it is: the figures are the **linear sum of envelope peaks**, an upper bound, not a
 meter. Real voices are not phase-aligned, so the true output is lower; the limiter prediction ignores
 the 2 dB knee, so it is slightly optimistic; ducking is not modelled, so the bed always reads at its
 unducked level; and the fake clock only advances when the bench drives it, so a run of springy game
 timers collapses into one instant (measure a single cue, never a whole action, from real gameplay).
+**It measures level, not pitch or timbre** — a sub layer at 27 Hz reads identical to one at 55 Hz, so
+choosing the register is a hand decision and the ear on the phone is still the judge.
 
-The first thing the bench said is the one worth acting on later: **a UI `click` (+0.7 dB) is as loud as
-the entire music bed (+0.1 dB)**, so the bed masks the tick, and `slam`/`win` sit 24 dB above the limiter
-threshold while `click` sits 4.7 dB above it.
+### How the music is built
+
+`PROG` is eight chords in A minor at 138 BPM; `section()` maps a bar index to
+`groove 0-7 / break 8-11 / build 12-15 / drop 16-27 / outro 28-31`. Everything else is `bar()`, which
+receives the chord, the next chord and the bar index:
+
+- **`pass`** is `⌊bar/32⌋ % 2`, so the arrangement repeats every **64 bars**, not 32. The second pass
+  swaps the hat pattern and its panning, adds off-beat kicks to the groove and the drop, uses a
+  three-note stab voicing with a ninth instead of the plain triad, reorders the drop arpeggio and adds
+  a counter-melody over it. That is where the variety comes from — not from new chords.
+- **Heaviness** lives in three places: `kick(beat, gain, hard)` adds a 92→38 Hz sine and a 3.2 kHz
+  click; `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump; and the drop doubles every
+  bass note with a sine at `note−12` clamped at MIDI 33 so the layer never falls below 55 Hz where a
+  phone speaker cannot reach. That clamp is deliberate — see the pitch caveat above.
+- **Breakdown** is bar 8 of even passes: no kick at all for a full bar, a rising noise bed and a low
+  sine pedal. Bar 11 turns it around with eight accelerating snares, a four-tom run and a sweep.
+- Fills at `pos % 4 === 3` in the drop (four toms on the last beat), crashes on bars 16 and 24, and a
+  crash on the last bar of the outro.
 
 ## 5. How the AI works today
 

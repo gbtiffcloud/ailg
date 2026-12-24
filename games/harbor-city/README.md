@@ -23,7 +23,9 @@ to Harbor City.
   so they defend their colour groups, lift their mortgages, and in a game of three or more come to you
   with trade offers of their own (see [Trading](#trading)).
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
-  so there are no audio files to download and the game works offline.
+  so there are no audio files to download and the game works offline. The track is a 64-bar
+  arrangement at 138 BPM in A minor that moves through a groove, a breakdown with a full bar of
+  silence, a build and a drop, and the second pass through it is played differently from the first.
 - The match saves automatically at the start of each turn, and can be parked in any of three
   manual save slots (see [Saves](#saves)).
 
@@ -171,11 +173,15 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
-the master bus in dBFS, plus what survives the limiter. It prints one line per effect and fails if a
-single cue asks the limiter for more than 26 dB, a cue over the music bed asks for more than 30 dB,
-the bed sits less than 20 dB under the loudest cue, or the post-limiter peak leaves 0 dBFS. The
-figures are the linear sum of the voices' envelope peaks, so they are an upper bound rather than a
-real meter, and ducking is not modelled — the bed always reads at its unducked level.
+the master bus in dBFS, plus what survives the limiter. It prints one line per effect, then a
+profile of the arrangement — voice count, peak and mean level for the groove, breakdown, build,
+drop and outro, rendered bar by bar through `SND.render` — and finally the loudest cues stacked on
+top of the drop. It fails if a single cue asks the limiter for more than 26 dB, a cue over the drop
+asks for more than 30 dB, the bed sits less than 20 dB under the loudest cue, the post-limiter peak
+leaves 0 dBFS, the drop is less than 3 dB above the groove, the breakdown is less than 3 dB under
+the groove, or the second pass repeats the first. The figures are the linear sum of the voices'
+envelope peaks, so they are an upper bound rather than a real meter, they say nothing about pitch,
+and ducking is not modelled — the bed always reads at its unducked level.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,

@@ -9,6 +9,71 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.21.0] — 2026-12-24
+
+The music was in the right key and the right mood, and it did the same thing every 32 bars: eight bars
+of groove, four of near-silence, four of build, twelve of the same drop. The brief was more hype, a
+heavier drop, a real breakdown, and variation instead of a loop. The bench from 0.20.0 is what turned
+"heavier" into a number, and measured against the old arrangement the drop was only **1.5 dB** above
+the groove — the "hype" was mostly the same level played twice.
+
+### Added
+
+- **A second pass.** `pass` is `⌊bar/32⌋ % 2`, so the arrangement now repeats every **64 bars**. The
+  second pass flips the hi-hat pattern and its stereo side, adds off-beat kicks to the groove and the
+  drop, voices the stabs as a ninth instead of a plain triad, reorders the drop arpeggio and lays a
+  counter-melody over it. Fills land on the last beat of every fourth drop bar, with crashes on bars
+  16 and 24 and a last-bar crash in the outro.
+- **A breakdown that breaks down.** Bar 8 of even passes has no kick at all for a full bar — a rising
+  noise bed and a low sine pedal instead — then bar 11 turns it around with eight accelerating snares,
+  a four-tom run and a sweep into the build. On the second pass the same bar keeps a half-time kick so
+  the two breakdowns are not the same event.
+- **Weight in the drum machine.** `kick(beat, gain, hard)` adds a 92→38 Hz sine and a 3.2 kHz click;
+  `snare(beat, gain, hard)` adds a 1.1 kHz body and a 180 Hz thump; there are new `clap()`, `tom()` and
+  `crash()` voices. The drop doubles every bass note with a sine at `note−12`, clamped at MIDI 33.
+- **A build that ends in nothing.** The last build bar halves the hats, drops the eighth-note arpeggio
+  and leaves a lone sweep, so the drop lands after a gap rather than on top of the build.
+- **`SND.render(from, count, at)`** — plays bars from an index without the scheduler. It is a test hook:
+  it is how the bench measures one section in isolation.
+
+### Measured, before and after
+
+Time-weighted mean and peak of four bars, `vol = 1`, measured by running the bench over each
+arrangement through the same `SND.render` hook:
+
+| Section | Before mean | After mean | Before peak | After peak |
+|---|---|---|---|---|
+| groove | −6.7 dB | −6.6 dB | +0.1 dB | +0.1 dB |
+| break | −13.7 dB | −10.8 dB | −3.9 dB | +1.7 dB |
+| build | −8.9 dB | −4.3 dB | −2.5 dB | +2.4 dB |
+| drop | −5.2 dB | **+1.2 dB** | +2.5 dB | **+8.3 dB** |
+| outro | −6.8 dB | −8.6 dB | +0.1 dB | −1.7 dB |
+
+The drop gained **6.4 dB** of mean level and 5.8 dB of peak without touching `MUSIC_GAIN`: the weight is
+in the arrangement, not in the master. The breakdown is deliberately *not* quieter on average than the
+old one (−10.8 against −13.7 dB) — the old four bars were merely empty, while these have a real full stop
+in bar 8 and a turnaround in bar 11 that peaks 5.6 dB higher. That is the difference between space and a
+breakdown. The outro is 1.8 dB quieter so the drop gets more contrast on the way back in.
+
+The second pass of the drop is 433 voices against 369, so the loop is no longer identical. The loudest
+cues over the drop now read +25.6 dB and 21.3 dB above the bed, against 27.8 dB before — the tightest of
+the mix guardrails, at 1.3 dB of slack over its floor. The limiter still holds everything between −3.8
+and −2.8 dBFS.
+
+Measured against the old arrangement, the new assertions would have failed two of the three: the drop
+was 1.5 dB over the groove where the floor is 3, and the second pass repeated the first exactly.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `mix` prints an identical table on two runs.
+- Three new assertions, proved by mutation rather than assumed: forcing `pass = 0` trips *the second
+  pass repeats the first exactly*; giving the breakdown its groove drums back trips *the breakdown is
+  only 1.0 dB under the groove*; and stripping the drop's sub layer and hard kicks leaves it 5.2 dB
+  above the groove, still passing — the weight is not hanging on one layer.
+- **No browser here, so nobody has heard this.** The bench measures level, not pitch or timbre; the
+  register choices (the 55 Hz clamp on the sub layer, the sine pedal on bar 8) were made by hand, and
+  the phone is the judge. 202 KB of 400.
+
 ## [0.20.0] — 2026-12-24
 
 Sound design had no instrument. The AI section of the handover says the bench comes before the tuning,
@@ -702,6 +767,47 @@ and the deed goes to whoever is willing to pay for it.
   in-flight auction never reaches a save.
 - The `offer` suite now skips into an auction and answers it, instead of asserting the deed stays
   unowned.
+
+## [0.6.1] — 2026-12-23
+
+The deed card arrived, but you could not read it. On every screen the card was drawn inside a
+vertical strip 52 pixels wide, so a flip that should land face up in the middle of the board landed
+as a sliver of coloured edge with the name, the price, the rent ladder and the Buy button cut off
+behind it. The game itself was fine — you could still buy, because the buttons were there, just
+invisible — which is why this shipped.
+
+### Fixed
+
+- **The deed card was 52 pixels wide on every screen.** The stylesheet named two different things
+  `.fxDeed`. One is the little paper badge that flies from the bank to a square when you buy
+  something, sized `52px` with a 9px coloured top edge, a 7px radius and 7px type. The other is the
+  full-screen overlay the card is drawn in. Both rules have the same specificity, so the later one —
+  the overlay — won the properties it actually mentioned (`position`, `padding`, `background`) and
+  silently inherited the rest from the badge: its `width`, its border, its radius, its font size and
+  its centring. Nothing in the overlay ever set a width, so the badge's `width:52px` applied, and the
+  330px card inside was clipped to it. The badge is now `.fxDeedTag`, in the stylesheet and in
+  `fxDeed()`'s one line that names the class, and the overlay owns `.fxDeed` alone. Both effects are
+  unchanged: the card fills the screen, and the paper badge still flies on a sale.
+- **The static checks can see a duplicate class rule now.** `tools/check.mjs` counts the class
+  selectors declared at the top of the stylesheet (at-rules excluded, so the `@media (max-height)`
+  and `prefers-reduced-motion` overrides are not counted) and fails when one is declared twice,
+  naming it: *"class declared more than once at the top of the stylesheet: `.fxDeed` — merge the
+  rules, or give one a name of its own"*. Reverting the rename makes it fail, which is the point —
+  the bug was invisible to every check this project had.
+
+### Verified
+
+- `node tools/check.mjs` — passes, version matches this changelog, 72 top-level class rules each
+  declared once. Reintroducing the old `.fxDeed` rule on the badge fails the new check.
+- `node --max-old-space-size=900 tools/harness.js all` — every simulation still passes.
+- In Chromium, driven through the real `fxDeedOffer()` path at 390×844, 500×760 and 900×800: the
+  overlay now measures exactly the viewport width, the card stage the expected `min(330px, 88vw)`
+  (330px at all three), the card face is no larger than the viewport, and the overlay reports no
+  leaked `border-radius`, `border-top` or `font-size`. Before the fix the same probe measured a
+  52px overlay, `border-radius:7px`, `border-top:9px` and `font-size:7px` at every size, and
+  reported the overlay as overflowing horizontally.
+- The flying badge, sampled mid-flight in the same browser: computed `width:52px`, `border-top:9px`
+  in the street's own group colour, `border-radius:7px`, `font-size:7px`.
 
 ## [0.6.0] — 2026-12-23
 
