@@ -9,6 +9,36 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.18.0] — 2026-12-24
+
+The detention arrest did not read as an arrest: the 🚔 swooped past the player, looped away over the
+board and left the right edge, the player's token did a little hop, and only later teleported to the
+jail tile — nothing visibly connected the car to the player or the player to the jail.
+
+`fxJailCar()` now plays a proper arrest, in one take, timed against `sendToJail()`'s 1120 ms
+teleport.
+
+### Changed
+
+- **The car comes for the player.** It enters from the left edge at speed, brakes with a skid
+  overshoot at the player's tile, and holds there — no more looping away mid-approach.
+- **The arrest is explicit.** At ~250 ms the player's tile gets a police-blue flash ring and a
+  **STOP** stamp; at ~380 ms the ⛓️ cuffs land, the screen shakes, and the player's token is
+  visibly taken — it swells, then shrinks into nothing with `fill: both`, so the player stays
+  gone for the whole ride instead of hopping in place.
+- **The ride is one path.** The car leaves the player's tile (with a dust 💨 kick and the speed
+  lines, which now fire at departure instead of before it), arcs once over the board, and brakes at
+  the Detention corner with a second overshoot.
+- **The drop-off is on time.** The car settles on the jail tile at ~1130 ms — the same moment
+  `sendToJail()` teleports the token there — kicks a second dust 💨, and only then drives off the
+  bottom edge. `fxJailLand()`'s DETAINED stamp lands on the tile the player is actually standing on.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice (arrests fire in every simulated game); `look`
+  anchors untouched; 188 KB of 400.
+- **No browser here — the next screenshot is the proof.**
+
 ## [0.17.1] — 2026-12-24
 
 A fourth phone screenshot, and this time names were spilling out of their tiles: *Northgate* touching
