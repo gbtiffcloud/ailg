@@ -741,6 +741,8 @@ const MIX_STACK = 30;
 const MIX_BED_GAP = 20;
 const MIX_DROP_LIFT = 3;
 const MIX_BREAK_DROP = 3;
+const MIX_MUSIC_GR = 6;
+const MIX_MUSIC_SWING = 3;
 const MIX_EFFECTS = ['click','step','land','slam','stamp','boing','roll','diceStop','cash','lose',
   'build','demolish','siren','clang','whoosh','paper','fanfare','sad','turnChime','win','coins','coin'];
 
@@ -786,7 +788,7 @@ function mixGainOf(node){
 function mixPathTo(gainNode, master){
   const seen = new Set();
   let level = [{ n: gainNode, g: 1 }];
-  for (let d = 0; d < 6 && level.length; d++) {
+  for (let d = 0; d < 14 && level.length; d++) {
     const next = [];
     for (const cur of level) {
       if (cur.n === master) return cur.g;
@@ -801,15 +803,17 @@ function mixPathTo(gainNode, master){
   return null;
 }
 
+let mixUnrouted = 0;
+
 function mixVoices(voices){
   const m = mixMaster();
   if (!m) return [];
   const items = [];
   voices.forEach(v => {
     const g = mixGainOf(v.node);
-    if (!g) return;
+    if (!g) { mixUnrouted++; return; }
     const path = mixPathTo(g, m.master);
-    if (path == null) return;
+    if (path == null) { mixUnrouted++; return; }
     const level = g.gain.peak() * path;
     if (!(level > 0)) return;
     const start = typeof v.start === 'number' ? v.start : 0;
@@ -841,6 +845,27 @@ function mixPeak(items){
     if (sum > best) { best = sum; at = t; }
   }
   return { sum: best, db: mixDb(best), at: at };
+}
+
+const mixReduce = db => (db <= MIX_COMP.threshold ? 0 : (db - MIX_COMP.threshold) * (1 - 1 / MIX_COMP.ratio));
+
+function mixGr(items){
+  const marks = mixMarks(items);
+  const seen = [];
+  let energy = 0, span = 0;
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const dt = marks[i + 1] - marks[i];
+    if (!(dt > 0)) continue;
+    const gr = mixReduce(mixDb(mixSumAt(items, (marks[i] + marks[i + 1]) / 2)));
+    seen.push({ gr: gr, dt: dt });
+    energy += gr * dt;
+    span += dt;
+  }
+  if (!seen.length) return { max: 0, mean: 0, swing: 0 };
+  const held = seen.filter(x => x.dt >= .02).map(x => x.gr);
+  const lo = held.length ? Math.min.apply(null, held) : 0;
+  const hi = held.length ? Math.max.apply(null, held) : 0;
+  return { max: hi, min: lo, mean: span > 0 ? energy / span : 0, swing: hi - lo };
 }
 
 function mixMean(items){
@@ -912,7 +937,7 @@ async function mixTest(){
   const bedPeak = mixPeak(bed);
   if (!isFinite(bedPeak.db)) failures.push('mix: the music bed measured no level');
 
-  console.log('mix: section          voices   peak       mean');
+  console.log('mix: section          voices   peak       mean   grMax    swing');
   const profile = {};
   let dropItems = [], dropPeak = null;
   [['groove', 0], ['break', 8], ['build', 12], ['drop', 16], ['outro', 28]].forEach(part => {
@@ -922,12 +947,18 @@ async function mixTest(){
     if (!items.length) { failures.push('mix: the ' + part[0] + ' section rendered no voices'); return; }
     const peak = mixPeak(items);
     const mean = mixMean(items);
-    profile[part[0]] = { db: mean.db, peak: peak.db, voices: items.length, sum: Math.round(mean.sum * 1000) };
+    const gr = mixGr(items);
+    profile[part[0]] = { db: mean.db, peak: peak.db, voices: items.length, sum: Math.round(mean.sum * 1000),
+      grMax: gr.max, grMean: gr.mean, grSwing: gr.swing };
     if (part[0] === 'drop') { dropItems = items; dropPeak = peak; }
     console.log('mix:   ' + (part[0] + '            ').slice(0, 12) + ('      ' + items.length).slice(-7) +
-      '  ' + ('       ' + mixShow(peak.db)).slice(-9) + 'dB' + ('        ' + mixShow(mean.db)).slice(-9) + 'dB');
+      '  ' + ('       ' + mixShow(peak.db)).slice(-9) + 'dB' + ('        ' + mixShow(mean.db)).slice(-9) +
+      'dB' + ('     ' + gr.max.toFixed(1)).slice(-6) + 'dB' + ('     ' + gr.swing.toFixed(1)).slice(-6) + 'dB');
   });
 
+  if (mixUnrouted > 0) {
+    failures.push('mix: ' + mixUnrouted + ' voices have no measurable path to the master bus');
+  }
   const waves = globalThis.__audioWaves();
   const nearDuty = d => waves.some(w => Math.abs(w.duty - d) < .03);
   if (!waves.length) failures.push('mix: no duty-cycle pulse wave was built');
@@ -947,7 +978,30 @@ async function mixTest(){
     else if (Math.abs(curve[0]) > .95 || Math.abs(curve[curve.length - 1]) > .95) {
       failures.push('mix: a dirt curve is not normalised');
     }
+    const guards = mixNodes().filter(n => n instanceof FFilter && n.outs.indexOf(sh) >= 0);
+    if (!guards.length) {
+      failures.push('mix: nothing filters the dirt input, so its harmonics reach the mids');
+    } else {
+      guards.forEach(g => {
+        if (!(g.frequency.value <= 1200)) {
+          failures.push('mix: the dirt pre-filter sits at ' + Math.round(g.frequency.value) +
+            'Hz, so clipped mids leak through');
+        }
+      });
+    }
   });
+
+  const musicPaths = [...new Set(dropItems.map(x => Math.round(x.path * 10000) / 10000))].sort((a, b) => a - b);
+  if (musicPaths.length < 2) failures.push('mix: no voice is going through the dirt stage');
+  else {
+    const dirty = dropItems.filter(x => Math.abs(x.path - musicPaths[0]) < 1e-4);
+    dirty.forEach(x => {
+      if (x.kind !== 'tone') failures.push('mix: a noise voice is going through the dirt stage');
+      else if (x.f && x.f > 500) {
+        failures.push('mix: a voice at ' + Math.round(x.f) + 'Hz is going through the dirt stage');
+      }
+    });
+  }
 
   const leadOf = idx => {
     mixDrain();
@@ -979,6 +1033,18 @@ async function mixTest(){
     if (rest < MIX_BREAK_DROP) {
       failures.push('mix: the breakdown is only ' + rest.toFixed(1) + 'dB under the groove, needs ' + MIX_BREAK_DROP);
     }
+    ['groove', 'break', 'build', 'drop', 'outro'].forEach(name => {
+      const part = profile[name];
+      if (!part) return;
+      if (part.grMax > MIX_MUSIC_GR) {
+        failures.push('mix: the ' + name + ' asks the limiter for ' + part.grMax.toFixed(1) +
+          'dB of gain reduction, above ' + MIX_MUSIC_GR);
+      }
+      if (part.grSwing > MIX_MUSIC_SWING) {
+        failures.push('mix: the ' + name + ' swings ' + part.grSwing.toFixed(1) +
+          'dB of limiter gain reduction, above ' + MIX_MUSIC_SWING + ' — that is the pumping');
+      }
+    });
     const second = mixMean(secondPass);
     if (secondPass.length === profile.drop.voices && Math.round(second.sum * 1000) === profile.drop.sum) {
       failures.push('mix: the second pass of the drop repeats the first exactly');
@@ -997,6 +1063,10 @@ async function mixTest(){
   if (s.musicOn()) failures.push('mix: music did not stop');
   if (!cueItems.length) { failures.push('mix: the cue stack made no measurable sound'); return done(null); }
 
+  const floor = typeof s.duckFloor === 'function' ? s.duckFloor() : 1;
+  if (floor < .3) {
+    failures.push('mix: a cue ducks the music to ' + Math.round(floor * 100) + '% of its level, below 30%');
+  }
   const cue = mixPeak(cueItems);
   const under = mixSumAt(dropItems, cue.at);
   const gap = cue.db - mixDb(under);
@@ -1027,7 +1097,8 @@ async function mixTest(){
 
   console.log('mix: bed ' + mixShow(bedPeak.db) + 'dB standing, ' + loud.join('+') + ' ' + mixShow(cue.db) +
     'dB over the drop (' + gap.toFixed(1) + 'dB apart), ' + mixShow(whole.db) + 'dB together, ' +
-    cueItems.length + ' cue voices against ' + dropItems.length + ' drop voices');
+    cueItems.length + ' cue voices against ' + dropItems.length + ' drop voices, duck floor ' +
+    Math.round(floor * 100) + '%');
   return done(rows.length + ' effects, worst ' + (worst ? worst.name + ' ' + mixShow(worst.db) : 'none') +
     'dB, bed ' + mixShow(bedPeak.db) + 'dB, stack ' + mixShow(whole.db) + 'dB, ' +
     chips.length + ' chip voices, ' + fresh + ' dirt stage, ' + dropA.length + ' drop upper voices');
