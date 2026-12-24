@@ -35,7 +35,7 @@ function mkEl(tag) {
       return a;
     },
     getBoundingClientRect() { return { left: 0, top: 0, width: 30, height: 30, right: 30, bottom: 30 }; },
-    clientWidth: 30,
+    clientWidth: 34,
     clientHeight: 30,
     offsetWidth: 30,
     offsetLeft: 0,
@@ -1065,7 +1065,7 @@ async function fitTest() {
     worst = Math.max(worst, widthAtSize / avail);
   });
   const labels = infos.filter(i => i.text && i.i % 10 !== 0 && i.nmEl);
-  labels.forEach(info => { info.nmEl.clientWidth = info.horiz ? Math.round(info.tileW * 0.77) : info.tileW; });
+  labels.forEach(info => { info.nmEl.clientWidth = info.horiz ? Math.round(info.tileW * 0.74) : info.tileW; });
   h.fitTileLabels();
   h.fitInfo().filter(Boolean).filter(i => i.text && i.i % 10 !== 0).forEach(info => {
     const longest = info.text.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '');

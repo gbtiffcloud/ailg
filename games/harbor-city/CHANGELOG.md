@@ -9,6 +9,36 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.16.0] — 2026-12-24
+
+The 3D pass landed, but a third phone screenshot showed a sizing problem, not a detail problem: the
+board stopped at 56% of the viewport height and left the bottom quarter of the screen empty, the side
+tiles' names were the smallest text on the page, the lacquer bars were slivers, and the corner
+medallions crowded their labels. This pass rebalances sizes across the whole board.
+
+### Changed
+
+- **The board fills the screen.** `#board` grows from `min(100%,56dvh)` to `min(100%,62dvh)`, so the
+  harbour takes the empty space below the controls instead of leaving a grey band.
+- **Thicker lacquer bars.** The colour bar grows from 23% to 26% of the tile on both orientations,
+  and the house markers' strip grows with it. The `fit` model in `tools/harness.js` follows: the
+  horizontal label box is now 74% of the tile (it was 77%), so the suite still checks the geometry
+  the phone actually draws.
+- **Bigger tile names.** The label fitter's caps rise from 8.3px to 9px (7.2px → 7.8px on icon
+  tiles), the tile base size from 8.3px to 9px, and line-height eases to 1.05. The fitter still
+  shrinks any name that lacks the room, so nothing clips.
+- **Corners breathe.** The medallion shrinks from 58% to 54% of the corner tile and the corner labels
+  rise from a 6.4–9px clamp to 7–10px, so FREE PARKING no longer fights its own crest.
+- **Larger icons and dice.** Tile icons 13px → 14px, icon-only tiles 16px → 17.5px; the dice grow
+  from a 25–34px clamp to 28–38px so they anchor the harbour centre.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice — the fit model now draws its mock tiles at the
+  larger board's scale (34px, was 30px) with the 74% horizontal label box, so the suite still checks
+  the geometry the phone actually draws; `look` anchors intact; no new tokens or files; 188 KB of 400.
+- **No browser here — the next screenshot is the proof.**
+
 ## [0.15.0] — 2026-12-24
 
 A second phone screenshot, after 0.14.0: the board read as polished print, not a physical object. Flat
