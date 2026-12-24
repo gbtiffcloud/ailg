@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.26.0">
+<meta name="hc-version" content="0.26.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1480,7 +1480,7 @@ function raiseCash(p, target){
 
 const SND = (function(){
   let ctx = null, master = null, buf = null, muted = false;
-  let dirtChains = [], dutyWaves = {}, duckFloor = 1, fxBus = null, musicFilter = null;
+  let dirtChains = [], dutyWaves = {}, duckFloor = 1, fxBus = null, musicFilter = null, panCache = [];
   try { muted = localStorage.getItem('hc.sound') === 'off'; } catch(e){ muted = false; }
   let musicOn = true;
   try { musicOn = localStorage.getItem('hc.music') !== 'off'; } catch(e){ musicOn = true; }
@@ -1688,25 +1688,39 @@ const SND = (function(){
     return buf;
   }
 
+  function panBus(pan, target){
+    const p = Math.max(-1, Math.min(1, pan));
+    for(let i = 0; i < panCache.length; i++){
+      const e = panCache[i];
+      if(e.target === target && Math.abs(e.pan - p) < .01) return e.node;
+    }
+    if(typeof ctx.createStereoPanner !== 'function') return null;
+    try{
+      const node = ctx.createStereoPanner();
+      node.pan.value = p;
+      node.connect(target);
+      panCache.push({ target: target, pan: p, node: node });
+      return node;
+    }catch(e){ return null; }
+  }
+
   function output(g, o){
+    const target = bus(o);
     let tail = g;
-    if(o && o.pan != null && typeof ctx.createStereoPanner === 'function'){
-      try{
-        const p = ctx.createStereoPanner();
-        p.pan.value = Math.max(-1, Math.min(1, o.pan));
-        g.connect(p);
-        tail = p;
-      }catch(e){ tail = g; }
+    if(o && o.pan != null){
+      const p = panBus(o.pan, target);
+      if(p){ g.connect(p); tail = p; }
     }
     if(o && o.echo){
       const send = leadBusGet();
-      if(send) tail.connect(send);
+      if(send) g.connect(send);
     }
     if(o && o.dirt){
       const d = dirt(o);
-      if(d){ tail.connect(d); return; }
+      if(d){ tail.connect(d); return null; }
     }
-    tail.connect(bus(o));
+    if(tail === g) tail.connect(target);
+    return null;
   }
 
   function tone(o){
@@ -1748,6 +1762,13 @@ const SND = (function(){
       }
       out.connect(g);
       output(g, o);
+      const chain = out === osc ? [osc, g] : [osc, out, g];
+      osc.onended = () => {
+        for(let i = 0; i < chain.length; i++){
+          const n = chain[i];
+          if(n && typeof n.disconnect === 'function'){ try { n.disconnect(); } catch(e){} }
+        }
+      };
       osc.start(t);
       osc.stop(t + a + d + .06);
     }catch(e){}
@@ -1778,6 +1799,13 @@ const SND = (function(){
       g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
       n.connect(bq); bq.connect(g);
       output(g, o);
+      const chain = [n, bq, g];
+      n.onended = () => {
+        for(let i = 0; i < chain.length; i++){
+          const q = chain[i];
+          if(q && typeof q.disconnect === 'function'){ try { q.disconnect(); } catch(e){} }
+        }
+      };
       n.start(t);
       n.stop(t + a + d + .05);
     }catch(e){}
@@ -2390,8 +2418,8 @@ const SND = (function(){
       const note = i === bassPat.length - 1 ? next.b - 1 + iv : chord.b + iv;
       tone({at: t0 + i * stepLen, f: hz(note), type: 'triangle', a: .002,
         d: stepLen * .92, gain: bassGain, bus: 'music', dirt: true});
-      noise({at: t0 + i * stepLen, type: 'highpass', f: 3400, q: .8, a: .0005,
-        d: .018, gain: .016, bus: 'music'});
+      if(i % 2 === 0) noise({at: t0 + i * stepLen, type: 'highpass', f: 3400, q: .8, a: .0005,
+        d: .018, gain: .02, bus: 'music'});
       if(drop){
         tone({at: t0 + i * stepLen, f: hz(note + 12), duty: .5, a: .002,
           d: stepLen * .85, gain: .035, bus: 'music'});
@@ -2449,9 +2477,9 @@ const SND = (function(){
           a: .002, d: .07, gain: drop ? .034 : .03, bus: 'music', pan: .26, echo: true});
       });
       if(drop){
-        for(let k = 0; k < 16; k++){
+        for(let k = 0; k < 16; k += 2){
           tone({at: t0 + k * st, f: hz(toneMap[k % 3] + 12), duty: .125,
-            a: .001, d: .035, gain: .015, bus: 'music', pan: -.24});
+            a: .001, d: .035, gain: .02, bus: 'music', pan: -.24});
         }
       }
     }
@@ -2475,8 +2503,9 @@ const SND = (function(){
     }
   }
 
-  const MUSIC_LOOKAHEAD = 3.2;
-  const MUSIC_TICK = 600;
+  const MUSIC_LOOKAHEAD = 1.2;
+  const MUSIC_TICK = 250;
+  const MUSIC_GUARD = 2;
 
   function musicTick(){
     musicTimer = null;
@@ -2494,7 +2523,7 @@ const SND = (function(){
         musicTime = now + .15;
       }
       let guard = 0;
-      while(musicTime - now < MUSIC_LOOKAHEAD && guard++ < 6){
+      while(musicTime - now < MUSIC_LOOKAHEAD && guard++ < MUSIC_GUARD){
         const i = musicBar % PROG.length;
         bar(PROG[i], PROG[(i + 1) % PROG.length], musicTime, musicBar);
         musicBar++;
@@ -2518,6 +2547,7 @@ const SND = (function(){
       runBus = c.createGain();
       runBus.gain.value = 1;
       runBus.connect(b);
+      panCache = panCache.filter(x => x.target === fxBus);
     }catch(e){ runBus = null; }
     try{
       b.gain.cancelScheduledValues(c.currentTime);
@@ -2587,6 +2617,7 @@ const SND = (function(){
     duckFloor: () => duckFloor,
     repair: repair, state: () => (ctx ? ctx.state : 'none'),
     section: (b) => section(b),
+    schedule: () => ({ lookahead: MUSIC_LOOKAHEAD, tick: MUSIC_TICK, guard: MUSIC_GUARD }),
     filterEvents: () => (musicFilter && musicFilter.frequency.events ? musicFilter.frequency.events.slice() : []),
     beat: () => BEAT,
     render: (from, count, at) => {
