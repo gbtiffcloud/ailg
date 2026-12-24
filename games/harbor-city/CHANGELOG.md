@@ -9,6 +9,49 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.14.0] — 2026-12-24
+
+A new phone screenshot drove this pass. The frame and the title read as premium, but the centre was
+the weak half of the board: a compass you had to know was there, water that still read faint, an
+anchor badge sitting flat on the page, and — worst — two blank white dice at the start of every game,
+because the pre-roll state clears all pips. This entry deepens the whole middle of the board and
+gives the resting dice a face.
+
+### Added
+
+- **A resting face for the dice.** `setDie()` now marks each die `rest` when its value is not a
+  number; a `.die.rest::after` anchor sits in the empty face, so a new game shows two struck
+  ⚓ dice instead of blank squares. The mark clears on the first roll and never touches values,
+  saving or the roll animation.
+- **Frosted glass** on the dice tray and the status ribbon: `backdrop-filter:blur(6px)` over the
+  same `--glass` fill, plus a hairline inner rim. Browsers without support fall back to the
+  previous look unchanged.
+
+### Changed
+
+- **The compass rose is visible at arm's length.** `--rose` .24 → .34 (light) and .26 → .36 (dark);
+  `--rose-2` .40 → .55 and .46 → .60. The harbour rings behind the medallion rise from
+  .13/.11/.09 to .20/.16/.13.
+- **Deeper water.** `--sea-wash` .12 → .15 (light), .15 → .18 (dark); `--sea-line` .34 → .36 and
+  .38 → .40. The water band gains a third, softer crest row offset at 4px 25px so the surface
+  reads in three depths instead of two.
+- **A minted anchor badge.** The medallion now shades to `--center-3` at its rim, carries a brass
+  halo (`0 0 18px rgba(194,148,60,.30)`), a top sheen and a lower engraving shadow. The title rule
+  beneath becomes a full brass gradient, bright at its centre.
+- **The title sits in the board.** `HARBOR CITY` gains a two-step drop shadow, and the dice faces
+  get a warm ivory base with an underside shade.
+- **Frame and tile depth.** `#board` keeps its brass moulding and gains a two-stage drop shadow
+  (44px + 68px) with an inner top highlight; every tile gains a 1px `--tile-sheen` edge; the corner
+  crests take a deeper engraving shadow.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes — `look` still finds every token defined and read on both
+  looks, all six anchors intact (board moulding, tile sheen, 160° bevel, conic rose, brass crest
+  bezel, 5px house marker); `fit` unchanged.
+- No new tokens, no new files, no assets; size 188 KB of 400.
+- **No browser here — the screenshot is the evidence and the next screenshot is the proof.**
+
 ## [0.13.1] — 2026-12-24
 
 A screenshot from a phone, and three of the four things 0.13.0 added were not what they looked like in the
