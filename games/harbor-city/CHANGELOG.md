@@ -9,6 +9,61 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.26.1] — 2026-12-24
+
+A performance release: nothing about the tune changed, and that is the point. The report was that the
+music broke up, got scratchy and went laggy as a game ran — symptoms of work being done in the wrong
+place and never undone, not of a wrong note. Counted with a new `perf` bench that renders one bar per
+section and counts the audio objects each one builds.
+
+### What the numbers said
+
+| measure | 0.26.0 | 0.26.1 |
+| --- | --- | --- |
+| audio nodes, drop bar | 387 | **291** |
+| voices, drop bar | 133 | **121** |
+| stereo panners, drop bar | 63 | **3** |
+| nodes a single scheduler tick builds | 774 | **291** |
+
+The last line is the one that matters most. The scheduler ran 3.2 s ahead in 600 ms steps, so every
+tick had to build six bars of music at once — 774 objects in one main-thread turn, landing as a stall
+in the middle of play. Steps of 250 ms with a 1.2 s horizon and a two-bar cap spread the same music
+over the same wall-clock time in quarter-size bites. No sound moved: same notes, same entry times.
+
+### The four fixes
+
+- **Teardown, the actual bug.** Every voice now disconnects its own source and gain when it ends. Before
+  this, finished voices stayed wired into the graph for the life of the page, so a long game accumulated
+  thousands of dead nodes that the audio thread walked on every render block. Lag that grows with play
+  time is this, and it does not show up in a ten-second test.
+- **Shared pan buses.** A `StereoPanner` per voice became one cached panner per (destination, position),
+  so the drop bar went from 63 panners to 3. Panners are among the more expensive nodes to keep alive,
+  and the drop was creating one per hi-hat and per arp note.
+- **Scheduler shaping,** above.
+- **Cheaper voices where the ear cannot tell.** The bass pick-click fires on alternate steps instead of
+  every step, and the drop's sixteenth-note arp fuses pairs of notes, halving its object count for the
+  same perceived energy.
+
+### Measurement changes
+
+`tools/harness.js` gained the `perf` mode: per-section node and voice counts, the per-tick burst, an
+assertion that every registered voice carries an `onended` teardown that clears its connections, and
+budgets on the drop bar (`PERF_BAR_NODES`, `PERF_TICK_NODES`). `mixPathTo` now returns whether a path
+passes a `WaveShaper`, so the dirt-hygiene check in the `mix` bench identifies dirt voices by the stage
+they traverse rather than by guessing from the lowest path gain — a guess that silently broke once the
+echo send was quieter than the dirt chain. Each new assertion was proved by mutation: restoring the old
+lookahead fails with "one scheduler tick builds 582 nodes", removing teardown fails with "79 of 121
+voices never register a teardown", restoring per-voice panners fails with "the drop bar builds 351 audio
+nodes", and routing the drop past the dirt stage fails with "no voice is going through the dirt stage".
+
+### What this bench cannot say
+
+Node counts are not CPU and they are not the ear. The master limiter is still 20:1 at −4 dBFS and the
+drop still arrives at it around +3.7 dB, asking for roughly 5.5 dB of gain reduction across a third of
+the bar. If density still sounds scratchy after this release, the cause is that limiter rather than the
+object count, and the fix is to trim the drop's peaks — which costs some of the weight — not to remove
+more voices.
+
 ## [0.26.0] — 2026-12-24
 
 Two things: separate level control for music and effects, and a music rebuild done from the literature

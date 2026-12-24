@@ -789,15 +789,16 @@ function mixGainOf(node){
 
 function mixPathTo(gainNode, master){
   const seen = new Set();
-  let level = [{ n: gainNode, g: 1 }];
+  let level = [{ n: gainNode, g: 1, shaped: false }];
   for (let d = 0; d < 14 && level.length; d++) {
     const next = [];
     for (const cur of level) {
-      if (cur.n === master) return cur.g;
+      if (cur.n === master) return { gain: cur.g, shaped: cur.shaped };
       if (seen.has(cur.n)) continue;
       seen.add(cur.n);
       for (const o of (cur.n.outs || [])) {
-        next.push({ n: o, g: cur.g * (o instanceof FGain ? o.gain.value : 1) });
+        next.push({ n: o, g: cur.g * (o instanceof FGain ? o.gain.value : 1),
+          shaped: cur.shaped || o instanceof FWave });
       }
     }
     level = next;
@@ -816,12 +817,13 @@ function mixVoices(voices){
     if (!g) { mixUnrouted++; return; }
     const path = mixPathTo(g, m.master);
     if (path == null) { mixUnrouted++; return; }
-    const level = g.gain.peak() * path;
+    const level = g.gain.peak() * path.gain;
     if (!(level > 0)) return;
     const start = typeof v.start === 'number' ? v.start : 0;
     const stop = typeof v.stop === 'number' ? v.stop : start + .6;
     const f = v.node.frequency ? v.node.frequency.value : null;
-    items.push({ kind: v.kind, level: level, path: path, f: f, start: start, stop: Math.max(stop, start + .001) });
+    items.push({ kind: v.kind, level: level, path: path.gain, shaped: path.shaped, f: f,
+      start: start, stop: Math.max(stop, start + .001) });
   });
   return items;
 }
@@ -1042,10 +1044,9 @@ async function mixTest(){
     }
   });
 
-  const musicPaths = [...new Set(dropItems.map(x => Math.round(x.path * 10000) / 10000))].sort((a, b) => a - b);
-  if (musicPaths.length < 2) failures.push('mix: no voice is going through the dirt stage');
+  const dirty = dropItems.filter(x => x.shaped);
+  if (!dirty.length) failures.push('mix: no voice is going through the dirt stage');
   else {
-    const dirty = dropItems.filter(x => Math.abs(x.path - musicPaths[0]) < 1e-4);
     dirty.forEach(x => {
       if (x.kind !== 'tone') failures.push('mix: a noise voice is going through the dirt stage');
       else if (x.f && x.f > 500) {
@@ -1421,6 +1422,82 @@ async function timbreTest(){
   return rows.length + ' pulse waves, highest note ' + Math.round(high.fund) + 'Hz with ' +
     high.harm + ' harmonics, worst centroid ' + Math.round(worst.hz) + 'Hz, top partial ' +
     Math.round(topHz.topHz) + 'Hz';
+}
+
+const PERF_BAR_NODES = 340;
+const PERF_TICK_NODES = 400;
+
+async function perfTest(){
+  const s = h.SND;
+  if (!s) { failures.push('perf: SND missing'); return null; }
+  if (!s.on()) s.toggle();
+  s.resume();
+  s.click();
+  mixDrain();
+  s.musicToggle();
+  s.render(0, 1, 1000);
+  mixDrain();
+  const beat = typeof s.beat === 'function' ? s.beat() : .435;
+  const barLen = beat * 4;
+  const nodesNow = () => mixNodes().length;
+  const rows = [];
+  let clock = 2000;
+  const sections = [['groove', 0], ['break', 9], ['build', 13], ['drop', 16], ['drop2', 26], ['outro', 28]];
+  sections.forEach(sec => {
+    clock += barLen + 2;
+    globalThis.__setAudioTime(clock);
+    mixDrain();
+    const n0 = nodesNow();
+    s.render(sec[1], 1, clock);
+    const voices = mixDrain().length;
+    const added = mixNodes().slice(n0);
+    const kinds = added.reduce((m, n) => {
+      const k = n instanceof FPanner ? 'pan' : n instanceof FFilter ? 'filter' : n instanceof FGain ? 'gain' : 'src';
+      m[k] = (m[k] || 0) + 1;
+      return m;
+    }, {});
+    rows.push({ name: sec[0], nodes: nodesNow() - n0, voices: voices, kinds: kinds });
+  });
+  const sched = typeof s.schedule === 'function' ? s.schedule() : { lookahead: 3.2, guard: 6 };
+  const barsPerTick = Math.max(1, Math.min(sched.guard || 1, Math.ceil(sched.lookahead / barLen)));
+  const worst = rows.slice().sort((a, b) => b.nodes - a.nodes)[0];
+  const burst = worst.nodes * barsPerTick;
+
+  console.log('perf: bar              voices     nodes');
+  rows.forEach(r => {
+    console.log('perf:   ' + (r.name + '            ').slice(0, 12) + ('     ' + r.voices).slice(-7) +
+      ('        ' + r.nodes).slice(-9));
+  });
+  console.log('perf: worst bar ' + worst.name + ' ' + worst.nodes + ' nodes, ' + barsPerTick +
+    ' bars a tick, so the worst tick builds ' + burst + ' nodes');
+
+  if (worst.nodes > PERF_BAR_NODES) {
+    failures.push('perf: the ' + worst.name + ' bar builds ' + worst.nodes + ' audio nodes, above ' +
+      PERF_BAR_NODES + ' — that is main-thread work the scheduler has to finish in one go');
+  }
+  mixDrain();
+  clock += barLen + 2;
+  globalThis.__setAudioTime(clock);
+  s.render(16, 1, clock);
+  const probe = mixDrain();
+  const untearable = probe.filter(v => typeof v.node.onended !== 'function').length;
+  if (untearable) {
+    failures.push('perf: ' + untearable + ' of ' + probe.length +
+      ' voices never register a teardown, so the graph grows for as long as the game plays');
+  } else if (probe.length && typeof probe[0].node.onended === 'function') {
+    probe[0].node.onended();
+    if (probe[0].node.outs && probe[0].node.outs.length) {
+      failures.push('perf: a finished voice still holds ' + probe[0].node.outs.length +
+        ' connections after its teardown ran');
+    }
+  }
+
+  if (burst > PERF_TICK_NODES) {
+    failures.push('perf: one scheduler tick builds ' + burst + ' nodes (' + worst.nodes + ' x ' +
+      barsPerTick + ' bars), above ' + PERF_TICK_NODES + ' — that is the stall that crackles');
+  }
+  return 'worst bar ' + worst.name + ' ' + worst.nodes + ' nodes and ' + worst.voices + ' voices, ' +
+    barsPerTick + ' bars a tick at ' + Math.round(sched.tick || 0) + 'ms, burst ' + burst + ' nodes';
 }
 
 async function deedDeckTest() {
@@ -2001,6 +2078,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'mix') {
     const out = await mixTest();
     if (out) console.log('mix: ' + out);
+  }
+  if (mode === 'all' || mode === 'perf') {
+    const out = await perfTest();
+    if (out) console.log('perf: ' + out);
   }
   if (mode === 'all' || mode === 'timbre') {
     const out = await timbreTest();
