@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.21.0">
+<meta name="hc-version" content="0.22.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1467,6 +1467,7 @@ function raiseCash(p, target){
 
 const SND = (function(){
   let ctx = null, master = null, buf = null, muted = false;
+  let dirtChains = [], dutyWaves = {};
   try { muted = localStorage.getItem('hc.sound') === 'off'; } catch(e){ muted = false; }
   let musicOn = true;
   try { musicOn = localStorage.getItem('hc.music') !== 'off'; } catch(e){ musicOn = true; }
@@ -1523,6 +1524,7 @@ const SND = (function(){
       ctx = null; master = null; buf = null; musicBus = null;
       musicActive = false; musicTimer = null; keepAlive = null;
       leadSend = null; leadDelay = null; runBus = null;
+      dirtChains = []; dutyWaves = {};
       return ac();
     }
     if(ctx.state === 'suspended' || ctx.state === 'interrupted'){
@@ -1540,6 +1542,54 @@ const SND = (function(){
   function bus(o){
     if(o && o.bus === 'music') return runBus || musicBus || master;
     return master;
+  }
+
+  function dirt(o){
+    const target = bus(o);
+    for(let i = 0; i < dirtChains.length; i++){
+      if(dirtChains[i].target === target) return dirtChains[i].bus;
+    }
+    const c = ac();
+    if(!c) return null;
+    let chain = null;
+    try{
+      const b = c.createGain();
+      b.gain.value = .72;
+      if(typeof c.createWaveShaper === 'function'){
+        const n = 1024, curve = new Float32Array(n);
+        for(let i = 0; i < n; i++){
+          const x = (i / (n - 1)) * 2 - 1;
+          curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6) * .9;
+        }
+        const shaper = c.createWaveShaper();
+        shaper.curve = curve;
+        try { shaper.oversample = '2x'; } catch(e){}
+        b.connect(shaper);
+        shaper.connect(target);
+      } else {
+        b.connect(target);
+      }
+      chain = { target: target, bus: b };
+    }catch(e){ chain = null; }
+    if(chain) dirtChains.push(chain);
+    return chain ? chain.bus : null;
+  }
+
+  function dropDirt(target){
+    if(!target) return;
+    dirtChains = dirtChains.filter(x => x.target !== target);
+  }
+
+  function duty(d){
+    if(dutyWaves[d]) return dutyWaves[d];
+    const c = ac();
+    if(!c || typeof c.createPeriodicWave !== 'function') return null;
+    try{
+      const n = 64, real = new Float32Array(n), imag = new Float32Array(n);
+      for(let k = 1; k < n; k++) imag[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * d);
+      dutyWaves[d] = c.createPeriodicWave(real, imag);
+    }catch(e){ dutyWaves[d] = null; }
+    return dutyWaves[d];
   }
 
   function noiseBuf(){
@@ -1568,6 +1618,10 @@ const SND = (function(){
       const send = leadBusGet();
       if(send) tail.connect(send);
     }
+    if(o && o.dirt){
+      const d = dirt(o);
+      if(d){ tail.connect(d); return; }
+    }
     tail.connect(bus(o));
   }
 
@@ -1580,6 +1634,10 @@ const SND = (function(){
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = o.type || 'sine';
+      if(o.duty){
+        const w = duty(o.duty);
+        if(w && typeof osc.setPeriodicWave === 'function') osc.setPeriodicWave(w); else osc.type = 'square';
+      }
       if(o.curve){
         try { osc.frequency.setValueCurveAtTime(new Float32Array(o.curve), t, a + d); }
         catch(e){ osc.frequency.setValueAtTime(o.f || 440, t); }
@@ -1916,6 +1974,24 @@ const SND = (function(){
     {b: 28, v: [56, 59, 64, 68]}
   ];
 
+  const HOOK = [
+    {b: 0, n: 0, d: .46},
+    {b: .5, n: 2, d: .46},
+    {b: 1, n: 1, d: .46},
+    {b: 1.5, n: 3, d: 1.1},
+    {b: 2.5, n: 2, d: .46},
+    {b: 3, n: 1, d: .46},
+    {b: 3.5, n: 0, d: .46}
+  ];
+  const ANSWER = [
+    {b: 0, n: 3, d: .3},
+    {b: .75, n: 2, d: .3},
+    {b: 1.5, n: 3, d: .46},
+    {b: 2.5, n: 1, d: .3},
+    {b: 3.25, n: 2, d: .3},
+    {b: 3.75, n: 0, d: .62}
+  ];
+
   let leadSend = null, leadDelay = null, runBus = null;
 
   function musicBusGet(){
@@ -2117,19 +2193,44 @@ const SND = (function(){
       tone({at: t0, f: 90, f2: 38, a: .002, d: .4, gain: .3, type: 'sine', bus: 'music'});
     }
 
-    const pat = sec === 'break' ? [0, 0, 0, 7] : [0, 0, 12, 0, 7, 0, 12, 10];
+    const bassPat = sec === 'break' ? [0, 0, 0, 7] : [0, 0, 12, 0, 7, 0, 12, 7];
     const stepLen = sec === 'break' ? BEAT : BEAT / 2;
-    const bassGain = drop ? .13 : (sec === 'break' ? .1 : .12);
-    const bassLp = drop ? 1300 : (sec === 'break' ? 620 : 1100);
-    pat.forEach((iv, i) => {
-      const note = i === pat.length - 1 ? next.b - 1 : chord.b + iv;
-      tone({at: t0 + i * stepLen, f: hz(note), type: 'sawtooth', a: .004,
-        d: stepLen * .88, gain: bassGain, lp: bassLp, lp2: 240, q: 7, bus: 'music'});
+    const bassGain = drop ? .125 : (sec === 'break' ? .085 : .1);
+    bassPat.forEach((iv, i) => {
+      const note = i === bassPat.length - 1 ? next.b - 1 + iv : chord.b + iv;
+      tone({at: t0 + i * stepLen, f: hz(note), type: 'triangle', a: .002,
+        d: stepLen * .92, gain: bassGain, bus: 'music', dirt: true});
+      noise({at: t0 + i * stepLen, type: 'highpass', f: 3400, q: .8, a: .0005,
+        d: .018, gain: .016, bus: 'music', dirt: true});
       if(drop){
+        tone({at: t0 + i * stepLen, f: hz(note + 12), duty: .5, a: .002,
+          d: stepLen * .85, gain: .05, bus: 'music', dirt: true});
         tone({at: t0 + i * stepLen, f: hz(note - 12 >= 33 ? note - 12 : note), type: 'sine', a: .006,
-          d: stepLen * .92, gain: .16, bus: 'music'});
+          d: stepLen * .9, gain: .112, bus: 'music'});
       }
     });
+
+    if(sec === 'groove' || drop || sec === 'outro'){
+      const fig = [chord.v[0] + 12, chord.v[1] + 12, chord.v[2] + 12, chord.v[0] + 24];
+      const phrase = (drop && pos % 2) ? ANSWER : HOOK;
+      const leadGain = drop ? .07 : .045;
+      phrase.forEach((n, i) => {
+        const idx = (pass && drop) ? 3 - n.n : n.n;
+        const f = hz(fig[idx]);
+        const len = n.d * BEAT * .92;
+        if(i === phrase.length - 1){
+          tone({at: t0 + n.b * BEAT, curve: [f, f * 1.06, f * .97, f * .5], duty: .25,
+            a: .002, d: Math.min(.3, BEAT), gain: leadGain * 1.15, bus: 'music', pan: .08});
+        } else {
+          tone({at: t0 + n.b * BEAT, f: f, duty: .25, a: .002, d: len,
+            gain: leadGain, bus: 'music', pan: .08});
+        }
+        if(pass && drop){
+          tone({at: t0 + n.b * BEAT, f: hz(fig[idx] - 5), duty: .125, a: .002, d: len * .8,
+            gain: .028, bus: 'music', pan: -.2});
+        }
+      });
+    }
 
     if(sec === 'break'){
       if(pos === 8 || pos === 10){
@@ -2138,21 +2239,20 @@ const SND = (function(){
       }
     } else if(sec === 'build'){
       if(!thin) [0, 1, 2, 3].forEach((vi, k) => {
-        tone({at: t0 + (8 + k) * st, f: hz(chord.v[vi] + 24), type: 'square',
-          a: .003, d: .08, gain: .04, lp: 4600, bus: 'music', pan: .26, echo: true});
+        tone({at: t0 + (8 + k) * st, f: hz(chord.v[vi] + 24), duty: .25,
+          a: .002, d: .08, gain: .045, bus: 'music', pan: .26, echo: true});
       });
     } else {
-      const arp = (drop && pass) ? [0, 2, 1, 3, 2, 0, 3, 1] : [0, 1, 2, 3, 2, 1, 0, 2];
+      const arp = pass ? [0, 2, 1, 3, 2, 0, 3, 1] : [0, 1, 2, 3, 2, 1, 0, 2];
       arp.forEach((vi, k) => {
-        const oct = (drop && k % 2 === 0) ? 36 : 24;
-        tone({at: t0 + (8 + k) * st, f: hz(chord.v[vi] + oct), type: 'square',
-          a: .003, d: .085, gain: drop ? .05 : .042, lp: 4600, bus: 'music', pan: .26, echo: true});
+        tone({at: t0 + (8 + k) * st, f: hz(chord.v[vi] + 24), duty: .125,
+          a: .002, d: .07, gain: drop ? .034 : .03, bus: 'music', pan: .26, echo: true});
       });
-      if(drop && pass){
-        [7, 9, 12, 9, 7, 5, 7, 9].forEach((iv, k) => {
-          tone({at: t0 + (8 + k) * st, f: hz(chord.b + 24 + iv), type: 'triangle',
-            a: .004, d: .1, gain: .045, lp: 5200, bus: 'music', pan: -.26, echo: true});
-        });
+      if(drop){
+        for(let k = 0; k < 16; k++){
+          tone({at: t0 + k * st, f: hz(chord.v[k % 3] + 12), duty: .125,
+            a: .001, d: .035, gain: .022, bus: 'music', pan: -.24});
+        }
       }
     }
 
@@ -2161,12 +2261,12 @@ const SND = (function(){
     stabBeats.forEach(beat => {
       tones.forEach((vi, i) => {
         const color = pass && vi === 2 ? 2 : 0;
-        tone({at: t0 + beat * BEAT + i * .004, f: hz(chord.v[vi] + 24 + color), type: 'triangle',
-          a: .004, d: sec === 'break' ? .3 : .13, gain: .048, bus: 'music',
+        tone({at: t0 + beat * BEAT + i * .004, f: hz(chord.v[vi] + 12 + color), duty: .125,
+          a: .003, d: sec === 'break' ? .3 : .1, gain: .042, bus: 'music',
           pan: i % 2 ? .32 : -.32, echo: true});
       });
       if(drop) tone({at: t0 + beat * BEAT, f: hz(chord.v[0] + 12), type: 'sawtooth',
-        a: .006, d: .16, gain: .05, lp: 2200, bus: 'music'});
+        a: .006, d: .16, gain: .055, lp: 2200, bus: 'music', dirt: true});
     });
 
     if(pos === 27){
@@ -2214,6 +2314,7 @@ const SND = (function(){
     musicTime = c.currentTime + .15;
     try{
       if(runBus) runBus.gain.value = 0;
+      dropDirt(runBus);
       runBus = c.createGain();
       runBus.gain.value = 1;
       runBus.connect(b);
@@ -2231,6 +2332,7 @@ const SND = (function(){
     if(musicTimer){ try{ clearTimeout(musicTimer); }catch(e){} musicTimer = null; }
     if(runBus){
       try{ runBus.gain.value = 0; }catch(e){}
+      dropDirt(runBus);
       runBus = null;
     }
     if(!musicBus) return;

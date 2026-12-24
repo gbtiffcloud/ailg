@@ -26,6 +26,9 @@ to Harbor City.
   so there are no audio files to download and the game works offline. The track is a 64-bar
   arrangement at 138 BPM in A minor that moves through a groove, a breakdown with a full bar of
   silence, a build and a drop, and the second pass through it is played differently from the first.
+  Its voices are built the way a Famicom built them — pulse waves at 12.5%, 25% and 50% duty, a
+  triangle bass, noise percussion — with a distorted bass and a lead hook that answers itself on
+  alternate bars.
 - The match saves automatically at the start of each turn, and can be parked in any of three
   manual save slots (see [Saves](#saves)).
 
@@ -179,9 +182,12 @@ drop and outro, rendered bar by bar through `SND.render` — and finally the lou
 top of the drop. It fails if a single cue asks the limiter for more than 26 dB, a cue over the drop
 asks for more than 30 dB, the bed sits less than 20 dB under the loudest cue, the post-limiter peak
 leaves 0 dBFS, the drop is less than 3 dB above the groove, the breakdown is less than 3 dB under
-the groove, or the second pass repeats the first. The figures are the linear sum of the voices'
-envelope peaks, so they are an upper bound rather than a real meter, they say nothing about pitch,
-and ducking is not modelled — the bed always reads at its unducked level.
+the groove, or the second pass repeats the first. It also checks that the chip voices are real — a
+duty-cycle pulse wave is built and used, a drop bar repeats its twin on the same chord, and the dirt
+stage exists with a normalised curve. The figures are the linear sum of the voices' envelope peaks,
+so they are an upper bound rather than a real meter; they say nothing about pitch, and nothing about
+distortion, which the bench cannot model; and ducking is not modelled, so the bed always reads at its
+unducked level.
 
 It covers board label fitting, token positioning, the even-build rule, house/hotel accounting,
 animation and sound coverage for money, GO, jail, cards and turn changes, doubles re-rolls,
