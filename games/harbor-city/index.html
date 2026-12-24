@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.28.0">
+<meta name="hc-version" content="0.30.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -199,8 +199,9 @@ html[data-theme="dark"] .tile.corner>.cico{background:
   background:var(--glass);box-shadow:0 4px 12px rgba(20,40,70,.16),inset 0 1px 0 rgba(255,255,255,.32),
     inset 0 0 0 1px rgba(255,255,255,.22);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#dice.live{animation:glow 1.5s ease-in-out infinite}
-@keyframes glow{0%,100%{box-shadow:0 0 0 3px rgba(224,52,44,.28)}50%{box-shadow:0 0 0 6px rgba(224,52,44,.46)}}
+#dice.live:after{content:'';position:absolute;inset:-3px;border-radius:17px;pointer-events:none;
+  box-shadow:0 0 0 5px rgba(224,52,44,.42);animation:glowRing 1.5s ease-in-out infinite;will-change:opacity}
+@keyframes glowRing{0%,100%{opacity:.5}50%{opacity:1}}
 .die{position:relative;width:clamp(28px,8.6vw,38px);aspect-ratio:1;border-radius:9px;background:linear-gradient(160deg,#fff,#f4f0e4);
   border:1px solid #e2dcc7;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
   gap:2px;padding:clamp(3px,1vw,5px);
@@ -219,7 +220,7 @@ html[data-theme="dark"] .tile.corner>.cico{background:
   text-shadow:0 1px 0 var(--emboss)}
 #players{display:flex;gap:6px;overflow-x:auto;flex:0 0 auto;padding:2px 1px 3px;scrollbar-width:none}
 #players::-webkit-scrollbar{display:none}
-.pchip{flex:0 0 auto;border-radius:15px;padding:6px 10px 6px 7px;background:var(--surface);display:flex;
+.pchip{position:relative;flex:0 0 auto;border-radius:15px;padding:6px 10px 6px 7px;background:var(--surface);display:flex;
   align-items:center;gap:7px;box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);border:2px solid transparent;
   transition:border-color .2s,box-shadow .2s,transform .2s}
 .pchip.active{border-color:var(--pc);box-shadow:var(--sh-2)}
@@ -233,16 +234,17 @@ html[data-theme="dark"] .tile.corner>.cico{background:
 .pchip .cash{color:var(--gain);font-weight:900;font-size:12.5px;white-space:nowrap}
 .pchip .sub{color:var(--ink-3);font-size:11px;font-weight:700;white-space:nowrap}
 #actionbar{display:flex;gap:7px;flex-wrap:wrap;flex:0 0 auto;align-items:stretch}
-.act{flex:1 1 0;min-height:52px;padding:0 10px;border-radius:15px;border:0;background:var(--surface);
+.act{position:relative;flex:1 1 0;min-height:52px;padding:0 10px;border-radius:15px;border:0;background:var(--surface);
   color:var(--ink);font-size:14.5px;font-weight:900;font-family:inherit;box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);
   display:flex;align-items:center;justify-content:center;gap:7px;
   transition:transform .12s ease,box-shadow .2s ease,background .2s ease}
 .act:active{transform:scale(.98);box-shadow:var(--sh-1),inset 0 2px 4px rgba(18,42,60,.14)}
 .act.primary{background:linear-gradient(180deg,#ea4a3d,#b4231a);color:#fff;
   box-shadow:0 2px 0 #8f1b13,0 8px 18px rgba(176,36,27,.42),inset 0 1px 0 rgba(255,255,255,.30)}
-.act.primary.pulse{animation:pulse 1.7s ease-in-out infinite}
-@keyframes pulse{0%,100%{box-shadow:0 2px 0 #8f1b13,0 8px 18px rgba(176,36,27,.38),inset 0 1px 0 rgba(255,255,255,.30)}
-  50%{box-shadow:0 2px 0 #8f1b13,0 8px 26px rgba(176,36,27,.66),inset 0 1px 0 rgba(255,255,255,.30)}}
+.act.primary.pulse:after{content:'';position:absolute;inset:0;border-radius:15px;pointer-events:none;
+  box-shadow:0 0 0 2px rgba(234,74,61,.5),0 9px 24px rgba(176,36,27,.6);
+  animation:btnPulse 1.7s ease-in-out infinite;will-change:opacity}
+@keyframes btnPulse{0%,100%{opacity:.4}50%{opacity:1}}
 .act.green{background:linear-gradient(180deg,#3fcf8e,#0f8f57);color:#fff;
   box-shadow:0 7px 18px rgba(15,143,87,.32),inset 0 1px 0 rgba(255,255,255,.26)}
 html[data-theme="dark"] .act.green{background:linear-gradient(180deg,#2f9c73,#14603f)}
@@ -442,9 +444,10 @@ html[data-theme="dark"] .fxDicePanel{background:rgba(21,42,55,.98);border-color:
   will-change:transform,opacity}
 .tile.pulse{animation:tilePulse 1s ease-out}
 @keyframes tilePulse{0%{filter:brightness(1)}25%{filter:brightness(1.8) saturate(1.7)}100%{filter:brightness(1)}}
-.pchip.active{animation:chipGlow 2.2s ease-in-out infinite}
-@keyframes chipGlow{0%,100%{box-shadow:var(--sh-2)}
-  50%{box-shadow:0 6px 24px rgba(20,40,70,.34),0 0 0 4px rgba(200,148,60,.6)}}
+.pchip.active:after{content:'';position:absolute;inset:-2px;border-radius:17px;pointer-events:none;
+  box-shadow:0 0 0 3px rgba(200,148,60,.55),0 6px 20px rgba(20,40,70,.30);
+  animation:chipPulse 2.2s ease-in-out infinite;will-change:opacity}
+@keyframes chipPulse{0%,100%{opacity:.35}50%{opacity:1}}
 .pchip.gain{animation:chipGain 1.15s ease-out}
 @keyframes chipGain{0%{transform:scale(1)}28%{transform:scale(1.14);box-shadow:0 0 0 4px rgba(34,165,91,.6)}
   100%{transform:scale(1)}}
@@ -534,6 +537,7 @@ html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .banner .box,
 html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
+html.calm #dice.live:after,html.calm .act.primary.pulse:after,html.calm .pchip.active:after{display:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,.tile.pulse,.pchip.active,
   .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
@@ -541,6 +545,7 @@ html.calm .houses.pop i{transform:none}
   .fxCard,.fxCardInner{opacity:1;transform:none}
   .fxDeed,.fxDeed .fd-acts{animation:none}
   .houses.pop i{transform:none}
+  #dice.live:after,.act.primary.pulse:after,.pchip.active:after{display:none}
 }
 </style>
 </head>
@@ -764,6 +769,9 @@ let sheetResolve = null;
 let tileEls = [];
 let tokenEls = [];
 let tokenInners = [];
+let playerChips = '';
+let turnLabel = '';
+let actionBarKey = '';
 let setupCfg = null;
 let setupRounds = 100;
 
@@ -1024,7 +1032,7 @@ function buildBoard(){
     houses.className = 'houses pop';
     el.appendChild(houses);
     board.appendChild(el);
-    tileEls[i] = {el, nm, houses, own};
+    tileEls[i] = {el, nm, houses, own, base: el.className, cls: el.className, ownedBy: null, houseCount: 0};
   });
   const center = document.createElement('div');
   center.id = 'center';
@@ -1154,27 +1162,44 @@ function buildTokens(){
   positionTokens(true);
 }
 
-function positionTokens(instant){
-  const layer = $('#tokens');
+function tokenGeometry(){
   const board = $('#board');
-  if(!layer || !board || !state || typeof board.getBoundingClientRect !== 'function') return;
+  const layer = $('#tokens');
+  if(!layer || !board || !state || typeof board.getBoundingClientRect !== 'function') return null;
   const br = board.getBoundingClientRect();
-  if(!br || !br.width) return;
+  if(!br || !br.width) return null;
   const crowds = {};
   state.players.forEach(p => {
     if(p.bankrupt) return;
     if(!crowds[p.pos]) crowds[p.pos] = [];
     crowds[p.pos].push(p);
   });
+  const rects = {};
+  Object.keys(crowds).forEach(k => {
+    const ref = tileEls[k];
+    if(!ref || !ref.el || typeof ref.el.getBoundingClientRect !== 'function') return;
+    const tr = ref.el.getBoundingClientRect();
+    if(tr && tr.width) rects[k] = tr;
+  });
+  return { br: br, crowds: crowds, rects: rects };
+}
+
+function positionTokens(instant, geo){
+  const g = geo || tokenGeometry();
+  if(!g) return;
+  const br = g.br;
+  const crowds = g.crowds;
+  const rects = g.rects;
   state.players.forEach(p => {
     const el = tokenEls[p.id];
     if(!el) return;
-    if(p.bankrupt){ el.style.display = 'none'; return; }
-    el.style.display = 'flex';
-    const ref = tileEls[p.pos];
-    if(!ref || !ref.el || typeof ref.el.getBoundingClientRect !== 'function') return;
-    const tr = ref.el.getBoundingClientRect();
-    if(!tr || !tr.width) return;
+    if(p.bankrupt){
+      if(el.style.display !== 'none') el.style.display = 'none';
+      return;
+    }
+    if(el.style.display !== 'flex') el.style.display = 'flex';
+    const tr = rects[p.pos];
+    if(!tr) return;
     const corner = p.pos % 10 === 0;
     const crowd = crowds[p.pos] || [p];
     const idx = crowd.indexOf(p);
@@ -1185,11 +1210,14 @@ function positionTokens(instant){
     const cx = tr.left - br.left + tr.width / 2 - spread / 2 + idx * step;
     const cy = tr.top - br.top + tr.height * (corner ? 0.5 : 0.62);
     const noAnim = instant || state.instantToken;
-    if(noAnim) el.style.transition = 'none';
-    el.style.width = size + 'px';
-    el.style.height = size + 'px';
-    el.style.fontSize = Math.max(8, Math.round(size * 0.8)) + 'px';
-    el.style.transform = 'translate(' + (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)';
+    if(noAnim && el.style.transition !== 'none') el.style.transition = 'none';
+    const px = size + 'px';
+    if(el.style.width !== px) el.style.width = px;
+    if(el.style.height !== px) el.style.height = px;
+    const fpx = Math.max(8, Math.round(size * 0.8)) + 'px';
+    if(el.style.fontSize !== fpx) el.style.fontSize = fpx;
+    const tf = 'translate(' + (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)';
+    if(el.style.transform !== tf) el.style.transform = tf;
     if(noAnim){
       const self = el;
       setTimeout(() => { self.style.transition = ''; }, 60);
@@ -1206,34 +1234,36 @@ function cornerLabel(i){
 }
 
 function renderBoard(){
-  const here = state.players;
+  let hereAt = -1;
+  state.players.forEach(p => { if(!p.bankrupt && p.id === state.turn) hereAt = p.pos; });
   TILES.forEach((tile, i) => {
     const ref = tileEls[i];
     if(!ref) return;
     const ownerId = state.owner[i];
-    let cls = ref.el.className.replace(/\s*(owned|here|mort)/g, '');
-    if(ownerId !== null){
-      cls += ' owned';
-      ref.el.style.setProperty('--oc', P(ownerId).color);
+    const cls = ref.base + (ownerId !== null ? ' owned' : '') + (state.mortgaged[i] ? ' mort' : '') + (i === hereAt ? ' here' : '');
+    if(cls !== ref.cls){
+      ref.cls = cls;
+      ref.el.className = cls;
     }
-    if(state.mortgaged[i]) cls += ' mort';
-    ref.el.className = cls;
-    if(ref.own){
-      ref.own.style.display = ownerId === null ? 'none' : 'block';
-      if(ownerId !== null) ref.own.style.background = P(ownerId).color;
+    if(ownerId !== ref.ownedBy){
+      ref.ownedBy = ownerId;
+      if(ref.own){
+        ref.own.style.display = ownerId === null ? 'none' : 'block';
+        if(ownerId !== null) ref.own.style.background = P(ownerId).color;
+      }
+      if(ownerId !== null) ref.el.style.setProperty('--oc', P(ownerId).color);
     }
     const h = state.houses[i];
     if(ref.houseCount !== h){
       ref.houseCount = h;
       ref.houses.innerHTML = h === 5 ? '<i class="hotel"></i>' : h > 0 ? '<i></i>'.repeat(h) : '';
     }
-    ref.el.classList.toggle('here', here.some(p => !p.bankrupt && p.pos === i && p.id === state.turn));
   });
 }
 
 function renderPlayers(){
   const wrap = $('#players');
-  wrap.innerHTML = state.players.map(p => {
+  const html = state.players.map(p => {
     const n = ownedBy(p).length;
     return '<div class="pchip ' + (p.id === state.turn && !state.over ? 'active' : '') + (p.bankrupt ? ' dead' : '') +
       '" data-p="' + p.id + '" style="--pc:' + p.color + '">' +
@@ -1244,9 +1274,17 @@ function renderPlayers(){
       '<span class="sub">' + n + ' deed' + (n === 1 ? '' : 's') + (p.inJail ? ' · held' : '') + (p.cards ? ' · pass' : '') + '</span>' +
       '</div></div>';
   }).join('');
+  if(html !== playerChips){
+    playerChips = html;
+    wrap.innerHTML = html;
+  }
   const p = state.over ? null : cur();
   const roundTxt = state.roundLimit ? 'R' + state.round + '/' + state.roundLimit : 'R' + state.round;
-  $('#turnlabel').textContent = state.over ? 'Game over' : p.name + ' to play · ' + roundTxt;
+  const label = state.over ? 'Game over' : p.name + ' to play · ' + roundTxt;
+  if(label !== turnLabel){
+    turnLabel = label;
+    $('#turnlabel').textContent = label;
+  }
 }
 
 function addBtn(label, act, cls){
@@ -1266,52 +1304,67 @@ function noteEl(text){
   return el;
 }
 
-function renderActions(){
-  const bar = $('#actionbar');
-  bar.innerHTML = '';
+function actionList(){
+  const list = [];
+  const button = (label, act, cls) => list.push({label: label, act: act, cls: cls});
+  const note = text => list.push({note: text});
   if(state.over){
-    addBtn('New game', 'newgame', 'primary');
-    addBtn('Final scores', 'menu', 'ghost');
-    return;
+    button('New game', 'newgame', 'primary');
+    button('Final scores', 'menu', 'ghost');
+    return list;
   }
   if(!running){
-    addBtn('▶ Start game', 'newgame', 'primary pulse');
-    return;
+    button('▶ Start game', 'newgame', 'primary pulse');
+    return list;
   }
   const p = cur();
   const k = state.pending;
-  if(k === 'roll') addBtn(p.inJail ? '🎲 Roll for doubles' : '🎲 Roll dice', 'roll', 'primary pulse');
+  if(k === 'roll') button(p.inJail ? '🎲 Roll for doubles' : '🎲 Roll dice', 'roll', 'primary pulse');
   else if(k === 'again'){
-    addBtn('🎲 Roll again (doubles)', 'roll', 'primary pulse');
-    addBtn('End turn', 'end', 'ghost');
+    button('🎲 Roll again (doubles)', 'roll', 'primary pulse');
+    button('End turn', 'end', 'ghost');
   }
-  else if(k === 'endturn') addBtn('✅ End turn', 'end', 'green');
+  else if(k === 'endturn') button('✅ End turn', 'end', 'green');
   else if(k === 'buy'){
-    if(offerCard) bar.appendChild(noteEl('Choose on the deed card'));
+    if(offerCard) note('Choose on the deed card');
     else {
-      addBtn('🏷 Buy ' + money(TILES[p.pos].price), 'buy', 'primary');
-      addBtn('Pass', 'pass', 'ghost');
+      button('🏷 Buy ' + money(TILES[p.pos].price), 'buy', 'primary');
+      button('Pass', 'pass', 'ghost');
     }
   }
-  else if(k === 'auction') bar.appendChild(noteEl('Auction · bid on the sheet'));
-  else if(k === 'trade') bar.appendChild(noteEl('Trade offer on the sheet'));
+  else if(k === 'auction') note('Auction · bid on the sheet');
+  else if(k === 'trade') note('Trade offer on the sheet');
   else if(k === 'jail'){
-    addBtn('💵 Pay ' + money(BAIL), 'bail', 'primary');
-    if(p.cards > 0) addBtn('🔑 Use card', 'usecard', 'ghost');
-    addBtn('🎲 Roll', 'roll', 'ghost');
+    button('💵 Pay ' + money(BAIL), 'bail', 'primary');
+    if(p.cards > 0) button('🔑 Use card', 'usecard', 'ghost');
+    button('🎲 Roll', 'roll', 'ghost');
   }
-  else bar.appendChild(noteEl(state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details'));
-  if(!state.over && alive().length > 1 && p.human && (k === 'endturn' || k === 'again')){
-    addBtn('Trade', 'trade', 'ghost');
-  }
+  else note(state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details');
+  if(!state.over && alive().length > 1 && p.human && (k === 'endturn' || k === 'again')) button('Trade', 'trade', 'ghost');
+  return list;
+}
+
+function renderActions(){
+  const bar = $('#actionbar');
+  const list = actionList();
+  let key = '';
+  list.forEach(a => { key += (a.note != null ? 'n' + a.note.length + ':' + a.note : 'b' + a.act + ':' + a.cls + ':' + a.label) + '|'; });
+  if(key === actionBarKey) return;
+  actionBarKey = key;
+  bar.innerHTML = '';
+  list.forEach(a => {
+    if(a.note != null) bar.appendChild(noteEl(a.note));
+    else addBtn(a.label, a.act, a.cls);
+  });
 }
 
 function render(){
   if(!state) return;
+  const geo = tokenGeometry();
   renderBoard();
   renderPlayers();
   renderActions();
-  positionTokens();
+  positionTokens(false, geo);
   const dice = $('#dice');
   if(dice) dice.classList.toggle('live', state.pending === 'roll');
 }
@@ -3040,7 +3093,7 @@ function fxJailCar(p){
   const mid = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 70 };
   const inner = tokenInners[p.id];
   if(inner && typeof inner.animate === 'function'){
-    inner.animate([
+    inner._jailFade = inner.animate([
       { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1 },
       { transform: 'translateY(0) scale(1) rotate(0deg)', opacity: 1, offset: .3 },
       { transform: 'translateY(-18%) scale(1.55) rotate(-12deg)', opacity: 1, offset: .6 },
@@ -3538,6 +3591,8 @@ async function sendToJail(p){
   log(p.name + ' was sent to Detention');
   render();
   state.instantToken = false;
+  const glyph = tokenInners[p.id];
+  if(glyph && glyph._jailFade){ glyph._jailFade.cancel(); glyph._jailFade = null; }
   fxJailLand();
   await sleep(Math.round(700 * FXT));
 }
