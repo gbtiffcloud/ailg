@@ -9,6 +9,32 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.17.1] — 2026-12-24
+
+A fourth phone screenshot, and this time names were spilling out of their tiles: *Northgate* touching
+both edges, *Bellwether* colliding with its neighbours, *Crown Harbor* and *Quarry Bend* crammed, and
+*GO TO DETENTION* cut off at the board's edge. The fitter was measuring one font and the tiles were
+rendering another.
+
+### Fixed
+
+- **The fitter now measures the font the tiles actually use.** `fitTileLabels()` measured with
+  `system-ui`, but the page renders in `ui-rounded` — on iOS that is SF Rounded, whose glyphs run
+  slightly wider, so every measurement was a few percent optimistic and the longest names overflowed.
+  The canvas font string now leads with `ui-rounded`, the safety margin grows from 2.5px to 4px,
+  the step is finer (0.1px over 60 steps), and icon tiles' −.01em letter-spacing is added to the
+  measured width instead of ignored.
+- **Corner labels are fitted too.** `fitCornerLabel()` is new: it takes each corner's label, tries
+  every way of wrapping it onto two lines, and shrinks from 10px to a 4.8px floor until some wrap
+  fits the corner tile minus 6px. *GO TO DETENTION* now wraps as GO TO / DETENTION at a size that
+  fits instead of being clipped by the tile's 2-line cap.
+
+### Verified
+
+- `check.mjs` passes; `harness all` passes twice; `fit` still holds every tile name inside its box
+  under the harness's 0.56-width model; `look` anchors untouched; 188 KB of 400.
+- **No browser here — the screenshot is the evidence and the next screenshot is the proof.**
+
 ## [0.17.0] — 2026-12-24
 
 The board was done; everything around it still looked like a different, flatter game. This pass brings
