@@ -94,6 +94,12 @@ frame, a paper sheen across every tile face, a beveled gradient over each colour
 flat chip, brass bezels on the four corner crests and the harbour medallion, a compass tick ring behind
 the medallion, roofed house markers, and a warm halo on the square the player to move is standing on.
 
+Type is sized for a phone held at arm's length rather than for a desktop: sheet body copy is `15px`, the
+smallest label anywhere in the chrome is `11px`, and the deed card's rent ladder is `11.5px` stacked and
+`13px` full screen. Board names are the exception — forty tiles on a phone leave about 26px of width — so
+`fitTileLabels()` measures each name against its own tile and shrinks it to fit, from a `8.3px` cap down
+to whatever the narrowest tiles allow. Raise that cap, not a per-tile size, if the board reads too small.
+
 ## Saves
 
 Four slots, all in `localStorage`, all reachable from **Menu → Saves**:

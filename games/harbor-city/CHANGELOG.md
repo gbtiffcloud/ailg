@@ -9,6 +9,54 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.12.0] — 2026-12-24
+
+The type was too small to read on a phone. The sheet's body copy sat at 13px, its rows and notes at
+12.5px, the player chips at 9.5–11px, and the rent ladder on the deed card at 10.5px — and the deed
+card is the one place a player has to read six numbers in a row before deciding whether to buy. One
+phone in hand, at arm's length, that is not text you read; it is texture you squint at.
+
+This entry raises the whole scale, not one screen of it, and raises the smallest sizes the most.
+
+### Changed
+
+- **Sheet and panel text.** `#sheetbody` 13px → 15px, `.row` and `.note` 12.5px → 14px, `.seatname`
+  12px → 13.5px, `.card-sheet h2` 16.5px → 17.5px, `h3` 10.5px → 12px. Every sheet in the game —
+  rules, portfolio, saves, settings, auction, trade — inherits this, because they all render into the
+  same body.
+- **The player chips.** Name 10.5px → 12px, cash 11px → 12.5px, the reserve line 9.5px → 11px, the
+  seat emoji 15px → 16px. The strip already scrolls horizontally, so the wider chips cost nothing.
+- **The action bar.** `.act` 13px → 14.5px inside the same 52px minimum height.
+- **Small print.** `.sbtn` 11px → 12.5px, `.chip` 11.5px → 13px, `.smeta` 12.5/10.5/9.5 →
+  14/12/11px, `.ptile` 12/10 → 13.5/11.5px, `.deck-hd` 10px → 11.5px, `#toast` 11.5px → 13px,
+  `.mini` 11.5px → 13px, `#turnlabel` 13.5px → 15px, `.banner p` 12.5px → 14px.
+- **The deed card that stacks in the portfolio.** Rent ladder 10.5px → 11.5px, deed name 12.5px → 14px,
+  flags 8.5px → 10px, price 11px → 12.5px, and the buttons 12.5px → 13.5px at 32px → 34px tall.
+- **The full-screen offer card.** Rent ladder 11.5px → 13px, deed name 16px → 17px, the price caption
+  9px → 10.5px, the note 10.5px → 12px, and the Buy/Skip buttons 14px/13px → 15.5px/14.5px, buy 15px →
+  16.5px. Its body already scrolls, so a taller ladder cannot clip.
+- **The card draw.** `.fxCardText` 16px → 17.5px, deck line 12px → 13px, hint 10px → 11.5px.
+- **Board labels.** `fitTileLabels()` now caps at 8.3px (7.2px on icon tiles) instead of 7.4/6.4, and the
+  corner crest clamp moves from `4.8–6.6px` to `6.4–9px`. The fitter still measures every label against
+  its own tile and shrinks it to fit, so this only lifts names that had room; the tightest ones stay where
+  they were. Widest fill is unchanged at 1.00 of the space available.
+
+### Verified
+
+- `node tools/check.mjs` passes: 186 KB of 400, version matches the changelog, still one style and one
+  script block with no external assets.
+- `harness.js fit` reports **largest 8.30px** where it reported 7.40px, smallest unchanged at 4.40px (the
+  geometry-bound labels on the narrow tiles), widest fill still 1.00 — so the raised cap grows what fits
+  and leaves what does not.
+- `harness.js look` still finds 41 tokens on both looks, the moulding, the sheen, the compass ring and the
+  brass crests: no colour token was added, renamed or orphaned.
+- `harness.js all` passes.
+- **No browser here, so no screenshot and no claim about how it looks.** The arithmetic is the check: the
+  floating deed card is the only card with a fixed height, and its eight rent cells at 11.5px need 74px of
+  the 80px left once the taller footer is in place; every other card and sheet either scrolls
+  (`overflow:auto`) or is fitted per tile. The real verdict is a phone in your hand.
+
+
 ## [0.11.0] — 2026-12-23
 
 The computers kept to themselves. They bought, they built, they auctioned — and they never once made an
