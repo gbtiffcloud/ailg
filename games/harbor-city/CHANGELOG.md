@@ -9,6 +9,62 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.29.0] — 2026-12-24
+
+The board draws itself about 17 times a turn, once per square the token steps onto, and every one of those
+draws was rebuilding the whole interface. A step wrote the DOM 86 times, tore down and rebuilt the player
+chips and the action bar, and read layout in between the writes, so the browser had to do a synchronous
+layout to answer. On a phone that is a dropped frame at the top of every step — which is what "not smooth"
+looks like on a game that spends most of its life mid-animation.
+
+### What a render costs now
+
+| Render | Before | 0.29.0 |
+|---|---|---|
+| Nothing changed | 86 writes, 1 forced layout | 0 writes, 0 forced layouts |
+| One token step | 86 writes, 2 `innerHTML` rebuilds, 2 forced layouts | 2 writes — the here-ring leaving one square and arriving at the next — 0 forced layouts |
+| Worst render of a four-step walk | 87 writes | 3 writes |
+| Chip-list rebuilds in a four-step walk | 5 of 5 renders | 0 |
+
+### The three changes
+
+- **The board draws only what moved.** `renderBoard()` used to rebuild `className` for all forty squares
+  from the live class list and assign it unconditionally, then `classList.toggle` a here-ring on each. Both
+  now compare against what the tile already carries — the base class string is captured at build and the
+  owner, mortgage and here state are remembered per tile — so a step writes two tiles instead of forty.
+- **The chips and the action bar remember themselves.** `renderPlayers()` builds its markup and only
+  touches `innerHTML` when the markup changed; `renderActions()` is now a descriptor list (`actionList()`)
+  behind a key of what it rendered, so a step that does not change the buttons does not rebuild them. That
+  also stops the primary button's `pulse` animation restarting every 195 ms, which it did on every step.
+- **Geometry is read before anything is written.** `render()` reads the board and tile rectangles — now in
+  `tokenGeometry()`, one read pass for every occupied square — before `renderBoard()`, `renderPlayers()` and
+  `renderActions()` write anything, and hands the result to `positionTokens()`. The token's width, height,
+  font size and transform are written only when they differ, so the per-step write is a transform the
+  compositor can handle alone.
+
+Behaviour is unchanged: every existing mode passes, and the frame bench asserts the other direction too —
+that an owned or mortgaged square, the here-ring, new cash in the chips and a new `pending` state still
+reach the DOM.
+
+### The bench
+
+"buttery smooth" is not something the audio benches can see, so `node tools/harness.js frame` measures it.
+The stub counts DOM writes and, more importantly, **layout flushes**: a flush is a geometry read that
+happens while a write is still pending, which is exactly the read-after-write that forces a synchronous
+layout. `render()` is wrapped so each call is measured on its own.
+
+Budgets: an idle render writes nothing and flushes nothing; a token step stays inside 4 writes and 0 flushes;
+a four-step walk rebuilds the chip list on at most one render (the landing's rent). Proved by mutation —
+dropping the chip memo prints `a single token step rebuilds 1 innerHTML block(s)`, and moving the geometry
+read back after the writes prints `a single token step forces 1 layout flush(es)`.
+
+### What this does not fix
+
+Paint. Three of the five infinite keyframe animations in the sheet animate `box-shadow` — `#dice.live`,
+`.act.primary.pulse` and `.pchip.active` — so they repaint every frame for as long as a player is deciding,
+and `#dice` also carries a `backdrop-filter:blur(6px)`. The stub models the DOM, not the rasteriser, so this
+release says nothing about that cost and does not touch the look. It is the next lever, and it needs a
+browser to measure before it is worth changing a stylesheet this deliberate.
 ## [0.28.1] — 2026-12-24
 
 A trip to Detention took the player's piece with it: the coloured ring stayed on the corner square, the

@@ -176,7 +176,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -209,6 +209,16 @@ then multiplies by the bars one scheduler tick must build and fails above 400 no
 carry an `onended` teardown, because undiscarded nodes are walked on every render block and make a long
 game progressively slower. It measures objects, not CPU, and it cannot hear the limiter, which is where
 remaining roughness would come from.
+
+`frame` is the jank bench, and it exists because "buttery smooth" is not something the audio benches can
+see. It records every DOM write the stub receives — a class change, an `innerHTML` rebuild, a style write —
+and every layout flush, counted whenever the game reads geometry (`getBoundingClientRect`) while a write is
+still pending, which is exactly the read-after-write that forces a synchronous layout in a browser. It then
+reports what one `render()` costs: an idle render must write nothing at all, a single token step must stay
+inside 4 writes with no forced layout, and a four-step walk must not rebuild the chip list on more than one
+render (only the landing's rent may change the chips). It also guards the other direction — that a change
+the board must show still reaches it: an owned or mortgaged tile, the here-ring moving, new cash in the
+chips, and the action bar following a new `pending` state.
 
 `dance` is the rhythm bench, and it exists because "more variety" and "more dance energy" are countable.
 The drum helpers tag the voices they build, so the bench can render each of the 32 bars on its own,

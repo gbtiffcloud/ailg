@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf look ai settings`).
+offer auction slots money sound mix dance timbre perf frame look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -292,6 +292,37 @@ against the partials below it.
 
 Proved by mutation: 27 fixed harmonics → `6245Hz, above 2800 — that is the twang`; the arp back up an
 octave → `3204Hz`; the band limit opened to 9 kHz → `3050Hz` and `runs to 9328Hz of partials`.
+
+### The frame bench (render cost)
+
+`node tools/harness.js frame` is the jank bench. The stub counts every DOM write (class change, `innerHTML`
+rebuild, style write, child append/remove) and every layout flush — a flush being a geometry read that
+happens while a write is still pending, which is the read-after-write that forces a synchronous layout in a
+browser. The harness wraps `render()` so each call is measured on its own.
+
+Readings at 0.29.0, from the fix that made them true:
+
+| Render | Before | 0.29.0 |
+|---|---|---|
+| Idle render (nothing changed) | 86 writes, 1 flush | 0 writes, 0 flushes |
+| One token step | 86 writes (2 innerHTML), 2 flushes | 2 writes (the here-ring leaving and arriving), 0 flushes |
+| Four-step walk, worst render | 87 writes | 3 writes, 0 flushes |
+| Renders rebuilding the chip list in a 4-step walk | 5 | 0 |
+
+The rule the bench encodes: **a render writes only what changed, and reads geometry before it writes
+anything.** A render that repeats itself writes nothing; a token step touches two tiles, not forty. It
+fails on an idle render that writes at all, more than 4 writes or any flush on a step, more than one chip
+rebuild in a walk, and — the other direction — on a board that drops an `owned`, `mort` or `here` class, a
+here-ring left behind on the old square, chips that keep stale cash, or an action bar that ignores a new
+`pending` value.
+
+Proved by mutation: dropping the chip memo prints `a single token step rebuilds 1 innerHTML block(s)`;
+moving the geometry read back after the writes prints `a single token step forces 1 layout flush(es)`.
+
+What it cannot see: paint and compositing. Three of the five infinite keyframe animations in the sheet
+animate `box-shadow` (`#dice.live`, `.act.primary.pulse`, `.pchip.active`), and `#dice` also carries a
+`backdrop-filter`, so they repaint continuously while a player is deciding — none of that shows up in this
+stub, and none of it can be measured without a browser.
 
 ### The perf bench (cost)
 
