@@ -5,6 +5,15 @@
  *
  *   node tools/probe.js --ref HEAD~1 --games 24            # old brain = the commit before this work
  *   node tools/probe.js --ref 0817422 --games 24 --control # all-old seats: the seat-bias baseline
+ *   node tools/probe.js --reference --paired --games 96    # our six vs the third-party reference brain
+ *   node tools/probe.js --reference --paired --control --games 48 # reference vs reference: must be 1.000
+ *
+ * --reference swaps the frozen brain for tools/reference.js, a ported third-party Monopoly genome that drives
+ * eleven hooks per seat (buy, invest, auctions, jail, both sides of a trade, liquidation). It is the only
+ * yardstick here that is not an older version of this repo. --paired plays every seed twice with the seat
+ * halves swapped, which is what makes that comparison honest: unpaired, the two halves play different seeds
+ * and a control of identical brains reads anywhere from 0.997 to 1.243. Paired, the same control reads exactly
+ * 1.000. Use it whenever --reference is on, and check the control before believing a ratio.
  *
  * Why the mirror matters: seats carry different personas, so a raw "new vs old" split measures the persona
  * pair as much as the brain. Run --control with the same --games/--ref, then read the ratio as
@@ -59,7 +68,10 @@ const REF = arg('ref', 'HEAD');
 const GAMES = Number(arg('games', 24));
 const SEATS = Number(arg('seats', 4));
 const CONTROL = argv.includes('--control');
+const REFERENCE_MODE = argv.includes('--reference');
+const PAIRED = argv.includes('--paired');
 const SEED = Number(arg('seed', 0));
+const GAME_PATH = arg('game', GAME);
 
 const FUNCS = {
   propValue: 'OLD_propValue',
@@ -120,6 +132,24 @@ const DISPATCH = [
 '});'
 ].join('\n');
 
+const DISPATCH_REFERENCE = [
+';globalThis.__probeHits = { ref: 0, new: 0 };',
+'globalThis.__fixedSeats = (process.env.PROBE_OLD || "").split(",").filter(Boolean).reduce(function(a, k){ a[Number(k)] = true; return a; }, {});',
+'globalThis.__probeSeats = {};',
+'["aiWantsBuy", "aiInvest", "auctionValue", "aiAuctionAnswer", "aiJailChoice", "tradeAcceptable", "partnerAsk", "counterDeal", "proposerPays", "aiTradeIdeas", "raiseCash"].forEach(function(name){',
+'  const liveFn = globalThis[name];',
+'  const refFn = globalThis.REFERENCE && globalThis.REFERENCE[name];',
+'  if(typeof liveFn !== "function") throw new Error("reference: " + name + " is no longer a global function in the game");',
+'  if(typeof refFn !== "function") throw new Error("reference: reference.js does not export " + name);',
+'  globalThis[name] = function(p){',
+'    const seat = p && typeof p.id === "number" ? p.id : -1;',
+'    if(globalThis.__fixedSeats[seat] || globalThis.__probeSeats[seat]){ globalThis.__probeHits.ref++; return refFn.apply(null, arguments); }',
+'    globalThis.__probeHits.new++;',
+'    return liveFn.apply(null, arguments);',
+'  };',
+'});'
+].join('\n');
+
 const PROBE_TEST = [
 'async function probeTest(seats, games) {',
 '  const keys = h.PERSONA_ORDER.slice(0, seats);',
@@ -131,7 +161,7 @@ const PROBE_TEST = [
 '    const from = Number(process.env.PROBE_FROM || 0);',
 '    for (let k = 0; k < games; k++) {',
 '      const g = from + k;',
-'      const flip = g % 2 === 1;',
+'      const flip = (g + Number(process.env.PROBE_FLIP || 0)) % 2 === 1;',
 '      const half = seats / 2;',
 '      globalThis.__probeSeats = {};',
 '      for (let i = 0; i < seats; i++) {',
@@ -184,7 +214,7 @@ const PROBE_TEST = [
 '    seats: seats, games: games, nw: nwTotal, ow: owTotal, counted: counted,',
 '    nRank: nRank, oRank: oRank, nWins: nWins, oWins: oWins,',
 '    trades: trades, sets: sets, rounds: rounds, out: out,',
-'    oldHits: hits.old, newHits: hits.new',
+'    oldHits: hits.old || 0, newHits: hits.new || 0, refHits: hits.ref || 0',
 '  }));',
 '  return null;',
 '}'
@@ -194,16 +224,19 @@ let src = fs.readFileSync(HARNESS, 'utf8');
 
 const gameLine = "const GAME = path.join(__dirname, '..', 'index.html');";
 if (src.indexOf(gameLine) < 0) throw new Error('harness.js no longer locates the game the expected way');
-src = src.split(gameLine).join('const GAME = ' + JSON.stringify(GAME) + ';');
+src = src.split(gameLine).join('const GAME = ' + JSON.stringify(GAME_PATH) + ';');
 
 const runLine = "vm.runInThisContext(script + epilogue, { filename: 'harbor-city-game.js' });";
 if (src.indexOf(runLine) < 0) throw new Error('harness.js no longer builds the game the expected way');
 src = src.split(runLine).join(
-  "vm.runInThisContext(globalThis.__BRAIN + '\\n' + script + epilogue + '\\n' + globalThis.__DISPATCH, " +
-  "{ filename: 'harbor-city-game.js' });");
+  "vm.runInThisContext(globalThis.__BRAIN + '\\n' + script + epilogue + '\\n' + globalThis.__REFERENCE_SRC + " +
+  "'\\n' + globalThis.__DISPATCH, { filename: 'harbor-city-game.js' });");
 
-src = 'globalThis.__BRAIN = ' + JSON.stringify(brainSource()) + ';\n' +
-  'globalThis.__DISPATCH = ' + JSON.stringify(DISPATCH) + ';\n' +
+const REFERENCE_SOURCE = path.join(__dirname, 'reference.js');
+if (REFERENCE_MODE && !fs.existsSync(REFERENCE_SOURCE)) throw new Error('--reference needs tools/reference.js');
+src = 'globalThis.__BRAIN = ' + JSON.stringify(REFERENCE_MODE ? '' : brainSource()) + ';\n' +
+  'globalThis.__REFERENCE_SRC = ' + JSON.stringify(REFERENCE_MODE ? fs.readFileSync(REFERENCE_SOURCE, 'utf8') : '') + ';\n' +
+  'globalThis.__DISPATCH = ' + JSON.stringify(REFERENCE_MODE ? DISPATCH_REFERENCE : DISPATCH) + ';\n' +
   'process.env.PROBE_REF = ' + JSON.stringify(REF) + ';\n' + src;
 
 const anchor = "  if (mode === 'all' || mode === 'human') {";
@@ -217,6 +250,16 @@ const tmp = path.join(os.tmpdir(), 'hc-probe-' + process.pid + '.js');
 fs.writeFileSync(tmp, src);
 
 function verdict(t) {
+  if (REFERENCE_MODE) {
+    if (CONTROL && t.newHits !== 0)
+      throw new Error('--control dispatched ' + t.newHits + ' calls to the working tree; every seat should be the reference');
+    if (CONTROL && t.refHits === 0)
+      throw new Error('--control never reached the reference brain: the dispatch is not installed');
+    if (!CONTROL && (t.refHits === 0 || t.newHits === 0))
+      throw new Error('mixed run answered from one brain only (reference ' + t.refHits + ', working tree ' + t.newHits +
+        '): the seat split did not take effect');
+    return;
+  }
   if (CONTROL && t.newHits !== 0)
     throw new Error('--control dispatched ' + t.newHits + ' calls to the working tree; every seat should be frozen');
   if (CONTROL && t.oldHits === 0)
@@ -226,13 +269,14 @@ function verdict(t) {
       '): the seat split did not take effect');
 }
 
-function batch(from, count) {
+function batch(from, count, offset) {
   const env = Object.assign({}, process.env, {
     SEATS: String(SEATS),
     GAMES: String(count),
     SEED: String(SEED),
     PROBE_REF: REF,
     PROBE_FROM: String(from),
+    PROBE_FLIP: String(offset || 0),
     PROBE_OLD: CONTROL ? Array.from({ length: SEATS }, (_, i) => i).join(',') : ''
   });
   const out = execFileSync(process.execPath, ['--max-old-space-size=2048', tmp, 'probe'],
@@ -247,16 +291,20 @@ function batch(from, count) {
 
 const batchSize = Number(arg('batch', 1));
 const total = { seats: SEATS, games: 0, nw: 0, ow: 0, counted: 0, nRank: 0, oRank: 0, nWins: 0, oWins: 0,
-  trades: 0, sets: 0, rounds: 0, out: 0, oldHits: 0, newHits: 0 };
+  trades: 0, sets: 0, rounds: 0, out: 0, oldHits: 0, newHits: 0, refHits: 0 };
 
 try {
   for (let from = 0; from < GAMES; from += batchSize) {
-    const t = batch(from, Math.min(batchSize, GAMES - from));
-    verdict(t);
-    for (const k of Object.keys(total)) if (k !== 'seats') total[k] += t[k];
+    const count = Math.min(batchSize, GAMES - from);
+    for (const offset of (PAIRED ? [0, 1] : [0])) {
+      const t = batch(from, count, offset);
+      verdict(t);
+      for (const k of Object.keys(total)) if (k !== 'seats') total[k] += t[k];
+    }
   }
   const halves = total.counted / 2;
-  const line = 'PROBE seats=' + total.seats + ' games=' + total.games +
+  const mode = (REFERENCE_MODE ? ' brain=reference' : '') + (PAIRED ? ' paired=2x' : '');
+  const line = 'PROBE seats=' + total.seats + ' games=' + total.games + mode +
     ' newWorth=' + Math.round(total.nw) + ' oldWorth=' + Math.round(total.ow) +
     ' ratio=' + (total.ow ? (total.nw / total.ow).toFixed(3) : 'n/a') +
     ' newRank=' + (total.nRank / halves).toFixed(2) + ' oldRank=' + (total.oRank / halves).toFixed(2) +
@@ -265,7 +313,8 @@ try {
     ' setsPerGame=' + (total.sets / total.games).toFixed(1) +
     ' rounds=' + (total.rounds / total.games).toFixed(1) +
     ' bankruptcies=' + total.out +
-    ' hits=old:' + total.oldHits + ',new:' + total.newHits;
+    ' hits=old:' + total.oldHits + ',new:' + total.newHits +
+    (REFERENCE_MODE ? ',ref:' + total.refHits : '');
   process.stdout.write(line + '\n');
   if (process.env.HC_KEEP) process.stderr.write('kept ' + tmp + '\n');
 } finally {

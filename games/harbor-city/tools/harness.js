@@ -2412,7 +2412,9 @@ async function aiTest() {
     if (!/Trade offer/.test(h.sheetBody() + ' ') && !h.sheetButtons().length) failures.push('ai: the trade sheet has no answer buttons');
     h.answerSheet(true);
   }
-  await offer;
+  if (await Promise.race([offer.then(() => 'settled'), wait(5000).then(() => 'timeout')]) === 'timeout') {
+    failures.push('ai: the offer promise never settled after the human answered · a bare await here exits 0 and silent');
+  }
   if (offered && st.owner[e] !== cpu.id) failures.push('ai: accepting the offer did not complete the trade');
 
   reset(st);
@@ -2432,9 +2434,15 @@ async function aiTest() {
   }
   const keys0 = h.tradeKeys().length;
   const decline = h.aiTryTrade(cpu);
-  for (let k = 0; k < 400 && !h.getSheet(); k++) await wait(3);
-  if (h.getSheet()) h.answerSheet(false);
-  await decline;
+  let refusals = 0;
+  let settled = null;
+  for (let k = 0; k < 1200 && settled === null; k++) {
+    if (h.getSheet()) { h.answerSheet(false); refusals++; }
+    settled = await Promise.race([decline.then(() => 'settled'), wait(2).then(() => null)]);
+  }
+  if (settled !== 'settled') {
+    failures.push('ai: a declined offer never settled after refusing ' + refusals + ' sheet(s) · it counts as silent');
+  }
   if (h.tradeKeys().length <= keys0) failures.push('ai: a declined offer was not remembered');
   if (h.aiFindTrade(cpu)) failures.push('ai: cpu re-proposed a trade the human just declined');
 
@@ -2806,6 +2814,10 @@ const mode = process.argv[2] || 'all';
 
 (async () => {
   let s = null;
+  const watchdog = realSetTimeout(() => {
+    console.log('FAILURES:\nthe run never finished · an awaited game promise never settled, which exits 0 and silent otherwise');
+    process.exit(1);
+  }, 900000);
   if (mode === 'all' || mode === 'ui') {
     s = await runFromStartButton('ui-start', 100000);
   }
@@ -2916,6 +2928,7 @@ const mode = process.argv[2] || 'all';
     }
   }
   if (s) console.log('last game: survivors=' + s.players.filter(p => !p.bankrupt).length + ' round=' + s.round);
+  clearTimeout(watchdog);
   console.log(failures.length ? 'FAILURES:\n' + [...new Set(failures)].slice(0, 20).join('\n') : 'ALL SIMULATIONS PASSED');
   process.exit(failures.length ? 1 : 0);
 })();
