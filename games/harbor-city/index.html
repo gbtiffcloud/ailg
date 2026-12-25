@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.33.0">
+<meta name="hc-version" content="0.34.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -588,6 +588,91 @@ const $ = s => document.querySelector(s);
 
 const HC_VERSION = (document.querySelector('meta[name="hc-version"]') || {}).content || 'dev';
 
+const HAPTICS = (function(){
+  const MIN_PULSE = 12;
+  const MIN_GAP = 30;
+  const CUES = {
+    toggle: [14],
+    step: [12],
+    land: [18],
+    deed: [16],
+    dice: [0, 24, 34, 24],
+    go: [0, 20, 26, 20, 46],
+    sale: [0, 22, 44, 22],
+    jail: [60, 40, 60, 40, 140],
+    bankrupt: [220]
+  };
+  function read(k, d){
+    try{ const v = localStorage.getItem(k); return v == null ? d : v; }catch(e){ return d; }
+  }
+  function write(k, v){
+    try{ localStorage.setItem(k, String(v)); }catch(e){}
+  }
+  let enabled = read('hc.haptics', 'on') !== 'off';
+  let plays = 0, dropped = 0, lastCue = '', lastAt = 0, lastError = '';
+
+  function available(){
+    try{ return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; }catch(e){ return false; }
+  }
+  function shape(cue){
+    const base = CUES[cue];
+    if(!base) return null;
+    return base.map(ms => (ms > 0 && ms < MIN_PULSE ? MIN_PULSE : ms));
+  }
+  function play(cue){
+    const pattern = shape(cue);
+    if(!pattern || !enabled) return false;
+    if(!available()){ dropped++; lastError = 'no vibrator on this device'; return false; }
+    const now = Date.now();
+    if(cue === lastCue && now - lastAt < MIN_GAP){ dropped++; return false; }
+    try{
+      const ok = navigator.vibrate(pattern);
+      lastCue = cue;
+      lastAt = now;
+      if(ok === false){ dropped++; lastError = 'the platform refused the vibration'; return false; }
+      plays++;
+      lastError = '';
+      return true;
+    }catch(e){
+      dropped++;
+      lastError = String((e && e.message) || e);
+      return false;
+    }
+  }
+  function cancel(){
+    if(!lastCue) return;
+    lastCue = '';
+    try{ if(available()) navigator.vibrate(0); }catch(e){}
+  }
+  function toggle(){
+    enabled = !enabled;
+    write('hc.haptics', enabled ? 'on' : 'off');
+    if(enabled){ lastCue = ''; play('toggle'); }
+    else cancel();
+    return enabled;
+  }
+  function label(){
+    if(!available()) return 'not on this device';
+    return enabled ? 'on' : 'off';
+  }
+  function cues(){ return Object.assign({}, CUES); }
+  function report(){
+    return { supported: available(), enabled: enabled, plays: plays, dropped: dropped, lastCue: lastCue, lastError: lastError };
+  }
+  try{
+    if(typeof document !== 'undefined' && document.addEventListener){
+      document.addEventListener('visibilitychange', () => { if(document.hidden) cancel(); });
+    }
+    if(typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', cancel);
+  }catch(e){}
+
+  return {
+    MIN_PULSE: MIN_PULSE,
+    play: play, cancel: cancel, toggle: toggle, on: () => enabled,
+    label: label, available: available, cues: cues, report: report
+  };
+})();
+
 const SETTINGS = (function(){
   function read(k, d){
     try{ const v = localStorage.getItem(k); return v == null ? d : v; }catch(e){ return d; }
@@ -599,7 +684,6 @@ const SETTINGS = (function(){
     try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; }
   })();
   let motion = read('hc.motion', prefersCalm ? 'calm' : 'full');
-  let haptics = read('hc.haptics', 'on') !== 'off';
   let theme = read('hc.theme', 'auto');
   const THEME_INK = { light: '#fffdf7', dark: '#152a37' };
   const darkMedia = (function(){
@@ -649,23 +733,11 @@ const SETTINGS = (function(){
       paint();
       return motion;
     },
-    haptics: () => haptics,
-    toggleHaptics(){
-      haptics = !haptics;
-      write('hc.haptics', haptics ? 'on' : 'off');
-      if(haptics) buzz(12);
-      return haptics;
-    },
-    buzz(pattern){
-      if(!haptics) return;
-      try{
-        if(typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
-      }catch(e){}
-    }
+    haptics: () => HAPTICS.on(),
+    hapticsLabel: () => HAPTICS.label(),
+    toggleHaptics(){ return HAPTICS.toggle(); }
   };
 })();
-
-function buzz(pattern){ SETTINGS.buzz(pattern); }
 
 let wakeLock = null;
 async function keepAwake(on){
@@ -3054,8 +3126,8 @@ function fxTrail(p){
 }
 
 function fxLand(idx){
+  HAPTICS.play('land');
   SND.land(idx, fxPan(idx));
-  buzz(16);
   const c = fxTilePoint(idx);
   if(!c) return;
   fxRing(c, '#f6d423', 30, 560);
@@ -3064,8 +3136,8 @@ function fxLand(idx){
 }
 
 function fxHop(p){
+  HAPTICS.play('step');
   SND.step(p.pos, fxPan(p.pos));
-  buzz(4);
   const inner = tokenInners[p.id];
   if(!inner || typeof inner.animate !== 'function') return;
   inner.animate([
@@ -3173,10 +3245,10 @@ function fxJailCar(p){
 }
 
 function fxJailLand(){
+  HAPTICS.play('jail');
   const c = fxTilePoint(10);
   if(!c) return;
   SND.boing();
-  buzz([60, 40, 60, 40, 140]);
   fxRing(c, '#ffd166', 64, 860);
   fxRing(c, '#ffffff', 36, 600);
   fxSparks(c, ['#d8392f', '#ffd166', '#ffffff', '#4f9dff'], 10, 104);
@@ -3207,8 +3279,8 @@ function fxDeed(idx){
 }
 
 function fxGoBonus(p){
+  HAPTICS.play('go');
   SND.fanfare();
-  buzz([0, 18, 22, 18, 44]);
   fxRain('🪙', 26);
   fxFlash('#f6d423', .38);
   if(p) fxMoney('bank', p.id, GO_SALARY);
@@ -3222,8 +3294,8 @@ function fxGoBonus(p){
 }
 
 function fxSale(idx){
+  HAPTICS.play('sale');
   SND.cash(fxPan(idx));
-  buzz([0, 20, 40, 20]);
   const c = fxTilePoint(idx);
   fxBurst(idx, '✨', 14);
   fxConfetti(34);
@@ -3237,8 +3309,8 @@ function fxSale(idx){
 }
 
 function fxBankrupt(p){
+  HAPTICS.play('bankrupt');
   SND.sad();
-  buzz(220);
   const c = fxPoint(p.id);
   if(c){
     fxStamp(c.x, c.y, 'BANKRUPT', '#c0201b');
@@ -3271,11 +3343,11 @@ function fxDoubles(){
 }
 
 function fxDice(){
+  HAPTICS.play('dice');
   const layer = fxLayer();
   if(!layer) return null;
   SND.roll();
   SND.roll();
-  buzz([0, 22, 32, 22]);
   const scrim = fxSpawn('fxScrim');
   const wrap = fxSpawn('div');
   if(!wrap) return null;
@@ -3398,13 +3470,13 @@ function closeOfferCard(){
 }
 
 function fxDeedOffer(p, i){
+  HAPTICS.play('deed');
   if(!document.body || typeof document.body.appendChild !== 'function') return null;
   const probe = document.createElement('div');
   if(!probe || typeof probe.animate !== 'function') return null;
   closeOfferCard();
   const calm = SETTINGS.calm();
   SND.paper();
-  buzz(16);
   const wrap = document.createElement('div');
   wrap.className = 'fxDeed';
   wrap.innerHTML = deedOfferHTML(p, i);
@@ -5131,7 +5203,8 @@ function toggleMotion(){
 }
 
 function toggleHaptics(){
-  toast(SETTINGS.toggleHaptics() ? 'Haptics on' : 'Haptics off');
+  const on = SETTINGS.toggleHaptics();
+  toast(!HAPTICS.available() ? 'This device has no vibrator for the page' : on ? 'Haptics on' : 'Haptics off');
 }
 
 function toggleTheme(){
@@ -5206,7 +5279,7 @@ function menuScreen(){
     {label:'Sound: ' + (SND.on() ? 'on' : 'off'), onclick:() => { toggleSound(); menuScreen(); }},
     {label:'Music: ' + (SND.musicOn() ? 'on' : 'off'), onclick: () => { toggleMusic(); menuScreen(); }},
     {label:'Motion: ' + (SETTINGS.calm() ? 'calm' : 'full'), onclick: () => { toggleMotion(); menuScreen(); }},
-    {label:'Haptics: ' + (SETTINGS.haptics() ? 'on' : 'off'), onclick: () => { toggleHaptics(); menuScreen(); }},
+    {label:'Haptics: ' + SETTINGS.hapticsLabel(), onclick: () => { toggleHaptics(); menuScreen(); }},
     {label:'Look: ' + (SETTINGS.theme() === 'auto' ? 'auto · device' : SETTINGS.theme()), onclick: () => { toggleTheme(); menuScreen(); }},
     {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},

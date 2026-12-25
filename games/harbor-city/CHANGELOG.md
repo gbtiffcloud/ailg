@@ -9,6 +9,52 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.34.0] — 2026-12-25
+
+The haptics were not broken, they were **unreachable**. Every vibration in the game fired from inside an
+effect, after the effect's own guard and after its sound: `fxDice()` returned early when the layer had no
+`Element.animate`, `fxJailLand()` returned early when the board had not laid out, `fxDeedOffer()` returned
+early when the probe would not animate — and the buzz sat below each of those `return`s. So a device that
+declines one animation API, or a board measured before it has a width, silently lost the vibration while
+the code that "owns" haptics was byte-identical. That is why the 0.33.0 note could be true and the phone
+could still be dead: it verified `buzz()`, and `buzz()` was never the problem.
+
+### Named cues, fired before anything visual
+
+- **`HAPTICS` replaces `buzz()`.** One module with a cue per event — `dice`, `step`, `land`, `deed`, `go`,
+  `sale`, `jail`, `bankrupt`, `toggle` — and `play('dice')` is now the *first* statement of `fxDice()`,
+  `fxJailLand()`, `fxDeedOffer()` and the rest, ahead of the geometry probe and the sound. A missing
+  animation API, a zero-width board or a suspended `AudioContext` can no longer swallow a vibration.
+- **No pulse under 12 ms.** The step used to ask for **4 ms**, which is at or below the shortest pulse most
+  phone motors render in one go — requested, accepted, unfelt. `MIN_PULSE = 12` lifts any short segment in
+  any cue to the floor, and the harness fails a cue that asks for less.
+- **The same cue is held back for 30 ms.** A walk fires a step every 195 ms, but a fast replay could ask
+  twice inside one motor cycle and the platform drops the repeat anyway. `MIN_GAP` drops it deliberately
+  and counts it, instead of leaving the outcome to the driver.
+- **The vibration is cancelled when the page is left.** A 220 ms bankruptcy buzz used to run on after
+  `pagehide`; `cancel()` stops it, and the setting's stop is a real `vibrate(0)` rather than a silent
+  settings change.
+
+### The menu tells the truth
+
+- **`Haptics: not on this device`** when `navigator.vibrate` does not exist. iOS has no Vibration API in any
+  browser, so "Haptics: on" was a promise the page could not keep; tapping the row now says so in a toast.
+  On a device that has one, the row reads `on` / `off` as before, and `hc.haptics` still carries the setting.
+- `HAPTICS.report()` exposes `supported`, `enabled`, `plays`, `dropped`, `lastCue` and `lastError`, which is
+  what the harness asserts instead of guessing.
+
+### Bench
+
+`node tools/harness.js haptics` (also part of `all`). It fails on: a cue that asks for a pulse under
+12 ms; two cues sharing a pattern; a cue that fires nothing when called; a cue that still fires with the
+setting off; a step repeated inside the gap (must be held) or one after it (must fire); the on/off state
+not surviving `localStorage`; a missing vibrator reported as `supported`; and — the regression this release
+exists for — **any cue that stops firing when `Element.animate` and the board's geometry are taken away**.
+
+What it cannot say: whether the phone in your hand buzzes. The stub records the pattern handed to
+`navigator.vibrate`; the motor, the OS touch-feedback setting and battery saver are outside the sandbox,
+and on iOS there is nothing to call at all.
+
 ## [0.33.0] — 2026-12-25
 
 0.32.0's line art was honest drawing and bad icon design: at 17px a 1.7px stroke flattens every shape,

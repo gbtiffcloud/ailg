@@ -417,6 +417,35 @@ fxJailLand = function(){
   },
   auctionAnswer: v => resolveAction(v),
   flushAutoSave,
+  HAPTICS,
+  hapticsCues: () => HAPTICS.cues(),
+  fxLand, fxHop, fxDice, fxJailLand, fxSale, fxBankrupt, fxGoBonus, fxDeedOffer,
+  breakFx(on){
+    if (on) {
+      if (globalThis.__fxBreak) return;
+      globalThis.__fxBreak = document.createElement;
+      document.createElement = function (tag) {
+        const el = globalThis.__fxBreak(tag);
+        if (el) el.animate = null;
+        return el;
+      };
+    } else if (globalThis.__fxBreak) {
+      document.createElement = globalThis.__fxBreak;
+      globalThis.__fxBreak = null;
+    }
+  },
+  zeroRects(on){
+    tileEls.forEach(r => {
+      if (!r || !r.el) return;
+      if (on) {
+        if (!r.el.__rect) r.el.__rect = r.el.getBoundingClientRect;
+        r.el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 });
+      } else if (r.el.__rect) {
+        r.el.getBoundingClientRect = r.el.__rect;
+        r.el.__rect = null;
+      }
+    });
+  },
   fireEvent(target, type, extra){
     const fns = (globalThis.__ev[target] || {})[type] || [];
     fns.forEach(fn => fn(Object.assign({type}, extra || {})));
@@ -671,6 +700,138 @@ async function slotsTest() {
   return 'save/load/delete round-trip, metadata correct, autosave follows every turn and every close over one slot, finished saves refused';
 }
 
+async function hapticsTest() {
+  const H = h.HAPTICS;
+  if (!H) { failures.push('haptics: HAPTICS missing'); return null; }
+  const probe = { id: 0, pos: 5, name: 'Probe', cash: 1500, human: false, piece: '🚗' };
+  const played = () => h.vibes().slice();
+
+  ['play','cancel','toggle','on','label','available','cues','report'].forEach(k => {
+    if (typeof H[k] !== 'function') failures.push('haptics: ' + k + '() is missing');
+  });
+  if (!H.available()) failures.push('haptics: the stub has navigator.vibrate, so available() must be true');
+  if (H.label() !== 'on') failures.push('haptics: the menu should read on by default, got ' + H.label());
+
+  const cues = H.cues();
+  const names = Object.keys(cues);
+  ['toggle','step','land','deed','dice','go','sale','jail','bankrupt'].forEach(n => {
+    if (!cues[n]) failures.push('haptics: no cue named ' + n);
+  });
+  if (!(H.MIN_PULSE > 0)) failures.push('haptics: MIN_PULSE is not exposed as a positive number');
+
+  const signatures = {};
+  names.forEach(n => {
+    const pattern = cues[n];
+    if (!Array.isArray(pattern) || !pattern.length) { failures.push('haptics: cue ' + n + ' has no pattern'); return; }
+    pattern.forEach(ms => {
+      if (ms < 0) failures.push('haptics: cue ' + n + ' has a negative pulse');
+      else if (ms > 0 && ms < H.MIN_PULSE) {
+        failures.push('haptics: cue ' + n + ' asks for ' + ms + 'ms, under the ' + H.MIN_PULSE + 'ms floor a motor renders');
+      }
+    });
+    const sig = JSON.stringify(pattern);
+    if (signatures[sig]) failures.push('haptics: ' + n + ' and ' + signatures[sig] + ' share the pattern ' + sig);
+    else signatures[sig] = n;
+  });
+
+  const fired = [];
+  names.forEach(n => {
+    const before = h.vibes().length;
+    const ok = H.play(n);
+    if (!ok) failures.push('haptics: play("' + n + '") reported failure where a vibrator exists');
+    const got = h.vibes().slice(before);
+    if (got.length !== 1) failures.push('haptics: cue ' + n + ' made ' + got.length + ' vibrations, expected 1');
+    else {
+      fired.push(n);
+      if (JSON.stringify(got[0]) !== JSON.stringify(cues[n])) {
+        failures.push('haptics: cue ' + n + ' sent ' + JSON.stringify(got[0]) + ' instead of ' + JSON.stringify(cues[n]));
+      }
+    }
+  });
+
+  const heldAt = h.vibes().length;
+  H.play('step');
+  const afterFirst = h.vibes().length;
+  if (afterFirst === heldAt) failures.push('haptics: a fresh step did not vibrate');
+  H.play('step');
+  if (h.vibes().length !== afterFirst) failures.push('haptics: a step repeated inside 30ms fired again, which the platform drops anyway');
+  await new Promise(r => realSetTimeout(r, 45));
+  H.play('step');
+  if (h.vibes().length === afterFirst) failures.push('haptics: a step after the gap never fired');
+
+  const beforeUnknown = h.vibes().length;
+  if (H.play('nonsense') !== false) failures.push('haptics: an unknown cue reported success');
+  if (h.vibes().length !== beforeUnknown) failures.push('haptics: an unknown cue vibrated');
+
+  [['land', () => h.fxLand(5)], ['step', () => h.fxHop(probe)], ['go', () => h.fxGoBonus(probe)],
+    ['sale', () => h.fxSale(1)], ['bankrupt', () => h.fxBankrupt(probe)]].forEach(pair => {
+    const before = h.vibes().length;
+    try { pair[1](); } catch (e) {}
+    const got = h.vibes().slice(before);
+    if (got.length !== 1) failures.push('haptics: the ' + pair[0] + ' event made ' + got.length + ' vibrations');
+  });
+
+  h.breakFx(true);
+  h.zeroRects(true);
+  const beforeDice = h.vibes().length;
+  let diceRan = true;
+  try { diceRan = h.fxDice() !== null; } catch (e) { diceRan = true; }
+  const diceVibes = h.vibes().slice(beforeDice);
+  h.breakFx(false);
+  h.zeroRects(false);
+  if (diceRan) failures.push('haptics: the fault switch left the dice effect alive, so the check proves nothing');
+  if (!diceVibes.length) failures.push('haptics: the dice cue died when the animation API was taken away');
+  else if (JSON.stringify(diceVibes[0]) !== JSON.stringify(cues.dice)) failures.push('haptics: the dice cue did not send the dice pattern');
+
+  h.zeroRects(true);
+  const beforeJail = h.vibes().length;
+  h.fxJailLand();
+  h.zeroRects(false);
+  if (h.vibes().length <= beforeJail) failures.push('haptics: the jail cue died when the board had no geometry');
+
+  h.breakFx(true);
+  const beforeDeed = h.vibes().length;
+  let deedCard = null;
+  try { deedCard = h.fxDeedOffer(probe, 5); } catch (e) { deedCard = null; }
+  h.breakFx(false);
+  if (deedCard !== null) failures.push('haptics: the fault switch left the deed offer alive, so the check proves nothing');
+  if (h.vibes().length <= beforeDeed) failures.push('haptics: the deed cue died when the animation API was taken away');
+
+  const realVibrate = navigator.vibrate;
+  delete navigator.vibrate;
+  if (H.available()) failures.push('haptics: available() is true with no vibrate API');
+  if (H.label() !== 'not on this device') failures.push('haptics: the menu should say not on this device, got ' + H.label());
+  const beforeMissing = h.vibes().length;
+  if (H.play('dice') !== false) failures.push('haptics: play() claimed success with no vibrator');
+  if (h.vibes().length !== beforeMissing) failures.push('haptics: something vibrated with no vibrator');
+  const report = H.report();
+  if (report.supported) failures.push('haptics: the report says supported with no vibrator');
+  if (!report.lastError) failures.push('haptics: the report gives no reason when the device cannot vibrate');
+  navigator.vibrate = realVibrate;
+  if (!H.available()) failures.push('haptics: available() stayed false after the API came back');
+
+  if (H.toggle() !== false) failures.push('haptics: toggle did not switch off');
+  const offAt = h.vibes().length;
+  if (H.play('dice') !== false) failures.push('haptics: play() returned true while off');
+  if (h.vibes().length !== offAt) failures.push('haptics: it vibrated while off');
+  try { if (localStorage.getItem('hc.haptics') !== 'off') failures.push('haptics: the off state is not stored'); } catch(e){}
+  const onAt = h.vibes().length;
+  if (H.toggle() !== true) failures.push('haptics: toggle did not switch back on');
+  if (h.vibes().length <= onAt) failures.push('haptics: switching on gave no confirmation buzz');
+  try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('haptics: the on state is not stored'); } catch(e){}
+
+  H.play('jail');
+  const beforeStop = h.vibes().length;
+  H.cancel();
+  const last = played()[played().length - 1];
+  if (h.vibes().length === beforeStop) failures.push('haptics: cancel() did not stop the running pattern');
+  else if (last !== 0) failures.push('haptics: stopping should send vibrate(0), got ' + JSON.stringify(last));
+
+  return names.length + ' cues (' + fired.join(', ') + '), ' + H.MIN_PULSE + 'ms floor, ' + 30 +
+    'ms same-cue gap, off silences and persists, no vibrator reported honestly, and every cue survives ' +
+    'a missing animation API and a board with no geometry';
+}
+
 async function settingsTest() {
   const S = h.SETTINGS;
   if (!S) { failures.push('settings: SETTINGS missing'); return null; }
@@ -712,14 +873,15 @@ async function settingsTest() {
   if (S.cycleMotion() !== 'full') failures.push('settings: cycleMotion did not return to full');
 
   const vibesBefore = h.vibes().length;
-  S.buzz(12);
+  h.HAPTICS.play('toggle');
   if (h.vibes().length <= vibesBefore) failures.push('settings: haptics did not vibrate');
   if (S.toggleHaptics() !== false) failures.push('settings: toggleHaptics did not switch off');
   const afterOff = h.vibes().length;
-  S.buzz(40);
+  h.HAPTICS.play('step');
   if (h.vibes().length !== afterOff) failures.push('settings: haptics still vibrating when off');
   S.toggleHaptics();
   try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('settings: haptics not persisted'); } catch(e){}
+  if (S.hapticsLabel() !== 'on') failures.push('settings: the menu should read haptics on, got ' + S.hapticsLabel());
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (typeof S.theme !== 'function') { failures.push('settings: SETTINGS.theme missing'); board.animate = realAnimate; return null; }
@@ -2333,6 +2495,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'look') {
     const out = await lookTest();
     if (out) console.log('look: ' + out);
+  }
+  if (mode === 'all' || mode === 'haptics') {
+    const out = await hapticsTest();
+    if (out) console.log('haptics: ' + out);
   }
   if (mode === 'all' || mode === 'settings') {
     const out = await settingsTest();

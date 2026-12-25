@@ -85,7 +85,7 @@ Menu (top left) holds the player-facing preferences. All of them persist in `loc
 | Music | 0-100% slider | Music level on its own, saved in `hc.musicVol`. Under **Menu → Mix**. |
 | Effects | 0-100% slider | Sound-effect level on its own, saved in `hc.fxVol`. The two sliders are independent: moving one never moves the other. |
 | Motion | full / calm | Calm disables shake, flashes, the siren strobe and speed lines, and caps particles. Defaults to calm when the OS asks for reduced motion. |
-| Haptics | on / off | Vibration on dice, steps, money, jail and bankruptcy where the platform supports it. |
+| Haptics | on / off, or `not on this device` | A short vibration on the dice, each token step, a landing, a deed, passing GO, a sale, Detention and bankruptcy. It fires before the artwork of each event, so a slow board cannot swallow it, and no pulse is shorter than 12 ms. The row reads `not on this device` where the browser has no Vibration API — every iOS browser, for one. |
 | Look | auto / light / dark | `auto` follows the device's light or dark setting and keeps following it; the other two pin the board. Stored in `hc.theme`. |
 
 A game in progress holds a screen wake lock so the phone does not dim mid-turn.
@@ -180,7 +180,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -231,6 +231,18 @@ caps the sequence at 44 animations; requires exactly one landing, fired after th
 the piece to fade out between the car's pickup and its arrival; requires the still beat at Detention to be at
 least 150 ms; and refuses `filter` or `box-shadow` in the siren keyframes.
 
+`haptics` is the feedback bench, and it exists because a vibration is the one output no other mode can
+observe at all. The stub records every pattern handed to `navigator.vibrate`, so the bench requires each
+named cue — `dice`, `step`, `land`, `deed`, `go`, `sale`, `jail`, `bankrupt`, `toggle` — to fire exactly one
+vibration of the pattern it declares, requires no pulse shorter than 12 ms (the step asked for 4 ms, which a
+phone motor accepts and does not render), and requires two cues never to share a pattern. It fails if a cue
+fires with the setting off, if a repeated step inside 30 ms is not held back, if the on/off choice does not
+survive storage, or if a device without a vibrator is reported as supported. The regression it was written
+for is the one that matters: it takes `Element.animate` and the board's geometry away and insists every cue
+still fires, because all eight of them used to sit below exactly those guards inside their own effect. It
+cannot say whether the motor in your hand runs — the OS touch-feedback setting, battery saver and iOS's
+total absence of a Vibration API are all outside the sandbox.
+
 `dance` is the rhythm bench, and it exists because "more variety" and "more dance energy" are countable.
 The drum helpers tag the voices they build, so the bench can render each of the 32 bars on its own,
 bucket every percussion hit to a 16th of a beat and compare bars by what lands where. It reports, per
@@ -271,7 +283,9 @@ every money flow (player to player between the squares they stand on, payer to t
 centre to the receiver), the computer traders (how a set-completing deed is valued, when one is taken and
 when it is refused, even building and the reserve, the offer naming the deed it needs, the human offer
 sheet and the memory of a decline), the look of the sheet (both token sets carrying the same names, no undefined or
-dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests) and the
+dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests), the
+haptic cues (each one firing from its own event, at a duration a motor can render, and still firing with
+the animation API and the board's geometry taken away) and the
 settings gates (motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
 
 ## Releases
