@@ -14,8 +14,9 @@ trading, two card decks, detention, and bankruptcy. Property names, places and a
 to Harbor City.
 
 - Turn-based play with animated token movement around the ring. The six playing pieces are drawn
-  inline-SVG silhouettes in the board's own ink and brass — a car, freighter, top hat, dog, boot and
-  thread spool — so they match the look in both themes and render the same on every platform.
+  inline-SVG line art in the board's own ink with brass accents — a car, freighter, top hat, dog, boot
+  and thread spool — set in brass-ringed medallions so they match the board in both themes and render
+  the same on every platform.
 - Landing on an unowned deed flips that property's card into the screen — symbol, colour group, price
   and the whole rent ladder on the front — with Buy and Skip on the card itself. Skip it and the deed
   goes to auction at once (see [Auctions](#auctions)).

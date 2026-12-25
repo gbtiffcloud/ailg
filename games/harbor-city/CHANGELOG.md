@@ -9,6 +9,38 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.32.0] — 2026-12-25
+
+0.31.0's drawn pieces were blobby silhouettes and the board barely moved. This is the real pass,
+driven by a screenshot of the seat picker: the pieces are line art now, and the board, cards and chips
+carry visibly new artwork.
+
+### Pieces, redone
+
+- **Line art instead of filled blobs.** `PIECE_ART` is now a coherent stroke-drawn set — 1.7px round
+  strokes on a 24-grid, ink line-work with brass accents (the hat's band, the freighter's waterline,
+  the boot's sole, the spool's flange, the car's running board) — the same visual language as the
+  board's own drawing. Filled blobs at 17px read as smudges; strokes read as pictures.
+- **Pieces sit in medallions.** The board token and the player chip both carry the corner-crest
+  treatment now — conic sheen over a radial face, brass ring on the chip — so a piece reads as part of
+  the board's furniture instead of a sticker on it.
+- No `filter` on the token glyph: a drop-shadow there would re-raster on every step of a walk.
+
+### Board artwork
+
+- **The board's seams are navy now**, not paper-gray: `#board`'s ground is `frame-3 → frame-4`, so the
+  ring reads as a brass-inlaid navy field rather than a paper mat.
+- **Tile faces carry ruled paper and a brass keyline** — a repeating hairline under the sheen and a
+  2px inset `rgba(194,148,60,.14)` — and the colour bars wear a diagonal weave over their bevel, so a
+  group's tiles read as cloth-bound, not painted chips.
+- **The harbour gets a warm glare** behind the medallion and a second brass inset ring at its rim.
+
+### Cards and chips
+
+- **Deed art bands get the weave too**, and the property name is set larger in tracked uppercase on
+  the band — the card reads as a title deed, not a labeled panel.
+- Taken pieces in the seat picker stay legible (`opacity .34 → .45`).
+
 ## [0.31.0] — 2026-12-25
 
 A visual overhaul, driven by screenshots of the live board: the pieces were platform emoji sitting on a
