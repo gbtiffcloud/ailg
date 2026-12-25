@@ -51,14 +51,21 @@ Six-seat watch games, six seeded games, the same seeds 0.39.0 reports:
 | bankruptcies over six games | 18 | 17 |
 | peak houses | 5 | 5 |
 
-The mixed probe — four seats, two on the new brain against two on the frozen 0.39.0 brain, 24 seeded games,
-seats alternating, against a matched all-old mirror of 0.815 that cancels the seat-pair bias:
+The mixed-brain probe is **not** evidence yet. The first version of it reported "two seats on the new brain
+against two on the frozen 0.39.0 brain", but the harness in `tools/probe.js` never actually mixed the two: the
+per-seat dispatch was not taking effect, so each run seated a single brain everywhere and only the accounting
+split the seats. It printed the same figures for an all-old run as for a "mixed" one to the digit, which is how
+the defect was caught. **No per-seat strength number exists for this change.** Fix the dispatch first (see
+`tools/probe.js`), then measure; do not quote a ratio from the runs in this entry.
 
-| | value |
-|---|---|
-| net worth, new side vs old side | **0.638 raw, 0.78 bias-corrected** |
-| mean finishing rank | 2.73 new vs 2.27 old (mirror bias 0.20, so 0.03 against) |
+What is measured and repeatable is the table itself, same seeds, all six seats on one brain:
 
+| | 0.39.0 | 0.40.0 |
+|---|---|---|
+| trades per game | 4.5 | 2.5 |
+| colour groups completed (six games) | 32 | 24 |
+| bankruptcies (six games) | 18 | 16 |
+| peak houses | 5 | 5 |
 ### Why it is weaker, and why that is the interesting part
 
 A dictated deal let the proposer set the price alone. Consent does not: the proposer pays what the owner asks,
@@ -70,9 +77,9 @@ Two further costs: honest prices sit far above the old 1.34× list, so fewer set
 32), and `setPayoff` at 45 turns also raises `propValue`, which makes the six bid harder at auction for a
 set-completing deed.
 
-**Recommendation: keep 0.39.0 live.** Ship 0.40.0 only if watching six opponents refuse a bad offer is worth
-more than the ~20% of net worth the dictated version wins on a mixed table. Nothing here is unmeasured; the
-question is which of the two a spectator should see.
+**Recommendation: keep 0.39.0 live until the probe is fixed.** Ship 0.40.0 when a real per-seat measurement
+says consent is not a strength regression. Until then the only honest statement is the table in the row above:
+fewer, harder, more expensive deals — with visible haggling — and no evidence either way on strength.
 
 ## [0.39.0] — 2026-12-25
 

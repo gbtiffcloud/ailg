@@ -612,16 +612,20 @@ accepted, which reads as one player moving deeds rather than two players dealing
 the haggle is visible. Set-for-set swaps became legal, priced by `setPayoff()` (rent at three houses over
 `SET_HORIZON` turns) with `SWAP_TAX` charged only when the rival's set would out-earn yours.
 
-It is weaker, and the probe says so plainly. Mixed four-seat bench, 24 seeded games, seats alternating,
-matched all-old mirror (0.815) to cancel seat-pair bias:
+Strength is **unmeasured**, and the first attempt to measure it was wrong. `tools/probe.js` was written to seat
+a frozen brain on some seats and the working tree on others; its per-seat dispatch did not take effect, so every
+run sat one brain at every seat and only split the accounting. An all-old run and a "mixed" run returned
+identical figures to the digit — that is the tell. **Fix the dispatch in `tools/probe.js` before quoting any
+ratio**, and treat every number in this section as a table statistic, not a head-to-head result.
 
-| | new brain vs frozen 0.39.0 brain |
-|---|---|
-| net worth | 0.638 raw, **0.78 bias-corrected** |
-| mean finishing rank | 2.73 vs 2.27 (mirror bias 0.20 → 0.03 against) |
-| trades per game | 2.5 (0.39.0: 4.5) |
-| offers countered per game | 1.6 (0.39.0: 0) |
+What is repeatable, same seeds, one brain at all six seats:
 
+| | 0.39.0 | 0.40.0 |
+|---|---|---|
+| trades per game | 4.5 | 2.5 |
+| colour groups completed (six games) | 32 | 24 |
+| offers countered per game | 0 | 1.6 |
+| peak houses | 5 | 5 |
 The mechanism is worth remembering: a dictating brain *extracts* from a consenting one, so a mixed table
 punishes consent even when every individual deal is individually rational for both sides. That is the same
 trap as pointing offers at `blockValue` (§5) — a locally profitable exploit that looks like strength in a
@@ -648,7 +652,48 @@ Buying thresholds and `cashReserve()` remain hand-set. Cass at −2.0 in a duel 
 3.9× ask means she never completes a colour head-to-head. Fixing her without flattening her character is the
 next experiment, and it needs the probe in §4, not a guess.
 
-## 6. Where to take it next
+### Start here: the 0.40.0 negotiation work is unproven, not wrong
+
+State on 2026-12-25: **0.39.0 is live**; 0.40.0 sits in draft PR #100 on `vibe/harbor-city-negotiation-bf4fcb`.
+The behaviour change is real and its tests are green. Its *strength* is unmeasured because the bench that was
+supposed to measure it is defective (see §5, "Consent, not dictation"). In order:
+
+1. **Fix `tools/probe.js` first — nothing else is worth doing until it works.** It is meant to seat the frozen
+   brain (`git show <ref>:games/harbor-city/index.html`) on some seats and the working tree on others, via
+   per-seat wrappers around `propValue` / `aiTradeIdeas` / `aiFindTrade` / `aiTryTrade`. It does not:
+   `--control` (all seats on the frozen brain) prints figures identical to the mixed run, so dispatch is not
+   switching. Suspects, in order: the wrapper closes over `globalThis.__probeSeats` but `probeTest` reassigns
+   that object each game, so the closure sees a stale reference; and `p.id` may not be the 0-based seat index
+   the accounting assumes. **Acceptance test: `--control` and a mixed run must differ.** A control should read
+   near 1.0 on net worth once the seat-pair bias is accounted for, because every seat is on one brain.
+2. **Then and only then, retune consent for strength.** The current model has no clearing price for a
+   set-completing deed: the buyer caps it at `max(LAST_PIECE × list, setPayoff())` while the seller asks
+   `blockValue × 1.12 × accept × guardSet`, i.e. roughly 5–6× list against a 3–4× ceiling, so most deals that
+   *should* happen cannot. The fix to try is a single principled change in `acceptMargin(p, gives, completes)`:
+   charge `guardSet` only when the seller is handing over a set-completer **without** completing a set of its
+   own (`completes` = `gets.some(i => wouldComplete(p, i))` at each of the three call sites — `tradeAcceptable`,
+   `partnerAsk`, `counterDeal`). A mutual set-for-set swap is not a hostage sale and should not pay a hostage
+   premium twice on top of `SET_PRICE`. That should lift the floor to ~3.1–4.5× list, inside the ceiling.
+3. **Make the table talk public — this is a product requirement, not a nicety.** The owner asked that when any
+   two opponents deal, refuse or swap, *every other player is aware of it*. The `log()` feed is already shared,
+   but the lines are silent on intent: an accepted deal logs its deeds, a refusal logs a short reason. What is
+   missing is a legible narrative for onlookers — who opened, at what price, who pushed back for how much, who
+   walked away and why, and what each side believed it was buying. Treat a completed deal as a table-wide event
+   and a refusal as one too.
+
+### Current constants in `index.html` (all measured against the six-seat table bench, not guessed)
+
+| constant | value | what it does |
+|---|---|---|
+| `SET_HORIZON` | 45 | turns of three-house rent that a completed set is worth to the buyer |
+| `SWAP_TAX` | 1.5 | penalty when the rival's set would out-earn the one you complete |
+| `OPEN_LOW` | .72 | fraction of the seller's ask that a proposer opens at |
+| `DEAL_EDGE` | .25 | share of the gain a proposer insists on keeping |
+
+The tension to respect: `OPEN_LOW` and `DEAL_EDGE` decide whether haggling is visible; `SET_HORIZON` decides
+whether the buyer overpays. Raising the horizon to make deals clear is exactly how 0.40.0 reached 45, and 45 is
+probably too generous — it is the strongest suspect if a fixed probe shows the change is a regression.
+
 
 The six are distinct and the two structural bugs are closed. What has not been done is the thing §4 exists
 for: measuring whether any of it is *stronger*.
