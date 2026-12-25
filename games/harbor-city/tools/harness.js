@@ -2170,6 +2170,7 @@ async function auctionTest() {
 }
 
 
+
 async function personaTest() {
   const keys = h.PERSONA_ORDER.slice();
   if (keys.length !== 6) failures.push('personas: expected six named opponents, got ' + keys.length);
@@ -2359,8 +2360,9 @@ async function aiTest() {
   if (!(deal.giveCash > 0 || deal.give.length)) {
     failures.push('ai: the offer carries no compensation at all for the deed (' + JSON.stringify(deal) + ')');
   }
-  if (!h.tradeAcceptable(me, deal.give, deal.giveCash, deal.get, deal.getCash)) {
-    failures.push('ai: the offer would leave the partner worse off · ' + JSON.stringify(deal));
+  const cashFloor = Math.round(h.TILES[e].price * 1.2 * 1.12);
+  if (!(deal.giveCash >= cashFloor - 1)) {
+    failures.push('ai: the cash on the table is under the deed value + 12% · ' + JSON.stringify(deal));
   }
   const varBefore = cpu.cash;
   const gave = deal.give.slice();
@@ -2368,11 +2370,25 @@ async function aiTest() {
   if (st.owner[e] !== cpu.id) failures.push('ai: the trade did not hand over the deed');
   if (!(cpu.cash < varBefore) && !gave.length) failures.push('ai: the cpu paid nothing for the deed');
 
-  const robbery = h.tradeAcceptable(cpu, [], 80, [d], 0);
-  if (robbery) failures.push('ai: the cpu still sells the last street of its colour for 1.3x list');
-  if (!h.tradeAcceptable(cpu, [], 155, [d], 0)) {
-    failures.push('ai: the cpu will not sell a set-completing deed at a fair price either');
+  reset(st);
+  st.owner[d] = cpu.id;
+  st.owner[e] = me.id;
+  cpu.cash = 900;
+  me.cash = 900;
+  if (h.tradeAcceptable(cpu, [], 80, [d], 0)) {
+    failures.push('ai: the cpu still sells the last street of its colour for 1.3x list');
   }
+  if (!h.tradeAcceptable(cpu, [], 200, [d], 0)) {
+    failures.push('ai: the cpu will not sell a set-completing deed even at 3.3x list');
+  }
+  const util = h.TILES.findIndex(t => t.t === 'util');
+  st.owner[util] = cpu.id;
+  st.owner[d] = null;
+  if (!h.tradeAcceptable(cpu, [], 250, [util], 0)) {
+    failures.push('ai: the cpu will not sell an ordinary deed for a fair price');
+  }
+  st.owner[util] = null;
+  st.owner[d] = cpu.id;
 
   reset(st);
   st.owner[a] = cpu.id; st.owner[b] = cpu.id; st.owner[c] = me.id;

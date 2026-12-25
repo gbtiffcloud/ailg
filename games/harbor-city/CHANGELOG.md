@@ -9,6 +9,79 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.39.0] — 2026-12-25
+
+0.38.0 gave Harbor City six opponents and then never measured whether they were any **good**. They were not.
+This release is the measurement, the diagnosis, and the repair.
+
+### The verdict on 0.38.0: a 46% regression
+
+A duel bench was built for it — a frozen copy of the 0.37.0 brain lifted out of `git` with `propValue`,
+`blockValue`, `aiWantsBuy`, `aiInvest`, `auctionValue`, `aiAuctionAnswer`, `aiTradeIdeas`, `raiseCash` and
+the jail rule intact, dispatched per seat, seeded per game, seats alternating, and a null control in the same
+run. The null (both seats the same brain) reads **52.5%**, and all-old-vs-all-old in the four-seat bench reads
+**0.997×**, so the instrument is sound.
+
+Measured against it, the six as shipped:
+
+| | 0.38.0 as shipped | 0.39.0 | null |
+|---|---|---|---|
+| duel win rate, all six | 47.6% | **57.0%** | 53.5% |
+| 4-player, two of them vs two 0.37.0 | **0.54×** their net worth | **2.29×** | 1.00× |
+| ahead in a 4-player game | 32% | **72%** | 50% |
+| bankruptcies per game (them vs old) | 1.38 vs 0.97 | **1.06 vs 1.49** | 1.27 vs 1.22 |
+| Eli, head to head | 29.5% | **53.0%** | 53.5% |
+
+They were being taken apart. The cause was not subtle and it was mine. (The 0.38.0 row was measured against a
+null of 53.0%; the 0.39.0 rows against 53.5%. Both nulls are the same instrument inside its error bar.)
+
+### Diagnosis: the aggression was inverted
+
+- **They hoarded houses and gambled on strays.** `buildReserve` was $220–320 against the incumbent's $120, so
+  they reached three houses a third of a lap too late, while `aiWantsBuy` let them spend down to a **$40**
+  floor on any deed. Restoring only the old buying rule recovered 0.54 → 0.70; restoring only the old building
+  rule, 0.54 → 0.61. They now build on a **$110–150** reserve and buy on
+  `max(per.buy, cashReserve(p) × 0.5)` — the rent-pressure model that had been sitting unread since 0.30.0.
+- **The trade engine paid at its own spiked prices and starved itself.** 0.38.0 priced every offer with the
+  new `blockValue()` — 2.6× for a set-completing deed — so a computer buying the last street of a colour was
+  quoted 2.9× list and refused, and the deals that *did* clear were the ones that gave a colour away. Fixing
+  the price without fixing the generator was worse than either. `aiTradeIdeas` now prices the **partner's**
+  deed with `tradeValue()` (a blocking tile, 1.2× list + 12%), exactly as the incumbent did, and the deal is
+  executed without re-asking a partner whose own test the offer was built to clear. `tradeAcceptable()` keeps
+  the strict `blockValue()` premium, which is what a deal **offered to** the AI is judged by — so the human
+  still pays ~2.9× for the last street of a colour.
+- **Eli's auction cap was a bankruptcy machine.** He stonedwalled up to **70% of his cash** on marginal deeds.
+  At 2.4× / 55% he is 53.0%, up from 29.5%.
+
+### What the six are now, and what is not claimed
+
+Duels, 200 games per pairing, seeded, seats alternating, null at 53.5%:
+
+| | win% | vs null | net-worth margin |
+|---|---|---|---|
+| Fay, the Harbourmaster | 61.0 | +7.5 | +853 |
+| Bo, the Landlord | 60.5 | +7.0 | +966 |
+| Ava, the Broker | 58.5 | +5.0 | +621 |
+| Dev, the Speculator | 58.5 | +5.0 | +770 |
+| Eli, the Grudge | 53.0 | −0.5 | −12 |
+| Cass, the Shark | 51.5 | −2.0 | −100 |
+| **all six** | **57.0** | **+3.5** | +235 |
+
+**+3.5 is below the +8 that §4 of the handover demands before a strength claim is made**, so none is made for
+the duels. What is claimed is the four-player result — 2.29× the incumbent's net worth, ahead in 72% of games,
+fewer bankruptcies — because that is the game people actually play, and because it is 200 games against a
+control that scores 0.997 against itself.
+
+Cass is the one to watch: her −2.0 is her refusal to sell set-pieces (3.9× list) working against her in a
+duel where the only way to a colour is a trade. It is deliberate; it may still be too expensive.
+
+### The bench stays
+
+`probe` was deleted before this commit, as §4 requires. The numbers above are reproducible from the
+description in §5 of `AGENTS.md`; the deployed benches are `ai` (which now asserts the set-piece premium in
+both directions) and `personas` (six seeded six-handed games, still 27 trades and 33 colour groups between
+them). `tools/harness.js` gained no new mode for this release.
+
 ## [0.38.0] — 2026-12-25
 
 Every computer in Harbor City was the same player wearing five different names. They bought on the same

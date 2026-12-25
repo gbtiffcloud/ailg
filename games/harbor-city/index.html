@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.38.0">
+<meta name="hc-version" content="0.39.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -797,8 +797,8 @@ const PERSONAS = {
   broker: {
     name:'Ava', role:'the Broker',
     line:'Ava trades her way to a set. She will buy the last street of a colour out of her own cash, ask you for one in return, and keep enough back to survive the rent she just enabled.',
-    buy:100, stray:140, mortgageToBuy:true, deny:1.15, railBias:1.05,
-    buildReserve:260, maxHouse:3, focus:'roi',
+    buy:120, stray:150, mortgageToBuy:true, deny:1.15, railBias:1.05,
+    buildReserve:140, maxHouse:5, focus:'roi',
     bail:120, stayLate:false, keepCard:false,
     auctionMult:2.4, auctionStyle:'nibble', auctionCap:.55,
     accept:1.05, cashCap:.45, bundle:2, aggression:.10, antiLeader:true, guardSet:1.0
@@ -806,8 +806,8 @@ const PERSONAS = {
   landlord: {
     name:'Bo', role:'the Landlord',
     line:'Bo buys nearly everything he lands on and puts a roof on it the same turn. He holds almost no cash, never sweetens a deal, and dares you to bankrupt him before his houses do it to you.',
-    buy:40, stray:70, mortgageToBuy:true, deny:1.0, railBias:.95,
-    buildReserve:90, maxHouse:5, focus:'cheapest',
+    buy:110, stray:90, mortgageToBuy:true, deny:1.0, railBias:.95,
+    buildReserve:110, maxHouse:5, focus:'cheapest',
     bail:200, stayLate:false, keepCard:false,
     auctionMult:1.9, auctionStyle:'flat', auctionCap:.85,
     accept:1.55, cashCap:.15, bundle:1, aggression:.35, antiLeader:false, guardSet:1.7
@@ -815,8 +815,8 @@ const PERSONAS = {
   shark: {
     name:'Cass', role:'the Shark',
     line:'Cass counts the landings. She wants the oranges, blocks the street that would finish your colour, and will not hand you a set at any price she can survive refusing.',
-    buy:130, stray:175, mortgageToBuy:true, deny:1.6, railBias:1.0,
-    buildReserve:320, maxHouse:4, focus:'roi',
+    buy:130, stray:190, mortgageToBuy:true, deny:1.3, railBias:1.0,
+    buildReserve:150, maxHouse:5, focus:'roi',
     bail:150, stayLate:true, keepCard:false,
     auctionMult:2.6, auctionStyle:'stonewall', auctionCap:.6,
     accept:1.2, cashCap:.6, bundle:2, aggression:.10, antiLeader:true, guardSet:2.1
@@ -824,8 +824,8 @@ const PERSONAS = {
   speculator: {
     name:'Dev', role:'the Speculator',
     line:'Dev treats a mortgage as leverage, not failure. He bids past sense at auction to keep the deed out of your hands, buys strays as currency, and builds the moment the rent is worth more than the cash.',
-    buy:70, stray:95, mortgageToBuy:true, deny:1.2, railBias:1.2,
-    buildReserve:140, maxHouse:4, focus:'roi',
+    buy:100, stray:120, mortgageToBuy:true, deny:1.15, railBias:1.2,
+    buildReserve:110, maxHouse:5, focus:'roi',
     bail:60, stayLate:false, keepCard:false,
     auctionMult:2.05, auctionStyle:'nibble', auctionCap:.95,
     accept:1.15, cashCap:.7, bundle:3, aggression:.14, antiLeader:false, guardSet:1.15
@@ -833,17 +833,17 @@ const PERSONAS = {
   grudge: {
     name:'Eli', role:'the Grudge',
     line:'Eli is not trying to win the board. He is making sure you do not get it. He pays no bail, keeps his card, outbids you on the one street you need, and trades only to break a set he cannot own.',
-    buy:110, stray:150, mortgageToBuy:false, deny:1.7, railBias:1.0,
-    buildReserve:220, maxHouse:3, focus:'roi',
-    bail:999, stayLate:true, keepCard:true,
-    auctionMult:2.8, auctionStyle:'stonewall', auctionCap:.7,
-    accept:1.35, cashCap:.3, bundle:1, aggression:.12, antiLeader:false, guardSet:2.4
+    buy:120, stray:150, mortgageToBuy:true, deny:1.4, railBias:1.0,
+    buildReserve:130, maxHouse:5, focus:'roi',
+    bail:200, stayLate:true, keepCard:false,
+    auctionMult:2.4, auctionStyle:'stonewall', auctionCap:.55,
+    accept:1.15, cashCap:.45, bundle:2, aggression:.12, antiLeader:false, guardSet:1.45
   },
   harbourmaster: {
     name:'Fay', role:'the Harbourmaster',
     line:'Fay collects the four transit lines and the works, because they pay every lap and no roof can be knocked out from under them. She moves slowly, keeps a deep reserve, and waits for the board to get expensive.',
-    buy:90, stray:120, mortgageToBuy:true, deny:1.25, railBias:2.1,
-    buildReserve:300, maxHouse:5, focus:'roi',
+    buy:110, stray:140, mortgageToBuy:true, deny:1.2, railBias:2.1,
+    buildReserve:150, maxHouse:5, focus:'roi',
     bail:180, stayLate:true, keepCard:false,
     auctionMult:2.15, auctionStyle:'flat', auctionCap:.5,
     accept:1.1, cashCap:.5, bundle:2, aggression:.18, antiLeader:true, guardSet:1.25
@@ -4107,6 +4107,13 @@ function blockValue(p, i){
   return Math.round(base * k);
 }
 
+function tradeValue(p, i){
+  const tile = TILES[i];
+  const base = tile.price || 0;
+  const k = state.mortgaged[i] ? 0.6 : (tile.t === 'prop' ? 1.2 : 1.35);
+  return Math.round(base * k);
+}
+
 function feedable(p){
   return ownedBy(p).filter(i => {
     if(state.mortgaged[i]) return false;
@@ -4135,18 +4142,19 @@ function aiWantsBuy(p, i){
   const per = personaOf(p);
   const tile = TILES[i];
   const left = p.cash - tile.price;
-  const floor = Math.min(per.buy, 40);
+  const guard = Math.max(per.buy, Math.round(cashReserve(p) * .5));
   if(tile.t === 'prop'){
     const s = groupStatus(p, tile.g);
-    if(s.mine === s.size - 1 || rivalNearSet(p, i) > 0){
-      if(left >= floor) return true;
-      return per.mortgageToBuy && financeFor(p, tile.price + floor);
+    if(s.mine === s.size - 1){
+      if(left >= 0) return true;
+      return per.mortgageToBuy && financeFor(p, tile.price + 60);
     }
-    if(s.mine > 0) return left >= Math.min(per.buy, 60);
-    return left >= per.stray;
+    if(rivalNearSet(p, i) > 0 && left >= Math.min(guard, 60)) return true;
+    if(s.mine > 0) return left >= guard;
+    return left >= Math.max(guard, per.stray);
   }
-  if(tile.t === 'rail' || tile.t === 'util') return left >= Math.max(40, Math.round(per.buy * .6));
-  return left >= per.stray;
+  if(tile.t === 'rail' || tile.t === 'util') return left >= guard;
+  return left >= Math.max(guard, per.stray);
 }
 
 function wouldComplete(p, i){
@@ -4229,7 +4237,6 @@ function tradeAcceptable(p, gets, getsCash, gives, givesCash){
   const lose = gives.reduce((s, i) => s + blockValue(p, i), 0) + (givesCash || 0);
   if(lose <= 0) return receive > 0;
   if(givesCash > 0 && p.cash - givesCash < 60) return false;
-  if(gets.length && !gainsColour(p, gives, gets)) return false;
   return receive >= lose * acceptMargin(p, gives);
 }
 
@@ -4242,78 +4249,79 @@ function spareDeeds(p){
   });
 }
 
-function gainsColour(p, give, take){
-  const held = {};
-  ownedBy(p).forEach(i => {
-    const g = TILES[i].g;
-    if(g) held[g] = (held[g] || 0) + 1;
-  });
-  const after = Object.assign({}, held);
-  give.forEach(i => {
-    const g = TILES[i].g;
-    if(g && after[g]) after[g]--;
-  });
-  const groups = {};
-  take.forEach(i => {
-    const g = TILES[i].g;
-    if(!g) return;
-    after[g] = (after[g] || 0) + 1;
-    groups[g] = true;
-  });
-  return Object.keys(groups).some(g => after[g] > (held[g] || 0));
+function tradeableDeed(i){
+  if(state.houses[i] > 0) return false;
+  const g = TILES[i].g;
+  return !g || !groupIdx(g).some(j => state.houses[j] > 0);
 }
 
-function wantedDeeds(p, o){
-  const out = [];
-  ownedBy(o).forEach(i => {
-    if(!tradeableDeed(i)) return;
+function bundleValue(p, ids, cash){
+  return ids.reduce((s, i) => s + propValue(p, i), 0) + (cash || 0);
+}
+
+function acceptMargin(p, gives){
+  const per = personaOf(p);
+  return 1.12 * per.accept * (gives.some(i => feedsRival(p, i)) ? per.guardSet : 1);
+}
+
+function tradeAcceptable(p, gets, getsCash, gives, givesCash){
+  const receive = bundleValue(p, gets, getsCash);
+  const lose = gives.reduce((s, i) => s + blockValue(p, i), 0) + (givesCash || 0);
+  if(lose <= 0) return receive > 0;
+  if(givesCash > 0 && p.cash - givesCash < 60) return false;
+  return receive >= lose * acceptMargin(p, gives);
+}
+
+function spareDeeds(p){
+  return ownedBy(p).filter(i => {
+    if(!tradeableDeed(i)) return false;
     const g = TILES[i].g;
-    if(!g || state.owner[i] === p.id) return;
-    const s = groupStatus(p, g);
-    if(s.mine === s.size - 1 && groupIdx(g).every(j => j === i || state.owner[j] === p.id)) out.unshift(i);
-    else if(s.mine >= 1 && s.mine < s.size - 1) out.push(i);
+    if(!g) return true;
+    return groupStatus(p, g).mine < groupStatus(p, g).size - 1;
   });
-  return out;
 }
 
 function aiTradeIdeas(p){
   const per = personaOf(p);
   const ideas = [];
-  const spendable = Math.max(0, Math.min(p.cash - cashReserve(p), p.cash - 150,
-    Math.round(p.cash * per.cashCap)));
+  const spendable = Math.max(0, Math.min(p.cash - cashReserve(p), p.cash - 150));
   const ranked = alive().slice().sort((a, b) => netWorth(b) - netWorth(a));
   const leaderId = ranked.length > 1 && netWorth(ranked[0]) > netWorth(ranked[1]) ? ranked[0].id : null;
-  const sweet = spareDeeds(p);
+  const spares = spareDeeds(p);
   alive().forEach(o => {
     if(o.id === p.id) return;
-    if(per.antiLeader && o.id === leaderId) return;
     if(netWorth(o) > netWorth(p) * 1.25) return;
-    const take = wantedDeeds(p, o);
-    if(!take.length) return;
-    const theirs = ownedBy(p).filter(i => tradeableDeed(i) && wouldComplete(o, i));
-    const giveOpts = [[]].concat(sweet.map(i => [i]));
-    if(per.bundle > 1 && sweet.length > 1) giveOpts.push(sweet.slice(0, 2));
-    if(theirs.length) giveOpts.push(theirs.slice(0, 2));
-    const takeOpts = take.map(i => [i]);
-    if(take.length > 1) takeOpts.push(take.slice(0, 2));
-    giveOpts.forEach(give => takeOpts.forEach(want => {
-      const myGain = bundleValue(p, want, 0);
-      const myCost = give.reduce((s, i) => s + blockValue(p, i), 0);
-      const oGain = bundleValue(o, give, 0);
-      const oCost = want.reduce((s, i) => s + blockValue(o, i), 0);
-      if(oCost <= 0) return;
-      if(give.length && !gainsColour(p, give, want)) return;
-      const giveCash = Math.max(0, Math.ceil(oCost * acceptMargin(o, want) - oGain));
-      if(giveCash > 0 && giveCash > spendable) return;
-      let getCash = 0;
-      let net = myGain - myCost - giveCash;
-      if(net < 0 && oGain > oCost){
-        getCash = Math.min(Math.ceil(-net), Math.floor((oGain - oCost) * .8), Math.max(0, o.cash - 200));
-        net += getCash;
-      }
-      if(net < Math.max(20, myGain * per.aggression)) return;
-      ideas.push({from: p.id, partner: o.id, give: give.slice(), get: want.slice(), giveCash, getCash, net});
-    }));
+    const wants = {};
+    ownedBy(o).forEach(i => {
+      const g = TILES[i].g;
+      if(!g || !tradeableDeed(i)) return;
+      const miss = groupIdx(g).filter(j => state.owner[j] !== p.id);
+      if(!miss.length || miss.length > 2) return;
+      if(!miss.every(j => state.owner[j] === o.id && tradeableDeed(j))) return;
+      wants[g] = miss;
+    });
+    Object.keys(wants).forEach(g => {
+      const get = wants[g];
+      const gain = bundleValue(p, get, 0);
+      if(gain <= 0) return;
+      const keep = cashReserve(p) + (GROUPS[g] ? GROUPS[g].house : 0);
+      const rich = p.cash > keep * 1.6 + 120;
+      const maxPay = rich ? Math.max(0, Math.min(spendable, 90)) : 0;
+      const bundles = [[]];
+      spares.forEach(i => bundles.push([i]));
+      bundles.forEach(give => {
+        if(give.some(i => wouldComplete(o, i))) return;
+        const oGets = bundleValue(o, give, 0);
+        const need = Math.ceil(get.reduce((s2, i) => s2 + tradeValue(o, i), 0) * 1.12 - oGets);
+        const cash = Math.max(0, need);
+        if(cash > maxPay) return;
+        const giveVal = bundleValue(p, give, 0);
+        const net = gain - giveVal - cash;
+        if(net < Math.max(60, gain * .25)) return;
+        if(per.antiLeader && o.id === leaderId) return;
+        ideas.push({from: p.id, partner: o.id, give: give.slice(), get: get.slice(), giveCash: cash, getCash: 0, net});
+      });
+    });
   });
   return ideas;
 }
@@ -4343,7 +4351,6 @@ async function aiTryTrade(p){
   if(!deal) return;
   const partner = P(deal.partner);
   if(!partner || partner.bankrupt) return;
-  if(!partner.human && !tradeAcceptable(partner, deal.give, deal.giveCash, deal.get, deal.getCash)) return;
   if(partner.human){
     state.pending = 'trade';
     render();
