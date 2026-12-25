@@ -404,6 +404,7 @@ fxJailLand = function(){
   aiWantsBuy, aiInvest, aiTryTrade, aiFindTrade, aiTradeIdeas, aiAuctionAnswer,
   propValue, cashReserve, rentPressure, tradeAcceptable, executeTrade,
   PERSONAS, PERSONA_ORDER, personaOf, aiJailChoice, buildScore, traffic, blockValue,
+  partnerAsk, counterDeal, proposerPays, setPayoff,
   tradeKeys: () => Object.keys(tradeMemory),
   trades: () => globalThis.__trades,
   tradeLog: () => globalThis.__tradeLog.slice(),
@@ -2417,6 +2418,18 @@ async function aiTest() {
   reset(st);
   st.owner[d] = cpu.id; st.owner[e] = me.id;
   cpu.cash = 900; me.cash = 900;
+  if (h.tradeAcceptable(me, [], 20, [e], 0)) failures.push('ai: the human takes $20 for a set-completing deed');
+  const counter = h.counterDeal(me, { from: cpu.id, partner: me.id, give: [], get: [e], giveCash: 20, getCash: 0 });
+  if (!counter) failures.push('ai: a refused price produced no counter-offer');
+  else {
+    if (!(counter.giveCash > 20)) failures.push('ai: the counter did not raise the price (' + counter.giveCash + ')');
+    if (counter.ask !== counter.giveCash - 20) failures.push('ai: the counter does not name the gap it wants closed');
+    if (!h.tradeAcceptable(me, [], counter.giveCash, [e], 0)) failures.push('ai: the counter still falls short of the owner price');
+    const price = h.partnerAsk(me, [], [e]);
+    if (counter.giveCash < price) failures.push('ai: the counter undercuts the owner price (' + counter.giveCash + ' < ' + price + ')');
+    if (counter.giveCash > price + 10) failures.push('ai: the counter overpays the owner by more than one bid step');
+    if (!(h.setPayoff(cpu, 'brown') > h.TILES[e].price)) failures.push('ai: the cpu prices a complete set at or under one street');
+  }
   const keys0 = h.tradeKeys().length;
   const decline = h.aiTryTrade(cpu);
   for (let k = 0; k < 400 && !h.getSheet(); k++) await wait(3);

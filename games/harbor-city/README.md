@@ -74,9 +74,17 @@ limits are shown on the panel, and a computer partner judges the offer rather th
   **your** colour is priced at what the set is worth to you, 2.6× — and then again by the owner's own
   patience. Ava will let you finish a colour for about 2.9× list; Cass charges about 4× and Eli about 4.2×.
 - When they come to you with an offer they price your deed with `tradeValue()` — a blocking tile at 1.2×
-  list plus 12% — and the deal is executed without asking the other computer to agree, because the offer was
-  built to clear that test in the first place. A deal **you** propose is judged by `tradeAcceptable()`, which
-  is the strict one above.
+  list plus 12% — and open **under** that price (`OPEN_LOW`, 0.72) so the haggle shows. A deal **you**
+  propose is judged by `tradeAcceptable()`, the strict test above. Either way the seat on the other side of
+  the table has a say: it can refuse, name the gap with `counterDeal()`, and the proposer pays it or walks
+  away. No computer moves another computer's deeds without being asked.
+- **Every deal is table talk.** An offer, a refusal, a counter and a settled deal each land in the log with
+  both names and the reason — who opened, for which streets and what they wanted them for, why the owner
+  priced it where it did, who paid the extra and who walked away. A spectator can follow the whole
+  conversation without seeing either hand.
+- **Set-for-set swaps are legal**, priced by `setPayoff()`, the rent a finished colour earns at three houses
+  over `SET_HORIZON` turns, with `SWAP_TAX` charged when the rival's set would out-earn the one you complete.
+  A seller completing a colour of its own no longer pays the hostage premium for the piece it hands over.
 - In a game of three or more, computers look for deals at the start of their turn: a spare deed first, then
   cash out of a clear surplus, then a straight piece-for-piece swap. They want a street that finishes a
   colour, or one that takes a colour from one held to two, never out of a group with buildings, and never

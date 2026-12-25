@@ -9,6 +9,146 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.40.0] — 2026-12-25
+
+**Not published.** This release makes the six *negotiate* instead of dictating deals, repairs the bench that was
+supposed to measure it, and makes every deal readable to the whole table. Consent is **stronger**, not weaker:
+**2.1–2.5×** the frozen 0.39.0 brain's net worth in a mixed four-seat probe, and ahead in **69–74%** of games.
+
+### The defect it fixes
+
+0.39.0 restored trading, but only the proposer ever spoke. `aiTryTrade` handed a CPU-to-CPU deal straight to
+`executeTrade`, skipping the partner's own `tradeAcceptable` check entirely: the receiving seat could not
+refuse, could not ask for more, and had no say in the price. A spectator watched offers that were always
+accepted. That is not two players dealing; it is one player moving deeds.
+
+### What 0.40.0 changes
+
+- **The partner prices the deal.** `partnerAsk()` computes what an owner needs for its deeds, at its own
+  `blockValue` and `acceptMargin`. `aiTradeIdeas` builds offers at that price, so a deal exists only when a
+  real spread does.
+- **The partner can refuse, and name a price.** `counterDeal()` returns the same deal with the gap closed. The
+  proposer takes it only if `proposerPays()` still clears its own edge; otherwise it walks away.
+- **Proposers open low.** `OPEN_LOW` (0.72) starts the offer under the ask, so most deals show a haggle in the
+  log instead of appearing fully formed.
+- **The human gets a second offer.** Decline a CPU's offer and it comes back with more cash if it can afford
+  to, then stops.
+- **Set-for-set swaps are legal.** The guard that forbade ever handing over a set-completer is gone, priced by
+  `setPayoff()` — the rent a completed set earns at three houses over `SET_HORIZON` turns — with `SWAP_TAX`
+  charged when the rival's set would out-earn the one you complete.
+- **A mutual swap no longer pays the hostage premium twice.** `acceptMargin(p, gives, completes)` charges
+  `guardSet` only when the seller hands over a set-completer *without* completing a set of its own. Before,
+  both sides of a set-for-set swap paid the hostage premium, so the floor sat at ~5–6× list against a ~3–4×
+  ceiling and most of those swaps had no clearing price at all.
+- **The whole table hears the whole conversation.** Every offer, counter, walk-away and completed deal is one
+  log line naming both seats and what each side believed it was buying. `who()` prints `you` for the human
+  seat; `tradeBasket()`, `tradeSets()` and `completesColour()` build the sentences.
+- Fixed in passing: `acceptMargin`, `tradeAcceptable`, `spareDeeds` and `tradeableDeed` were each declared
+  twice, and a completed CPU-to-CPU trade logged its deeds twice.
+
+### The bench was broken, and this release says so
+
+The first version of `tools/probe.js` reported 0.78× for this change. That number was withdrawn, and the
+reason matters more than the number: the bench never dispatched anything. Its frozen brain and its per-seat
+wrapper were injected at `const mode = process.argv[2]` in `tools/harness.js`, which sits **2,300 lines after**
+the `vm.runInThisContext(...)` call that builds the game. Both injections therefore arrived too late, the game
+was built from `script + epilogue + "undefined" + "undefined"`, and every seat ran the working tree's brain
+while only the *accounting* split the seats. The tell was that `--control` and a mixed run printed identical
+figures to the digit.
+
+Three defects came out of the repair, in order:
+
+1. **The injection point.** The brain and the dispatch are now prepended to the generated harness, before the
+   game is built, and the bench refuses to run on a harness that has moved the build line again.
+2. **Silent failure.** The dispatch now counts which brain answered every call and prints `hits=old:N,new:M`.
+   `--control` must show `new:0` and a non-zero `old`; a mixed run must show both non-zero. A run that seats
+   one brain everywhere exits with an error instead of printing a plausible ratio.
+3. **Games were not independent.** `tools/harness.js` retains roughly 35 MB per finished game, and unfinished
+   turns from the previous game keep running into the next one, which shifts the seeded random stream. Batching
+   games into one process changed the ratio (2.49 at `--batch 8`, 1.70 at `--batch 1`, 2.55 at `--batch 4` on
+   the same eight seeds). The bench now runs **one game per process** by default; `--batch` is still available
+   for a fast look, and its figures are not comparable.
+
+Two checks prove the instrument before any ratio is quoted. The mirror — frozen brain and working tree at the
+*same* commit — must equal its own `--control` to the digit, and it does: 0.821 both, with the hit counts
+showing that one run split the seats and the other did not. And the control must read near 1.00, because both
+halves run one brain: it reads 0.939 (seed 0) and 0.954 (seed 1) at 96 games.
+
+### What consent measures, per seat
+
+Four seats, 96 seeded games, seats alternating, one game per process, the working tree against the frozen
+0.39.0 brain (`0817422`). The ratio is divided by its own same-seed control to remove the persona pair:
+
+| | seed 0, 96 games | seed 1, 96 games | seed 0, 192 games |
+|---|---|---|---|
+| mixed ratio (new ÷ old net worth) | 1.964 | 2.358 | 2.265 |
+| control ratio (seat bias, same seeds) | 0.939 | 0.954 | 0.939 |
+| **corrected** | **2.09×** | **2.47×** | **2.41×** |
+| best seat was a new one | 66/96 (69%) | 71/96 (74%) | 142/192 (74%) |
+| mean finishing rank, new vs old | 2.29 vs 2.71 | 2.25 vs 2.75 | 2.24 vs 2.76 |
+| trades per game | 3.5 | 3.3 | 3.3 |
+
+Every run repeats to the digit; the two 96-game rows each divide by their own control, and the 192-game row
+divides by the seed-0 control.
+
+Read one caveat into that number honestly: part of the gap is that a dictating seat has no defence. It cannot
+refuse, so a negotiating opponent extracts from it while losing nothing itself. That is what "consent" means
+here, and it is the whole point of the change rather than an artefact of the bench — but it is not evidence
+that a table of six consenting players beats a table of five dictating ones.
+
+### The clearing-price fix that changed nothing measurable
+
+`acceptMargin` was the documented suspect for Cass never completing a colour: the buyer caps a set-completing
+deed at `max(LAST_PIECE × list, setPayoff())` while the seller asks `blockValue × 1.12 × accept × guardSet`,
+roughly 5–6× list against a 3–4× ceiling. Charging `guardSet` once instead of twice on a mutual swap was
+supposed to lift the floor to ~3.1–4.5× list, inside the ceiling.
+
+It does not, because mutual swaps are rare: **3 in 12** six-seat games. Paired on the same 192 four-seat seeds,
+the change reads 2.319 → 2.265 net-worth ratio, best-seat wins 143 → 142, trades 3.2 → 3.3, peak sets 5.9 →
+6.0. That is noise. It is kept because it corrects the model — a swap is not a hostage sale — not because it
+scores. The clearing-price gap the handoff predicted is real and still open; the double charge was not what
+caused it.
+
+### What the table hears now
+
+Twelve six-seat games, one process each: **42** openings, **40** completed, **32** settled after a named
+counter, **2** walked away, **3** mutual swaps. Every completed trade was preceded by an opening line, so the
+feed has no unexplained deed movements left. One conversation, as it reads in the log:
+
+```
+Fay opens on Ava · North Line + $80 for Juniper Street, Kiln Road · Fay wants the orange set
+Ava wants $40 more · the offer is light
+Fay walks away · Ava wanted $40 more
+```
+
+and a swap, where both sides complete a colour:
+
+```
+Eli traded with Dev · gave Bellweather Ave + $330 · got Vantage Point, Crown Harbor · Eli completes the blue set · Dev completes the sky set
+```
+
+### What it measures at the table
+
+Same seeds, same bench, six seats, six games, one brain at every seat — 0.39.0 as `--control`, this tree as
+the mirror:
+
+| | 0.39.0 | 0.40.0 |
+|---|---|---|
+| trades per game | 4.5 | 2.2 |
+| peak completed colour groups in a game | 5.8 | 3.7 |
+| rounds per game | 44.2 | 45.8 |
+| bankruptcies over six games | 20 | 13 |
+
+Fewer deals, and the ones that happen are priced rather than dictated. Nobody is going broke to make them
+happen: bankruptcies fall by a third.
+
+### Recommendation
+
+0.39.0 stays live until this ships through the release PR. The change is no longer unmeasured, so the question
+is no longer "is consent stronger" — it is — but whether the owner wants dictation or negotiation at the
+table, which is a product decision, not a strength one.
+
+
 ## [0.39.0] — 2026-12-25
 
 0.38.0 gave Harbor City six opponents and then never measured whether they were any **good**. They were not.
