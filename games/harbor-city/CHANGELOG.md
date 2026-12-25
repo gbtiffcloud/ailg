@@ -9,6 +9,44 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.31.0] — 2026-12-25
+
+A visual overhaul, driven by screenshots of the live board: the pieces were platform emoji sitting on a
+brass-and-navy board, the resting dice nearly vanished against the harbour, tile type was the smallest
+read on the screen, and ownership was a hairline ring with a 5-pixel dot.
+
+### Pieces
+
+- **The six pieces are drawn now, not borrowed.** `PIECE_ART` maps each piece id to an inline-SVG
+  silhouette in the board's ink with a brass accent — car, freighter, top hat, dog, boot, thread spool —
+  rendered through `pieceMark()` on the board token, the player chip, the seat picker and the piece
+  picker. The ids stay the emoji they always were, so saves and the harness contract are untouched; the
+  token keeps the id as a clipped label, which is what the jail bench still reads. The harness stub's
+  `textContent` getter now derives from `innerHTML` when no text was set, so that contract is honest in
+  the stub too.
+- **The drawn pieces follow both themes** through `currentColor` and `var(--brass)`, so the dark board
+  gets bright-brass pieces and the light board gets inked ones.
+
+### Board
+
+- **Colour bars carry ownership now.** An owned tile stamps a player-coloured plate in the middle of its
+  group bar (`.tile.owned>.bar:before`), visible at arm's length, under the bar's own bevel so the
+  lighting survives. The bars widen 26% → 28%, houses included.
+- **Tile type is bigger.** The fit caps rise from 8.3/9px to 8.4/9.6px, and tiles that carry an icon give
+  the name 52% of the tile instead of 46%, the icon 48% instead of 54% — the multi-word names
+  (Income Tax, North Line) were the cramped ones.
+- **The resting dice read.** The anchor watermark darkens (`#b3ab90` → `#7d7460`, full opacity) and the
+  dice tray gains a `var(--line-2)` inset ring so the glass separates from the pale harbour in light.
+- **The turn banner is quieter.** 15px → 13px, tighter radius and shadow: the red is still the one
+  accent, but the board owns the screen.
+
+### Sheets
+
+- **The property sheet's group band is a key, not a strip.** `.groupbar.keyed` — 24px, group name set in
+  it in white — instead of a flat bar that read as a loading indicator.
+- **Deeds panel:** rent rows breathe (line-height 1.45, 2.5px padding), group headers pin to the top of
+  the scroll, and sheet values get left padding so they don't crowd the edge.
+
 ## [0.30.2] — 2026-12-24
 
 Everything is 2.6 dB quieter. Not the music against the effects, not the drop against the groove — the whole
