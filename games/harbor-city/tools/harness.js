@@ -421,7 +421,7 @@ fxJailLand = function(){
   HAPTICS,
   diagText,
   hapticsCues: () => HAPTICS.cues(),
-  fxLand, fxHop, fxDice, fxJailLand, fxSale, fxBankrupt, fxGoBonus, fxDeedOffer,
+  fxLand, fxHop, fxDice, fxJailLand, fxSale, fxBankrupt, fxGoBonus, fxDeedOffer, fxCard,
   breakFx(on){
     if (on) {
       if (globalThis.__fxBreak) return;
@@ -810,6 +810,87 @@ async function paintTest() {
   full.rows.forEach((row, i) => console.log('paint:   ' + row.padEnd(34) + ' | light ' + light.rows[i].split(' = ')[1]));
   return 'full ' + full.total + ' paint layers, light ' + light.total + ' (' +
     Math.round(100 - (light.total / full.total) * 100) + '% cheaper), budget ' + PAINT_BUDGET;
+}
+
+const tick = () => new Promise(r => setImmediate(r));
+const cardSlideClass = /fxCard|fxDeed/;
+
+function cardElements() {
+  return document.body.children.filter(c => c && cardSlideClass.test(String(c.className || '')));
+}
+
+function animLogSince(mark) {
+  return (globalThis.__animLog || []).slice(mark);
+}
+
+function flips(entries) {
+  return entries.filter(en => (en.keyframes || []).some(k => /rotateY/.test(String(k.transform || ''))));
+}
+
+function softMoves(entries) {
+  return entries.filter(en => (en.keyframes || []).some(k => /scale/.test(String(k.transform || ''))));
+}
+
+async function cardsTest() {
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  const st = h.getState();
+  if (!st) { failures.push('cards: no game to show a card in'); return null; }
+  st.players.forEach(p => { p.cash = 9000; });
+  const probe = st.players[0];
+
+  globalThis.__animLog = [];
+  const fortune = h.fxCard('f', { text: 'Bank error in your favour.' }, 5);
+  if (!cardElements().length) failures.push('cards: the fortune card never reached the screen');
+  if (!flips(animLogSince(0)).length) failures.push('cards: the fortune card appeared with no flip in');
+  const markIn = (globalThis.__animLog || []).length;
+  const openBefore = cardElements().length;
+  await tick();
+  if (cardElements().length !== openBefore) {
+    failures.push('cards: the fortune card left the screen in the same frame its exit began, so there is no flip out');
+  }
+  if (!flips(animLogSince(markIn)).length) failures.push('cards: the fortune card left with no flip out');
+  for (let i = 0; i < 8; i++) await tick();
+  if (cardElements().length) failures.push('cards: the fortune card never left the screen after its exit');
+  await fortune;
+
+  globalThis.__animLog = [];
+  const deed = h.fxDeedOffer(probe, 5);
+  if (!deed) failures.push('cards: the deed offer card never opened');
+  else {
+    if (!cardElements().length) failures.push('cards: the deed offer card never reached the screen');
+    if (!flips(animLogSince(0)).length) failures.push('cards: the deed card appeared with no flip in');
+    const markOut = (globalThis.__animLog || []).length;
+    const deedOpen = cardElements().length;
+    deed.close();
+    if (cardElements().length !== deedOpen) {
+      failures.push('cards: the deed card left the screen in the same frame its exit began, so there is no flip out');
+    }
+    if (!flips(animLogSince(markOut)).length) failures.push('cards: the deed card left with no flip out');
+    for (let i = 0; i < 8; i++) await tick();
+    if (cardElements().length) failures.push('cards: the deed card never left the screen after its exit');
+  }
+
+  const motion = h.SETTINGS.cycleMotion();
+  if (motion !== 'calm') failures.push('cards: calm motion could not be switched on');
+  globalThis.__animLog = [];
+  const calmCard = h.fxCard('c', { text: 'Calm card' }, 5);
+  const calmIn = animLogSince(0);
+  if (!cardElements().length) failures.push('cards: the calm card never reached the screen');
+  if (!calmIn.length) failures.push('cards: a calm card appeared with no animation at all');
+  if (flips(calmIn).length) failures.push('cards: calm motion still spins the card through a 90 degree flip');
+  if (!softMoves(calmIn).length) failures.push('cards: a calm card appeared with no fade or scale to speak of');
+  const calmMark = (globalThis.__animLog || []).length;
+  const calmOpen = cardElements().length;
+  await tick();
+  if (cardElements().length !== calmOpen) failures.push('cards: a calm card left the screen in the same frame its exit began');
+  if (!animLogSince(calmMark).length) failures.push('cards: a calm card started its exit with no animation');
+  for (let i = 0; i < 8; i++) await tick();
+  if (cardElements().length) failures.push('cards: a calm card never left the screen');
+  await calmCard;
+  h.SETTINGS.cycleMotion();
+
+  return 'fortune and deed cards flip in and out, neither leaves before its exit runs, and calm motion still fades a card instead of popping it';
 }
 
 async function hapticsTest() {
@@ -2625,6 +2706,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'paint') {
     const out = await paintTest();
     if (out) console.log('paint: ' + out);
+  }
+  if (mode === 'all' || mode === 'cards') {
+    const out = await cardsTest();
+    if (out) console.log('cards: ' + out);
   }
   if (mode === 'all' || mode === 'haptics') {
     const out = await hapticsTest();

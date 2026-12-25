@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.35.0">
+<meta name="hc-version" content="0.36.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -472,13 +472,12 @@ html[data-theme="dark"] .fxDicePanel{background:rgba(21,42,55,.98);border-color:
 .die.landed{animation:dieLand .5s cubic-bezier(.3,1.7,.5,1)}
 @keyframes dieLand{0%{transform:scale(1.55) rotate(-12deg)}100%{transform:scale(1) rotate(0)}}
 .fxCard{position:fixed;inset:0;z-index:76;display:grid;place-items:center;padding:18px;
-  background:rgba(12,22,36,.62);animation:fadeIn .15s ease-out}
+  background:rgba(12,22,36,.62);animation:fadeIn .15s ease-out;perspective:900px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .fxCardInner{width:min(350px,92vw);border-radius:24px;padding:22px 20px;text-align:center;
   background:linear-gradient(170deg,var(--surface),var(--surface-2));
   box-shadow:0 26px 60px rgba(16,32,48,.5),inset 0 1px 0 var(--tile-sheen);border:6px solid var(--frame-3);
-  animation:cardIn .62s cubic-bezier(.2,1.5,.4,1)}
-@keyframes cardIn{0%{transform:rotateY(90deg) scale(.45);opacity:0}65%{opacity:1}100%{transform:rotateY(0) scale(1);opacity:1}}
+  transform-style:preserve-3d;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .fxCardInner.f{border-color:#7c3aed;box-shadow:0 26px 60px rgba(124,58,237,.5)}
 .fxCardInner.c{border-color:#1f7bd0;box-shadow:0 26px 60px rgba(31,123,208,.5)}
 .fxCardDeck{display:block;font-size:13px;font-weight:900;letter-spacing:.28em;color:var(--ink-3)}
@@ -547,9 +546,8 @@ html[data-theme="dark"] .fxDeed .fd-price b{color:var(--ink)}
 html.calm #dice.live,html.calm .die.rolling,html.calm .act.primary.pulse,
 html.calm #fxSiren.on,html.calm #fxSiren.on:after,html.calm .tile.pulse,html.calm .pchip.active,
 html.calm .pchip.gain,html.calm .pchip.loss,html.calm .die.landed,
-html.calm .fxCard,html.calm .fxCardInner,html.calm .fxCardIcon,
+html.calm .fxCardIcon,
 html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .banner .box,html.calm .houses.pop i{animation:none}
-html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
 html.calm #dice.live:after,html.calm .act.primary.pulse:after,html.calm .pchip.active:after{display:none}
@@ -566,9 +564,8 @@ html[data-quality="light"] .tile.corner>.cico{background:radial-gradient(circle 
 html[data-quality="light"] #dice{background:var(--surface-2);backdrop-filter:none;-webkit-backdrop-filter:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,#fxSiren.on:after,.tile.pulse,.pchip.active,
-  .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
+  .pchip.gain,.pchip.loss,.die.landed,.fxCardIcon,
   #sheet,.card-sheet,.banner,.banner .box,.houses.pop i{animation:none}
-  .fxCard,.fxCardInner{opacity:1;transform:none}
   .fxDeed,.fxDeed .fd-acts{animation:none}
   .houses.pop i{transform:none}
   #dice.live:after,.act.primary.pulse:after,.pchip.active:after{display:none}
@@ -2824,6 +2821,51 @@ const SND = (function(){
 const FXT = 1.5;
 const FXD = 1.35;
 
+const CARD_IN = [
+  { transform: 'rotateY(92deg) scale(.46)', opacity: 0 },
+  { transform: 'rotateY(0deg) scale(1.04)', opacity: 1, offset: .68 },
+  { transform: 'rotateY(0deg) scale(1)', opacity: 1 }
+];
+const CARD_OUT = [
+  { transform: 'rotateY(0deg) scale(1)', opacity: 1 },
+  { transform: 'rotateY(-74deg) scale(.94)', opacity: .9, offset: .55 },
+  { transform: 'rotateY(-92deg) scale(.36)', opacity: 0 }
+];
+const CARD_IN_SOFT = [
+  { transform: 'scale(.93) translateY(12px)', opacity: 0 },
+  { transform: 'scale(1) translateY(0)', opacity: 1 }
+];
+const CARD_OUT_SOFT = [
+  { transform: 'scale(1) translateY(0)', opacity: 1 },
+  { transform: 'scale(.96) translateY(-8px)', opacity: 0 }
+];
+const CARD_IN_MS = 320;
+const CARD_OUT_MS = 300;
+const CARD_SOFT_MS = 150;
+
+function cardIn(inner){
+  if(!inner || typeof inner.animate !== 'function') return null;
+  const calm = SETTINGS.calm();
+  return inner.animate(calm ? CARD_IN_SOFT : CARD_IN, {
+    duration: Math.round((calm ? CARD_SOFT_MS : CARD_IN_MS) * FXT),
+    easing: calm ? 'ease-out' : 'cubic-bezier(.2,1.5,.4,1)',
+    fill: 'both'
+  });
+}
+
+function cardOut(inner, done){
+  const calm = SETTINGS.calm();
+  const anim = inner && typeof inner.animate === 'function'
+    ? inner.animate(calm ? CARD_OUT_SOFT : CARD_OUT, {
+      duration: Math.round((calm ? CARD_SOFT_MS : CARD_OUT_MS) * FXT),
+      easing: 'ease-in',
+      fill: 'both'
+    })
+    : null;
+  if(anim && done) anim.onfinish = done;
+  return anim;
+}
+
 function fxRoot(){
   let l = $('#fx');
   if(!l){
@@ -3418,13 +3460,7 @@ async function fxCard(deckKey, card, holdMs){
   SND.paper();
   fxFlash(deckKey === 'f' ? '#7c3aed' : '#1f7bd0', .5);
   return new Promise(resolve => {
-    let settled = false;
-    const finish = () => {
-      if(settled) return;
-      settled = true;
-      if(overlay && overlay.remove) overlay.remove();
-      resolve();
-    };
+    let settled = false, dropped = false, timer = null;
     const overlay = document.createElement('div');
     overlay.className = 'fxCard';
     overlay.innerHTML = '<div class="fxCardInner ' + (deckKey === 'f' ? 'f' : 'c') + '">' +
@@ -3433,10 +3469,33 @@ async function fxCard(deckKey, card, holdMs){
       '<span class="fxCardText">' + card.text + '</span>' +
       '<span class="fxCardHint">TAP TO CONTINUE</span></div>';
     document.body.appendChild(overlay);
+    const inner = overlay.querySelector ? overlay.querySelector('.fxCardInner') : null;
+    const drop = () => {
+      if(dropped) return;
+      dropped = true;
+      if(overlay && overlay.remove) overlay.remove();
+      resolve();
+    };
+    const finish = () => {
+      if(settled) return;
+      settled = true;
+      if(timer) clearTimeout(timer);
+      if(overlay.removeEventListener) overlay.removeEventListener('click', finish);
+      const leaving = cardOut(inner, drop);
+      if(typeof overlay.animate === 'function'){
+        const scrimOut = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: Math.round((SETTINGS.calm() ? CARD_SOFT_MS : CARD_OUT_MS) * FXT),
+          easing: 'ease-in', fill: 'both'
+        });
+        if(!leaving && scrimOut && drop) scrimOut.onfinish = drop;
+      }
+      setTimeout(drop, Math.round((SETTINGS.calm() ? 320 : 620) * FXT));
+    };
+    cardIn(inner);
     if(overlay.addEventListener) overlay.addEventListener('click', finish);
     const c = fxPoint('bank');
     if(c) fxSparks(c, deckKey === 'f' ? ['#7c3aed', '#c4b5fd'] : ['#1f7bd0', '#93c5fd'], 16, 120);
-    setTimeout(finish, holdMs || 1800);
+    timer = setTimeout(finish, holdMs || 1800);
   });
 }
 
@@ -3504,7 +3563,7 @@ function fxDeedOffer(p, i){
   const cardEl = (wrap.querySelector && wrap.querySelector('.fxDeedCard')) || null;
   if(cardEl && typeof cardEl.animate === 'function'){
     if(calm){
-      cardEl.style.transform = 'rotateY(360deg)';
+      cardEl.animate(CARD_IN_SOFT, { duration: Math.round(CARD_SOFT_MS * FXT), easing: 'ease-out', fill: 'both' });
     } else {
       cardEl.animate([
         { transform: 'translateY(42vh) scale(.26) rotateZ(-9deg) rotateY(180deg)', opacity: .12 },
@@ -3530,12 +3589,16 @@ function fxDeedOffer(p, i){
     markup(){ return wrap.innerHTML; },
     close(){
       if(gone) return;
-      if(cardEl && typeof cardEl.animate === 'function' && !calm){
-        cardEl.animate([
-          { transform: 'rotateY(360deg) scale(1) translateY(0)', opacity: 1 },
-          { transform: 'rotateY(432deg) scale(.84) translateY(-24px)', opacity: 1, offset: .45 },
-          { transform: 'rotateY(504deg) scale(.14) translateY(-96px)', opacity: 0 }
-        ], { duration: Math.round(430 * FXT), easing: 'cubic-bezier(.4,.05,.8,.4)', fill: 'both' });
+      if(cardEl && typeof cardEl.animate === 'function'){
+        if(calm){
+          cardEl.animate(CARD_OUT_SOFT, { duration: Math.round(CARD_SOFT_MS * FXT), easing: 'ease-in', fill: 'both' });
+        } else {
+          cardEl.animate([
+            { transform: 'rotateY(360deg) scale(1) translateY(0)', opacity: 1 },
+            { transform: 'rotateY(432deg) scale(.84) translateY(-24px)', opacity: 1, offset: .45 },
+            { transform: 'rotateY(504deg) scale(.14) translateY(-96px)', opacity: 0 }
+          ], { duration: Math.round(430 * FXT), easing: 'cubic-bezier(.4,.05,.8,.4)', fill: 'both' });
+        }
       }
       const fade = typeof wrap.animate === 'function'
         ? wrap.animate([{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }],

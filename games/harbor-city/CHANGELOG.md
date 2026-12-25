@@ -9,6 +9,47 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.36.0] — 2026-12-25
+
+Cards were the one thing on screen that could still arrive and leave without being seen to move. The
+fortune card had a flip **in** — `cardIn`, a 0.62 s CSS animation — and no flip out at all: `finish()` ran
+`overlay.remove()` in the same frame your tap landed, so the card was there and then it was not. The deed
+card had both directions, but not when motion was calm: its entry was a straight assignment
+(`cardEl.style.transform = 'rotateY(360deg)'`) and its exit animated only the wrapper's opacity, so the
+card itself vanished inside a fade.
+
+### One pair of flips, used by both cards
+
+- **`cardIn()` / `cardOut()`** are now the only way a card enters or leaves. The entry is
+  `rotateY(92deg) scale(.46)` → `rotateY(0) scale(1)` over 320 ms × 1.5, the exit is the same rotation
+  carried the other way — `rotateY(-74deg)` at 55%, `rotateY(-92deg) scale(.36)` at the end — over
+  300 ms × 1.5. The card is removed **on the exit animation's `onfinish`**, with a timer as the fallback,
+  so there is no path where the element goes away before it has turned.
+- **The fortune card's CSS animation is gone.** `cardIn` the keyframe is deleted and `.fxCardInner` carries
+  no `animation:` — one direction in CSS and the other in JS is exactly how the missing half happened.
+- **It reads as a card turning, not a squash.** `.fxCard` gains `perspective:900px` and the inner
+  `backface-visibility:hidden`, so the 92° entry is a card swinging into view rather than a horizontal
+  flatten.
+- **Calm motion still moves.** Reduced motion keeps a 150 ms × 1.5 `scale`/`translateY` fade in both
+  directions instead of the 3D turn — shorter and without depth, but never a pop. The `html.calm
+  .fxCard{opacity:1;transform:none}` override that forced cards to appear instantly is deleted, and both
+  cards route through the same soft pair.
+- The deed card keeps its larger 940 ms × 1.5 bank-and-turn entry and its 430 ms × 1.5 spin-away exit; what
+  changed is that both are chosen through `cardIn()`/`cardOut()` and that calm motion no longer bypasses
+  them.
+
+### Bench
+
+`node tools/harness.js cards` (also part of `all`). It opens both cards and fails if a card appears with no
+flip in, if the exit starts while the card is still on screen and the card is gone in that same frame, if
+the exit carries no `rotateY`, if the card never leaves after its exit, or if a calm card appears or leaves
+with no animation at all. Proved by putting the faults back: `finish()` removing the overlay directly prints
+`the fortune card left the screen in the same frame its exit began, so there is no flip out`, and the same
+mutation on the deed card prints it for `the deed card`.
+
+What it cannot say: whether the flip looks right. The stub records keyframes and durations, not a single
+frame of it — the eye on the phone is still the judge.
+
 ## [0.35.0] — 2026-12-25
 
 "0.34.0 fixed the vibration" is not something the phone agreed with, and "it got choppy a few versions

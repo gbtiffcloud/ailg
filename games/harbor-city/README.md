@@ -182,7 +182,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `cards`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -294,7 +294,8 @@ when it is refused, even building and the reserve, the offer naming the deed it 
 sheet and the memory of a decline), the look of the sheet (both token sets carrying the same names, no undefined or
 dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests), the
 haptic cues (each one firing from its own event, at a duration a motor can render, and still firing with
-the animation API and the board's geometry taken away) and the
+the animation API and the board's geometry taken away), the cards (both of them flipping in and out, neither
+leaving the screen before its exit has run, and both still fading rather than popping when motion is calm) and the
 settings gates (motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
 
 ## Releases
