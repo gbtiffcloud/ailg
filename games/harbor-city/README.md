@@ -72,10 +72,11 @@ limits are shown on the panel, and a computer partner judges the offer rather th
   what that colour actually returns — the oranges are worth 1.16 of it and the browns 0.86.
 - What they give up is priced with `blockValue()`. A stray is 1.2× list, but a street that would complete
   **your** colour is priced at what the set is worth to you, 2.6× — and then again by the owner's own
-  patience. Ava will sell you the last street of a colour for about 2.9× list; Eli will not sell it at all.
-- Nobody trades without moving their own position forward: `gainsColour()` refuses any swap that does not
-  leave the trader holding more of at least one colour, which is what stops two computers shuffling the same
-  two deeds back and forth forever.
+  patience. Ava will let you finish a colour for about 2.9× list; Cass charges about 4× and Eli about 4.2×.
+- When they come to you with an offer they price your deed with `tradeValue()` — a blocking tile at 1.2×
+  list plus 12% — and the deal is executed without asking the other computer to agree, because the offer was
+  built to clear that test in the first place. A deal **you** propose is judged by `tradeAcceptable()`, which
+  is the strict one above.
 - In a game of three or more, computers look for deals at the start of their turn: a spare deed first, then
   cash out of a clear surplus, then a straight piece-for-piece swap. They want a street that finishes a
   colour, or one that takes a colour from one held to two, never out of a group with buildings, and never
@@ -91,16 +92,16 @@ Pick your seats on the setup sheet, or tap **Watch 6** and let them argue among 
 
 | | Intention | How they play | How to beat them |
 |---|---|---|---|
-| **Ava**, the Broker | Win it with a contract | Trades most, sells a set-piece cheapest, banks the deepest reserve, stops at three houses and waits | Build past her three houses before she buys her second colour |
+| **Ava**, the Broker | Win it with a contract | Trades most, sells you a set-piece cheapest, builds on a 140 reserve, tops out at three houses until she is rich | Get to hotels before she buys her second colour |
 | **Bo**, the Landlord | Own bricks, not paper | Buys nearly everything, builds the same turn he can, holds almost no cash, and will not sweeten a deal | One big rent before his houses start paying — he cannot absorb it |
 | **Cass**, the Shark | Count the landings | Wants the oranges, buys the street that would finish your colour, and charges you double the going rate for a set | Refuse to engage; she ends up with an unfinished board and no cash |
 | **Dev**, the Speculator | Cash is king | Mortgages as leverage, bids to 95% of his cash, buys strays to trade, bails out of Detention at $60 | Catch him leveraged — he has the narrowest margin on the table |
-| **Eli**, the Grudge | Nobody gets a set | Never pays bail, never spends his card, outbids you on the one street you need, and wants four times what anyone else does | Outlast him. He earns least of the six and wins only by attrition |
+| **Eli**, the Grudge | Nobody gets a set | Buys the street that would finish your colour, sits in Detention when the board is lethal, and wants more for a set-piece than anyone else | Outlast him — he is the slowest starter and the most patient |
 | **Fay**, the Harbourmaster | Rent no mortgage can take away | Values the four transit lines at more than double, sits on a $300 reserve, builds late and deep | Take a line off her early, or make the board expensive before her reserve matters |
 
 Their differences are measured, not asserted. `node tools/harness.js personas` seats all six, asks each
 one the price of the identical deed, and fails if they give the same answer — Ava quotes $160 for a street
-Eli will not part with under $490 — then plays six seeded six-handed games and checks that colour groups
+Eli will not part with under $255 — then plays six seeded six-handed games and checks that colour groups
 form, players go bankrupt and somebody builds.
 
 ## Settings
