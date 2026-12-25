@@ -13,7 +13,9 @@ harbour ring, transport lines and utilities, colour groups, houses and hotels, m
 trading, two card decks, detention, and bankruptcy. Property names, places and art are original
 to Harbor City.
 
-- Turn-based play with animated token movement around the ring.
+- Turn-based play with animated token movement around the ring. The six playing pieces are drawn
+  inline-SVG silhouettes in the board's own ink and brass — a car, freighter, top hat, dog, boot and
+  thread spool — so they match the look in both themes and render the same on every platform.
 - Landing on an unowned deed flips that property's card into the screen — symbol, colour group, price
   and the whole rent ladder on the front — with Buy and Skip on the card itself. Skip it and the deed
   goes to auction at once (see [Auctions](#auctions)).
@@ -116,8 +118,9 @@ file and follows both palettes.
 Type is sized for a phone held at arm's length rather than for a desktop: sheet body copy is `15px`, the
 smallest label anywhere in the chrome is `11px`, and the deed card's rent ladder is `11.5px` stacked and
 `13px` full screen. Board names are the exception — forty tiles on a phone leave about 26px of width — so
-`fitTileLabels()` measures each name against its own tile and shrinks it to fit, from a `8.3px` cap down
-to whatever the narrowest tiles allow. Raise that cap, not a per-tile size, if the board reads too small.
+`fitTileLabels()` measures each name against its own tile and shrinks it to fit, from a `9.6px` cap
+(`8.4px` on tiles that also carry an icon) down to whatever the narrowest tiles allow. Raise those caps,
+not a per-tile size, if the board reads too small.
 
 ## Saves
 
