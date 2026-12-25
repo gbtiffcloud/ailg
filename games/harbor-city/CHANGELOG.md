@@ -9,6 +9,71 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.40.0] — 2026-12-25
+
+**Not published.** This release makes the six *negotiate* instead of dictating deals, and it measures
+**weaker** than 0.39.0. It is on a branch for review, not on the served build. The evidence is below.
+
+### The defect it fixes
+
+0.39.0 restored trading, but only the proposer ever spoke. `aiTryTrade` handed a CPU-to-CPU deal straight to
+`executeTrade`, skipping the partner's own `tradeAcceptable` check entirely: the receiving seat could not
+refuse, could not ask for more, and had no say in the price. A spectator watched offers that were always
+accepted. That is not two players dealing; it is one player moving deeds.
+
+### What 0.40.0 changes
+
+- **The partner prices the deal.** `partnerAsk()` computes what an owner needs for its deeds, at its own
+  `blockValue` and `acceptMargin`. `aiTradeIdeas` builds offers at that price, so a deal exists only when a
+  real spread does.
+- **The partner can refuse, and name a price.** `counterDeal()` returns the same deal with the gap closed. The
+  proposer takes it only if `proposerPays()` still clears its own edge; otherwise it walks away.
+- **Proposers open low.** `OPEN_LOW` (0.72) starts the offer under the ask, so most deals show a haggle in the
+  log instead of appearing fully formed.
+- **The human gets a second offer.** Decline a CPU's offer and it comes back with more cash if it can afford
+  to, then stops.
+- **Set-for-set swaps are legal.** The guard that forbade ever handing over a set-completer is gone, priced by
+  `setPayoff()` — the rent a completed set earns at three houses over `SET_HORIZON` turns — with `SWAP_TAX`
+  charged when the rival's set would out-earn the one you complete.
+- Fixed in passing: `acceptMargin`, `tradeAcceptable`, `spareDeeds` and `tradeableDeed` were each declared
+  twice, and a completed CPU-to-CPU trade logged its deeds twice.
+
+### What it measures
+
+Six-seat watch games, six seeded games, the same seeds 0.39.0 reports:
+
+| | 0.39.0 | 0.40.0 |
+|---|---|---|
+| trades per game | 4.5 | 2.5 |
+| colour groups completed | 32 | 23 |
+| offers countered per game | 0 | 1.6 |
+| offers refused outright per game | 0 | 0.2 |
+| bankruptcies over six games | 18 | 17 |
+| peak houses | 5 | 5 |
+
+The mixed probe — four seats, two on the new brain against two on the frozen 0.39.0 brain, 24 seeded games,
+seats alternating, against a matched all-old mirror of 0.815 that cancels the seat-pair bias:
+
+| | value |
+|---|---|
+| net worth, new side vs old side | **0.638 raw, 0.78 bias-corrected** |
+| mean finishing rank | 2.73 new vs 2.27 old (mirror bias 0.20, so 0.03 against) |
+
+### Why it is weaker, and why that is the interesting part
+
+A dictated deal let the proposer set the price alone. Consent does not: the proposer pays what the owner asks,
+so the surplus 0.39.0 quietly confiscated is now split. In a mixed table the dictating brain extracts from the
+consenting one, which is what the probe shows. In an all-0.40.0 table nobody can dictate — but the mixed
+number is the only honest head-to-head number available, and it is not in 0.40.0's favour.
+
+Two further costs: honest prices sit far above the old 1.34× list, so fewer sets complete by trade (23 against
+32), and `setPayoff` at 45 turns also raises `propValue`, which makes the six bid harder at auction for a
+set-completing deed.
+
+**Recommendation: keep 0.39.0 live.** Ship 0.40.0 only if watching six opponents refuse a bad offer is worth
+more than the ~20% of net worth the dictated version wins on a mixed table. Nothing here is unmeasured; the
+question is which of the two a spectator should see.
+
 ## [0.39.0] — 2026-12-25
 
 0.38.0 gave Harbor City six opponents and then never measured whether they were any **good**. They were not.

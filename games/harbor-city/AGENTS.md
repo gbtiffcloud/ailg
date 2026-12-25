@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.39.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.40.0**, on a branch only — **0.39.0** is what is served (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -601,6 +601,32 @@ without one gets a key from the seat on the way in, which is why 0.38.0 is a MIN
 - **All-computer games** are supported end to end: nothing sets a human `pending`, `aiPace()` shortens every
   computer pause (`SETTINGS.watch()`, `hc.watch`), and `allCpu` is set in `startGame`/`resumeSnapshot`.
 
+### Consent, not dictation — measured, and it costs ~20% (0.40.0)
+
+Until 0.40.0 a CPU-to-CPU deal never consulted the receiving seat: `aiTryTrade` called
+`executeTrade(p, partner, deal, true)` and the partner had no vote on price or terms. Offers were always
+accepted, which reads as one player moving deeds rather than two players dealing.
+
+0.40.0 gives the partner the vote: `partnerAsk()` is the owner's price, `counterDeal()` names the gap,
+`proposerPays()` decides whether the proposer still wants it, and `OPEN_LOW` starts offers under the ask so
+the haggle is visible. Set-for-set swaps became legal, priced by `setPayoff()` (rent at three houses over
+`SET_HORIZON` turns) with `SWAP_TAX` charged only when the rival's set would out-earn yours.
+
+It is weaker, and the probe says so plainly. Mixed four-seat bench, 24 seeded games, seats alternating,
+matched all-old mirror (0.815) to cancel seat-pair bias:
+
+| | new brain vs frozen 0.39.0 brain |
+|---|---|
+| net worth | 0.638 raw, **0.78 bias-corrected** |
+| mean finishing rank | 2.73 vs 2.27 (mirror bias 0.20 → 0.03 against) |
+| trades per game | 2.5 (0.39.0: 4.5) |
+| offers countered per game | 1.6 (0.39.0: 0) |
+
+The mechanism is worth remembering: a dictating brain *extracts* from a consenting one, so a mixed table
+punishes consent even when every individual deal is individually rational for both sides. That is the same
+trap as pointing offers at `blockValue` (§5) — a locally profitable exploit that looks like strength in a
+head-to-head probe. Do not read 0.39.0's mixed-table win as better Monopoly; read it as an uncountered
+extraction, and decide deliberately whether a spectator should see dictation or negotiation.
 ### Where the strength actually is, measured
 
 Two benches, 2026-12-25, both 200 games, both against a frozen 0.37.0 control that scores **0.997×** against
