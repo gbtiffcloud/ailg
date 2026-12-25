@@ -92,7 +92,7 @@ function mkEl(tag) {
     set(v) { _html = String(v); if (_html === '') el.children.length = 0; domWrite('html'); }
   });
   Object.defineProperty(el, 'textContent', {
-    get() { return _text; },
+    get() { return _text || (_html ? _html.replace(/<[^>]*>/g, '') : ''); },
     set(v) { const next = v == null ? '' : String(v); if (next !== _text) { _text = next; domWrite(); } }
   });
   Object.defineProperty(el, 'className', {
