@@ -147,6 +147,7 @@ globalThis.document = {
     return mkEl(t);
   },
   addEventListener: on('document'),
+  documentElement: mkEl('html'),
   body: mkEl('body')
 };
 const AUTOMATION = ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime'];
@@ -417,6 +418,36 @@ fxJailLand = function(){
   },
   auctionAnswer: v => resolveAction(v),
   flushAutoSave,
+  HAPTICS,
+  diagText,
+  hapticsCues: () => HAPTICS.cues(),
+  fxLand, fxHop, fxDice, fxJailLand, fxSale, fxBankrupt, fxGoBonus, fxDeedOffer, fxCard,
+  breakFx(on){
+    if (on) {
+      if (globalThis.__fxBreak) return;
+      globalThis.__fxBreak = document.createElement;
+      document.createElement = function (tag) {
+        const el = globalThis.__fxBreak(tag);
+        if (el) el.animate = null;
+        return el;
+      };
+    } else if (globalThis.__fxBreak) {
+      document.createElement = globalThis.__fxBreak;
+      globalThis.__fxBreak = null;
+    }
+  },
+  zeroRects(on){
+    tileEls.forEach(r => {
+      if (!r || !r.el) return;
+      if (on) {
+        if (!r.el.__rect) r.el.__rect = r.el.getBoundingClientRect;
+        r.el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 });
+      } else if (r.el.__rect) {
+        r.el.getBoundingClientRect = r.el.__rect;
+        r.el.__rect = null;
+      }
+    });
+  },
   fireEvent(target, type, extra){
     const fns = (globalThis.__ev[target] || {})[type] || [];
     fns.forEach(fn => fn(Object.assign({type}, extra || {})));
@@ -671,6 +702,329 @@ async function slotsTest() {
   return 'save/load/delete round-trip, metadata correct, autosave follows every turn and every close over one slot, finished saves refused';
 }
 
+const PAINT_ELEMENTS = {
+  '.tile': 40, '.tile>.ico': 40, '.tile>.bar:after': 22,
+  '.tile.corner>.cico': 4, '#board': 1, '#boardwrap': 1, '#dice': 1
+};
+const PAINT_BUDGET = 600;
+const PAINT_LIGHT_SHARE = .55;
+
+function splitLayers(value) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of String(value)) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.filter(s => s.trim());
+}
+
+function cssRule(css, selector) {
+  const at = css.indexOf('\n' + selector + '{');
+  if (at < 0) return null;
+  const start = at + selector.length + 2;
+  const end = css.indexOf('}', start);
+  return end < 0 ? null : css.slice(start, end);
+}
+
+function declMap(body) {
+  const map = {};
+  if (!body) return map;
+  splitLayers(body.replace(/\n/g, ' ')).forEach(() => {});
+  let depth = 0, cur = '';
+  const parts = [];
+  for (const ch of body) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ';' && depth === 0) { parts.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  parts.forEach(part => {
+    const i = part.indexOf(':');
+    if (i < 0) return;
+    map[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  });
+  return map;
+}
+
+function paintOps(decl) {
+  const grads = (decl.match(/gradient\(/g) || []).length;
+  const filters = /\bfilter:(?!none)/.test(decl) ? 1 : 0;
+  const blur = /backdrop-filter:(?!none)/.test(decl) ? 3 : 0;
+  let shadows = 0;
+  const shadow = /box-shadow:([^;}]*)/.exec(decl);
+  if (shadow) shadows = splitLayers(shadow[1]).length;
+  const repaint = /transition:[^;}]*background/.test(decl) || /transition:[^;}]*box-shadow/.test(decl) ? 2 : 0;
+  return grads + filters + blur + shadows + repaint;
+}
+
+function paintWeight(css, light) {
+  const scop = light ? 'html[data-quality="light"] ' : '';
+  let total = 0;
+  const rows = [];
+  Object.keys(PAINT_ELEMENTS).forEach(sel => {
+    const base = declMap(cssRule(css, sel));
+    const over = light ? declMap(cssRule(css, scop + sel)) : {};
+    const props = new Set([...Object.keys(base), ...Object.keys(over)]);
+    let ops = 0;
+    props.forEach(prop => {
+      if (!/^background|box-shadow|^filter$|backdrop-filter|transition/.test(prop)) return;
+      const value = over[prop] != null ? over[prop] : base[prop];
+      ops += paintOps(prop + ':' + value);
+    });
+    const counted = ops * PAINT_ELEMENTS[sel];
+    total += counted;
+    rows.push(sel + ' x' + PAINT_ELEMENTS[sel] + ' x' + ops + ' = ' + counted);
+  });
+  return { total, rows };
+}
+
+async function paintTest() {
+  const css = (html.match(/<style>([\s\S]*?)<\/style>/) || [, ''])[1];
+  const full = paintWeight(css, false);
+  const light = paintWeight(css, true);
+  if (!cssRule(css, 'html[data-quality="light"] .tile')) {
+    failures.push('paint: there is no html[data-quality="light"] block to fall back on');
+  }
+  if (!cssRule(css, 'html[data-quality="light"] .tile>.bar:after')) {
+    failures.push('paint: light artwork still paints the cloth weave on every colour bar');
+  }
+  if (!/html\[data-quality="light"\] #dice\{[^}]*backdrop-filter:none/.test(css)) {
+    failures.push('paint: light artwork still blurs the backdrop behind the dice tray');
+  }
+  if (!/html\[data-quality="light"\] \.tile\{[^}]*transition:color/.test(css)) {
+    failures.push('paint: light artwork still transitions the tile background and shadow, which repaints the gradients every frame');
+  }
+  if (full.total > PAINT_BUDGET) {
+    failures.push('paint: the board carries ' + full.total + ' paint layers, over the ' + PAINT_BUDGET + ' budget');
+  }
+  if (light.total > Math.round(full.total * PAINT_LIGHT_SHARE)) {
+    failures.push('paint: light artwork is only ' + Math.round(100 - (light.total / full.total) * 100) +
+      '% cheaper than full, needs ' + Math.round((1 - PAINT_LIGHT_SHARE) * 100) + '%');
+  }
+  console.log('paint: board            layers');
+  full.rows.forEach((row, i) => console.log('paint:   ' + row.padEnd(34) + ' | light ' + light.rows[i].split(' = ')[1]));
+  return 'full ' + full.total + ' paint layers, light ' + light.total + ' (' +
+    Math.round(100 - (light.total / full.total) * 100) + '% cheaper), budget ' + PAINT_BUDGET;
+}
+
+const tick = () => new Promise(r => setImmediate(r));
+const cardSlideClass = /fxCard|fxDeed/;
+
+function cardElements() {
+  return document.body.children.filter(c => c && cardSlideClass.test(String(c.className || '')));
+}
+
+function animLogSince(mark) {
+  return (globalThis.__animLog || []).slice(mark);
+}
+
+function flips(entries) {
+  return entries.filter(en => (en.keyframes || []).some(k => /rotateY/.test(String(k.transform || ''))));
+}
+
+function softMoves(entries) {
+  return entries.filter(en => (en.keyframes || []).some(k => /scale/.test(String(k.transform || ''))));
+}
+
+async function cardsTest() {
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  const st = h.getState();
+  if (!st) { failures.push('cards: no game to show a card in'); return null; }
+  st.players.forEach(p => { p.cash = 9000; });
+  const probe = st.players[0];
+
+  globalThis.__animLog = [];
+  const fortune = h.fxCard('f', { text: 'Bank error in your favour.' }, 5);
+  if (!cardElements().length) failures.push('cards: the fortune card never reached the screen');
+  if (!flips(animLogSince(0)).length) failures.push('cards: the fortune card appeared with no flip in');
+  const markIn = (globalThis.__animLog || []).length;
+  const openBefore = cardElements().length;
+  await tick();
+  if (cardElements().length !== openBefore) {
+    failures.push('cards: the fortune card left the screen in the same frame its exit began, so there is no flip out');
+  }
+  if (!flips(animLogSince(markIn)).length) failures.push('cards: the fortune card left with no flip out');
+  for (let i = 0; i < 8; i++) await tick();
+  if (cardElements().length) failures.push('cards: the fortune card never left the screen after its exit');
+  await fortune;
+
+  globalThis.__animLog = [];
+  const deed = h.fxDeedOffer(probe, 5);
+  if (!deed) failures.push('cards: the deed offer card never opened');
+  else {
+    if (!cardElements().length) failures.push('cards: the deed offer card never reached the screen');
+    if (!flips(animLogSince(0)).length) failures.push('cards: the deed card appeared with no flip in');
+    const markOut = (globalThis.__animLog || []).length;
+    const deedOpen = cardElements().length;
+    deed.close();
+    if (cardElements().length !== deedOpen) {
+      failures.push('cards: the deed card left the screen in the same frame its exit began, so there is no flip out');
+    }
+    if (!flips(animLogSince(markOut)).length) failures.push('cards: the deed card left with no flip out');
+    for (let i = 0; i < 8; i++) await tick();
+    if (cardElements().length) failures.push('cards: the deed card never left the screen after its exit');
+  }
+
+  const motion = h.SETTINGS.cycleMotion();
+  if (motion !== 'calm') failures.push('cards: calm motion could not be switched on');
+  globalThis.__animLog = [];
+  const calmCard = h.fxCard('c', { text: 'Calm card' }, 5);
+  const calmIn = animLogSince(0);
+  if (!cardElements().length) failures.push('cards: the calm card never reached the screen');
+  if (!calmIn.length) failures.push('cards: a calm card appeared with no animation at all');
+  if (flips(calmIn).length) failures.push('cards: calm motion still spins the card through a 90 degree flip');
+  if (!softMoves(calmIn).length) failures.push('cards: a calm card appeared with no fade or scale to speak of');
+  const calmMark = (globalThis.__animLog || []).length;
+  const calmOpen = cardElements().length;
+  await tick();
+  if (cardElements().length !== calmOpen) failures.push('cards: a calm card left the screen in the same frame its exit began');
+  if (!animLogSince(calmMark).length) failures.push('cards: a calm card started its exit with no animation');
+  for (let i = 0; i < 8; i++) await tick();
+  if (cardElements().length) failures.push('cards: a calm card never left the screen');
+  await calmCard;
+  h.SETTINGS.cycleMotion();
+
+  return 'fortune and deed cards flip in and out, neither leaves before its exit runs, and calm motion still fades a card instead of popping it';
+}
+
+async function hapticsTest() {
+  const H = h.HAPTICS;
+  if (!H) { failures.push('haptics: HAPTICS missing'); return null; }
+  const probe = { id: 0, pos: 5, name: 'Probe', cash: 1500, human: false, piece: '🚗' };
+  const played = () => h.vibes().slice();
+
+  ['play','cancel','toggle','on','label','available','cues','report'].forEach(k => {
+    if (typeof H[k] !== 'function') failures.push('haptics: ' + k + '() is missing');
+  });
+  if (!H.available()) failures.push('haptics: the stub has navigator.vibrate, so available() must be true');
+  if (H.label() !== 'on') failures.push('haptics: the menu should read on by default, got ' + H.label());
+
+  const cues = H.cues();
+  const names = Object.keys(cues);
+  ['toggle','step','land','deed','dice','go','sale','jail','bankrupt'].forEach(n => {
+    if (!cues[n]) failures.push('haptics: no cue named ' + n);
+  });
+  if (!(H.MIN_PULSE > 0)) failures.push('haptics: MIN_PULSE is not exposed as a positive number');
+
+  const signatures = {};
+  names.forEach(n => {
+    const pattern = cues[n];
+    if (!Array.isArray(pattern) || !pattern.length) { failures.push('haptics: cue ' + n + ' has no pattern'); return; }
+    pattern.forEach(ms => {
+      if (ms < 0) failures.push('haptics: cue ' + n + ' has a negative pulse');
+      else if (ms > 0 && ms < H.MIN_PULSE) {
+        failures.push('haptics: cue ' + n + ' asks for ' + ms + 'ms, under the ' + H.MIN_PULSE + 'ms floor a motor renders');
+      }
+    });
+    const sig = JSON.stringify(pattern);
+    if (signatures[sig]) failures.push('haptics: ' + n + ' and ' + signatures[sig] + ' share the pattern ' + sig);
+    else signatures[sig] = n;
+  });
+
+  const fired = [];
+  names.forEach(n => {
+    const before = h.vibes().length;
+    const ok = H.play(n);
+    if (!ok) failures.push('haptics: play("' + n + '") reported failure where a vibrator exists');
+    const got = h.vibes().slice(before);
+    if (got.length !== 1) failures.push('haptics: cue ' + n + ' made ' + got.length + ' vibrations, expected 1');
+    else {
+      fired.push(n);
+      if (JSON.stringify(got[0]) !== JSON.stringify(cues[n])) {
+        failures.push('haptics: cue ' + n + ' sent ' + JSON.stringify(got[0]) + ' instead of ' + JSON.stringify(cues[n]));
+      }
+    }
+  });
+
+  const heldAt = h.vibes().length;
+  H.play('step');
+  const afterFirst = h.vibes().length;
+  if (afterFirst === heldAt) failures.push('haptics: a fresh step did not vibrate');
+  H.play('step');
+  if (h.vibes().length !== afterFirst) failures.push('haptics: a step repeated inside 30ms fired again, which the platform drops anyway');
+  await new Promise(r => realSetTimeout(r, 45));
+  H.play('step');
+  if (h.vibes().length === afterFirst) failures.push('haptics: a step after the gap never fired');
+
+  const beforeUnknown = h.vibes().length;
+  if (H.play('nonsense') !== false) failures.push('haptics: an unknown cue reported success');
+  if (h.vibes().length !== beforeUnknown) failures.push('haptics: an unknown cue vibrated');
+
+  [['land', () => h.fxLand(5)], ['step', () => h.fxHop(probe)], ['go', () => h.fxGoBonus(probe)],
+    ['sale', () => h.fxSale(1)], ['bankrupt', () => h.fxBankrupt(probe)]].forEach(pair => {
+    const before = h.vibes().length;
+    try { pair[1](); } catch (e) {}
+    const got = h.vibes().slice(before);
+    if (got.length !== 1) failures.push('haptics: the ' + pair[0] + ' event made ' + got.length + ' vibrations');
+  });
+
+  h.breakFx(true);
+  h.zeroRects(true);
+  const beforeDice = h.vibes().length;
+  let diceRan = true;
+  try { diceRan = h.fxDice() !== null; } catch (e) { diceRan = true; }
+  const diceVibes = h.vibes().slice(beforeDice);
+  h.breakFx(false);
+  h.zeroRects(false);
+  if (diceRan) failures.push('haptics: the fault switch left the dice effect alive, so the check proves nothing');
+  if (!diceVibes.length) failures.push('haptics: the dice cue died when the animation API was taken away');
+  else if (JSON.stringify(diceVibes[0]) !== JSON.stringify(cues.dice)) failures.push('haptics: the dice cue did not send the dice pattern');
+
+  h.zeroRects(true);
+  const beforeJail = h.vibes().length;
+  h.fxJailLand();
+  h.zeroRects(false);
+  if (h.vibes().length <= beforeJail) failures.push('haptics: the jail cue died when the board had no geometry');
+
+  h.breakFx(true);
+  const beforeDeed = h.vibes().length;
+  let deedCard = null;
+  try { deedCard = h.fxDeedOffer(probe, 5); } catch (e) { deedCard = null; }
+  h.breakFx(false);
+  if (deedCard !== null) failures.push('haptics: the fault switch left the deed offer alive, so the check proves nothing');
+  if (h.vibes().length <= beforeDeed) failures.push('haptics: the deed cue died when the animation API was taken away');
+
+  const realVibrate = navigator.vibrate;
+  delete navigator.vibrate;
+  if (H.available()) failures.push('haptics: available() is true with no vibrate API');
+  if (H.label() !== 'not on this device') failures.push('haptics: the menu should say not on this device, got ' + H.label());
+  const beforeMissing = h.vibes().length;
+  if (H.play('dice') !== false) failures.push('haptics: play() claimed success with no vibrator');
+  if (h.vibes().length !== beforeMissing) failures.push('haptics: something vibrated with no vibrator');
+  const report = H.report();
+  if (report.supported) failures.push('haptics: the report says supported with no vibrator');
+  if (!report.lastError) failures.push('haptics: the report gives no reason when the device cannot vibrate');
+  navigator.vibrate = realVibrate;
+  if (!H.available()) failures.push('haptics: available() stayed false after the API came back');
+
+  if (H.toggle() !== false) failures.push('haptics: toggle did not switch off');
+  const offAt = h.vibes().length;
+  if (H.play('dice') !== false) failures.push('haptics: play() returned true while off');
+  if (h.vibes().length !== offAt) failures.push('haptics: it vibrated while off');
+  try { if (localStorage.getItem('hc.haptics') !== 'off') failures.push('haptics: the off state is not stored'); } catch(e){}
+  const onAt = h.vibes().length;
+  if (H.toggle() !== true) failures.push('haptics: toggle did not switch back on');
+  if (h.vibes().length <= onAt) failures.push('haptics: switching on gave no confirmation buzz');
+  try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('haptics: the on state is not stored'); } catch(e){}
+
+  H.play('jail');
+  const beforeStop = h.vibes().length;
+  H.cancel();
+  const last = played()[played().length - 1];
+  if (h.vibes().length === beforeStop) failures.push('haptics: cancel() did not stop the running pattern');
+  else if (last !== 0) failures.push('haptics: stopping should send vibrate(0), got ' + JSON.stringify(last));
+
+  return names.length + ' cues (' + fired.join(', ') + '), ' + H.MIN_PULSE + 'ms floor, ' + 30 +
+    'ms same-cue gap, off silences and persists, no vibrator reported honestly, and every cue survives ' +
+    'a missing animation API and a board with no geometry';
+}
+
 async function settingsTest() {
   const S = h.SETTINGS;
   if (!S) { failures.push('settings: SETTINGS missing'); return null; }
@@ -712,14 +1066,29 @@ async function settingsTest() {
   if (S.cycleMotion() !== 'full') failures.push('settings: cycleMotion did not return to full');
 
   const vibesBefore = h.vibes().length;
-  S.buzz(12);
+  h.HAPTICS.play('toggle');
   if (h.vibes().length <= vibesBefore) failures.push('settings: haptics did not vibrate');
   if (S.toggleHaptics() !== false) failures.push('settings: toggleHaptics did not switch off');
   const afterOff = h.vibes().length;
-  S.buzz(40);
+  h.HAPTICS.play('step');
   if (h.vibes().length !== afterOff) failures.push('settings: haptics still vibrating when off');
   S.toggleHaptics();
   try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('settings: haptics not persisted'); } catch(e){}
+  if (S.hapticsLabel() !== 'on') failures.push('settings: the menu should read haptics on, got ' + S.hapticsLabel());
+
+  const root = document.documentElement;
+  if (S.quality() !== 'full') failures.push('settings: artwork should default to full, got ' + S.quality());
+  if (root && root.dataset && root.dataset.quality !== 'full') failures.push('settings: the artwork attribute is not on the document');
+  if (S.cycleQuality() !== 'light') failures.push('settings: cycleQuality did not switch to light');
+  if (root && root.dataset && root.dataset.quality !== 'light') failures.push('settings: the light artwork attribute is not on the document');
+  try { if (localStorage.getItem('hc.quality') !== 'light') failures.push('settings: artwork not persisted'); } catch(e){}
+  if (S.cycleQuality() !== 'full') failures.push('settings: cycleQuality did not switch back to full');
+  if (!root || !root.dataset || root.dataset.quality !== 'full') failures.push('settings: the artwork attribute did not go back to full');
+
+  const diag = h.diagText();
+  if (!diag || String(diag).indexOf(h.HC_VERSION) < 0) failures.push('settings: the diagnostics line does not name the version');
+  if (String(diag).indexOf('vibrator') < 0) failures.push('settings: the diagnostics line does not report the vibrator');
+  if (String(diag).indexOf('haptics') < 0) failures.push('settings: the diagnostics line does not report the haptics state');
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (typeof S.theme !== 'function') { failures.push('settings: SETTINGS.theme missing'); board.animate = realAnimate; return null; }
@@ -2333,6 +2702,18 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'look') {
     const out = await lookTest();
     if (out) console.log('look: ' + out);
+  }
+  if (mode === 'all' || mode === 'paint') {
+    const out = await paintTest();
+    if (out) console.log('paint: ' + out);
+  }
+  if (mode === 'all' || mode === 'cards') {
+    const out = await cardsTest();
+    if (out) console.log('cards: ' + out);
+  }
+  if (mode === 'all' || mode === 'haptics') {
+    const out = await hapticsTest();
+    if (out) console.log('haptics: ' + out);
   }
   if (mode === 'all' || mode === 'settings') {
     const out = await settingsTest();

@@ -9,6 +9,157 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.37.0] — 2026-12-25
+
+Cards were the one thing on screen that could still arrive and leave without being seen to move. The
+fortune card had a flip **in** — `cardIn`, a 0.62 s CSS animation — and no flip out at all: `finish()` ran
+`overlay.remove()` in the same frame your tap landed, so the card was there and then it was not. The deed
+card had both directions, but not when motion was calm: its entry was a straight assignment
+(`cardEl.style.transform = 'rotateY(360deg)'`) and its exit animated only the wrapper's opacity, so the
+card itself vanished inside a fade.
+
+### One pair of flips, used by both cards
+
+- **`cardIn()` / `cardOut()`** are now the only way a card enters or leaves. The entry is
+  `rotateY(92deg) scale(.46)` → `rotateY(0) scale(1)` over 320 ms × 1.5, the exit is the same rotation
+  carried the other way — `rotateY(-74deg)` at 55%, `rotateY(-92deg) scale(.36)` at the end — over
+  300 ms × 1.5. The card is removed **on the exit animation's `onfinish`**, with a timer as the fallback,
+  so there is no path where the element goes away before it has turned.
+- **The fortune card's CSS animation is gone.** `cardIn` the keyframe is deleted and `.fxCardInner` carries
+  no `animation:` — one direction in CSS and the other in JS is exactly how the missing half happened.
+- **It reads as a card turning, not a squash.** `.fxCard` gains `perspective:900px` and the inner
+  `backface-visibility:hidden`, so the 92° entry is a card swinging into view rather than a horizontal
+  flatten.
+- **Calm motion still moves.** Reduced motion keeps a 150 ms × 1.5 `scale`/`translateY` fade in both
+  directions instead of the 3D turn — shorter and without depth, but never a pop. The `html.calm
+  .fxCard{opacity:1;transform:none}` override that forced cards to appear instantly is deleted, and both
+  cards route through the same soft pair.
+- The deed card keeps its larger 940 ms × 1.5 bank-and-turn entry and its 430 ms × 1.5 spin-away exit; what
+  changed is that both are chosen through `cardIn()`/`cardOut()` and that calm motion no longer bypasses
+  them.
+
+### Bench
+
+`node tools/harness.js cards` (also part of `all`). It opens both cards and fails if a card appears with no
+flip in, if the exit starts while the card is still on screen and the card is gone in that same frame, if
+the exit carries no `rotateY`, if the card never leaves after its exit, or if a calm card appears or leaves
+with no animation at all. Proved by putting the faults back: `finish()` removing the overlay directly prints
+`the fortune card left the screen in the same frame its exit began, so there is no flip out`, and the same
+mutation on the deed card prints it for `the deed card`.
+
+What it cannot say: whether the flip looks right. The stub records keyframes and durations, not a single
+frame of it — the eye on the phone is still the judge.
+
+## [0.36.0] — 2026-12-25
+
+"0.35.0 fixed the vibration" is not something the phone agreed with, and "it got choppy a few versions
+ago" needed a number before it needed a theory. Both came back to the same mistake: **the things that
+matter on a phone were the ones nothing measured.**
+
+### The lag is paint, not JavaScript
+
+A probe drove the same seeded turn — start, seven steps, a landing, the purchase sheet answered — through
+each release, counting what the page asks the browser to do:
+
+| Release | Animations | Audio nodes | DOM writes | Renders |
+|---|---|---|---|---|
+| 0.29.0 | 0 | 246 | 214 | 26 |
+| 0.30.2 | 115 | 246 | 214 | 26 |
+| 0.31.0 | 115 | 246 | 214 | 26 |
+| 0.32.0 | 115 | 246 | 214 | 26 |
+| 0.33.0 | 115 | 246 | 214 | 26 |
+
+Identical since 0.30.2. The work per turn did not grow, so the stutter is not in the script: it is in what
+those turns **paint**. And that did grow, per tile, in 0.32.0: the ruled-paper hairline is a fourth
+background layer on all forty squares, the brass keyline a fifth inset shadow on all forty, and each square
+still carries a `transition:background,box-shadow` that repaints that whole stack whenever a class changes —
+which a token step does twice a hop.
+
+### A bench for paint
+
+`node tools/harness.js paint` counts the paint operators in the rules that cover the board — gradient
+layers, shadow layers, filters, backdrop blurs and background transitions — and multiplies each by how many
+elements wear it: 40 tiles, 22 colour bars, 4 corners, the board, its frame, the dice tray. It is a
+*relative* instrument, not milliseconds, and it is honest about that.
+
+| Rule | Elements | Full | Light |
+|---|---|---|---|
+| `.tile` | 40 | 400 | 160 |
+| `.tile>.ico` | 40 | 40 | 0 |
+| `.tile>.bar:after` | 22 | 44 | 0 |
+| `.tile.corner>.cico` | 4 | 40 | 16 |
+| `#board` | 1 | 13 | 3 |
+| `#boardwrap` | 1 | 2 | 0 |
+| `#dice` | 1 | 11 | 3 |
+| **Total** | | **550** | **182** |
+
+The suite freezes the full board at **600 layers** so the next artwork pass cannot quietly double it, and
+requires light to be at least 45% cheaper.
+
+### `Artwork: full / light`
+
+The switch is under **Menu**, next to **Look**, and stored in `hc.quality`. Full is the default and is
+byte-for-byte the artwork 0.33.0 shipped — this release takes no decision about how the board should look.
+Light drops the cheapest-reading, most-repainted layers: the embossed drop-shadow on all forty icons, the
+cloth weave on the colour bars, the brass rings around the frame, the blur behind the dice tray, the conic
+sheen in the corners, and the background/shadow transition on the tiles. It is 67% of the paint for the
+same board, and it is the one-tap way to find out whether paint is your stutter: if light is smooth on your
+phone, this bench is the reason and the default is a decision for the owner, not for me.
+
+### Diagnostics, because a vibration cannot be seen in this sandbox
+
+**Menu → Test vibration** asks for the longest pattern and then reports what happened; **Menu → About** now
+prints one line: version, whether the browser gives the page a vibrator at all, whether the page is
+top-level or framed, standalone or a tab, the screen ratio, and the haptics state with its played/dropped
+counts and last refusal reason. That line is what turns "no haptics" into a fact — 0.34.0's rewrite cannot
+fix a phone whose browser never exposes the API, and only the phone can say which it is.
+
+## [0.35.0] — 2026-12-25
+
+The haptics were not broken, they were **unreachable**. Every vibration in the game fired from inside an
+effect, after the effect's own guard and after its sound: `fxDice()` returned early when the layer had no
+`Element.animate`, `fxJailLand()` returned early when the board had not laid out, `fxDeedOffer()` returned
+early when the probe would not animate — and the buzz sat below each of those `return`s. So a device that
+declines one animation API, or a board measured before it has a width, silently lost the vibration while
+the code that "owns" haptics was byte-identical. That is why the 0.33.0 note could be true and the phone
+could still be dead: it verified `buzz()`, and `buzz()` was never the problem.
+
+### Named cues, fired before anything visual
+
+- **`HAPTICS` replaces `buzz()`.** One module with a cue per event — `dice`, `step`, `land`, `deed`, `go`,
+  `sale`, `jail`, `bankrupt`, `toggle` — and `play('dice')` is now the *first* statement of `fxDice()`,
+  `fxJailLand()`, `fxDeedOffer()` and the rest, ahead of the geometry probe and the sound. A missing
+  animation API, a zero-width board or a suspended `AudioContext` can no longer swallow a vibration.
+- **No pulse under 12 ms.** The step used to ask for **4 ms**, which is at or below the shortest pulse most
+  phone motors render in one go — requested, accepted, unfelt. `MIN_PULSE = 12` lifts any short segment in
+  any cue to the floor, and the harness fails a cue that asks for less.
+- **The same cue is held back for 30 ms.** A walk fires a step every 195 ms, but a fast replay could ask
+  twice inside one motor cycle and the platform drops the repeat anyway. `MIN_GAP` drops it deliberately
+  and counts it, instead of leaving the outcome to the driver.
+- **The vibration is cancelled when the page is left.** A 220 ms bankruptcy buzz used to run on after
+  `pagehide`; `cancel()` stops it, and the setting's stop is a real `vibrate(0)` rather than a silent
+  settings change.
+
+### The menu tells the truth
+
+- **`Haptics: not on this device`** when `navigator.vibrate` does not exist. iOS has no Vibration API in any
+  browser, so "Haptics: on" was a promise the page could not keep; tapping the row now says so in a toast.
+  On a device that has one, the row reads `on` / `off` as before, and `hc.haptics` still carries the setting.
+- `HAPTICS.report()` exposes `supported`, `enabled`, `plays`, `dropped`, `lastCue` and `lastError`, which is
+  what the harness asserts instead of guessing.
+
+### Bench
+
+`node tools/harness.js haptics` (also part of `all`). It fails on: a cue that asks for a pulse under
+12 ms; two cues sharing a pattern; a cue that fires nothing when called; a cue that still fires with the
+setting off; a step repeated inside the gap (must be held) or one after it (must fire); the on/off state
+not surviving `localStorage`; a missing vibrator reported as `supported`; and — the regression this release
+exists for — **any cue that stops firing when `Element.animate` and the board's geometry are taken away**.
+
+What it cannot say: whether the phone in your hand buzzes. The stub records the pattern handed to
+`navigator.vibrate`; the motor, the OS touch-feedback setting and battery saver are outside the sandbox,
+and on iOS there is nothing to call at all.
+
 ## [0.34.0] — 2026-12-25
 
 Two notes from the device, both acted on: the icons needed far more detail, and they did not fit the
@@ -31,7 +182,6 @@ shading model to be detailed in.
   crossed laces, a dashed toe seam, a deep sole with tread notches and a bright sole edge; the spool
   gets beveled flanges, a deep barrel with bright thread wraps and a trailing thread with a needle
   eye.
-
 ## [0.33.0] — 2026-12-25
 
 0.32.0's line art was honest drawing and bad icon design: at 17px a 1.7px stroke flattens every shape,

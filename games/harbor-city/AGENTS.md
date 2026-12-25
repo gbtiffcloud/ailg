@@ -3,13 +3,13 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.30.2** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.37.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
 
 One self-contained file: `games/harbor-city/index.html` — markup, one `<style>`, one `<script>`, no build
-step, no dependencies, no network, no external assets. Budget 400 KB (currently ~186 KB).
+step, no dependencies, no network, no external assets. Budget 400 KB (currently ~228 KB).
 
 | What | Where |
 |---|---|
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf frame jail look ai settings`).
+offer auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -344,6 +344,63 @@ pickup and arrival, not before; the still beat at Detention must be at least 150
 The choreography is a beat sheet of named constants (`JAIL_PICKUP`, `JAIL_RIDE`, `JAIL_BEAT`, `JAIL_TAIL`,
 `JAIL_ARRIVE`) rather than literals inside `setTimeout`, so the phases cannot drift. Keep it that way: move a
 constant, do not sprinkle a new number.
+
+### The haptics bench (feedback)
+
+`node tools/harness.js haptics` is the only bench for an output no other mode can see, and it exists because
+0.33.0 shipped a changelog claim — "the haptics path is byte-identical" — that was true and useless: `buzz()`,
+`SETTINGS.buzz` and `navigator.vibrate` really had not changed, while every call to them sat **below** an
+effect's early `return`. `fxDice()` bailed on `Element.animate`, `fxJailLand()` on the board's geometry,
+`fxDeedOffer()` on the probe. Cue first, guard second fixes the whole class of bug, and the bench pins it:
+`h.breakFx(true)` strips `animate` from `document.createElement`, `h.zeroRects(true)` zeroes every tile rect,
+and every cue still has to fire.
+
+Rules the suite encodes: a cue is `HAPTICS.play(name)` as the **first** statement of its event, never after the
+sound or the guard; no pulse under `MIN_PULSE = 12` ms (the step's 4 ms was accepted by the platform and
+rendered by nothing); no two cues share a pattern; the same cue inside `MIN_GAP = 30` ms is held back and
+counted in `dropped`; the setting off silences it and persists; `cancel()` sends `vibrate(0)` when the page is
+hidden; and a device without `navigator.vibrate` reports `label() → 'not on this device'` and
+`report().supported === false` instead of pretending.
+
+What it cannot see: the motor, the OS touch-feedback setting, battery saver, and iOS, where the Vibration API
+does not exist at all. A dead phone is still the human's report, and the honest answer is the Menu row, not the
+bench. Proved by putting the faults back: `HAPTICS.play('dice')` under `if(!layer) return null` prints `the dice
+cue died when the animation API was taken away`; `step: [4]` prints `cue step asks for 4ms, under the 12ms floor
+a motor renders`; the jail cue below `if(!c) return` prints `the jail cue died when the board had no geometry`.
+
+### The cards
+
+Two things on screen are cards: the fortune/civic reveal (`fxCard`) and the deed you are offered
+(`fxDeedOffer`). Both enter and leave through `cardIn()`/`cardOut()` and nothing else, because the one time
+this was split — a CSS `animation:cardIn` for the entry, `overlay.remove()` for the exit — the card vanished
+in the frame the tap landed, and that shipped for as long as the card has existed.
+
+The rule: **the element is removed on the exit animation's `onfinish`, never before.** Calm motion is not an
+exception; it swaps the 3D turn for a 150 ms scale/translate fade but still animates both directions, so a
+card can never pop. `tools/harness.js cards` asserts exactly that — the card is still on screen when the
+exit begins, the exit carries `rotateY`, the card is gone after it — and `html.calm .fxCard{opacity:1;
+transform:none}` must never come back, because that override is what made a calm card appear instantly.
+
+The stub records keyframes and durations; it cannot see the flip. Whether it reads as a card turning is the
+phone's judgment, so do not claim the animation looks right from a passing suite.
+
+### The paint bench (artwork cost)
+
+`node tools/harness.js paint` exists because `frame` counts DOM writes and **paint was the regression that
+walked past it**: from 0.32.0 every tile gained the ruled-paper hairline and a brass inset keyline, and a
+seeded turn measured identical DOM writes, animations and audio nodes on 0.29.0 through 0.33.0 while the
+phone got choppier. The board's painted layers were the only thing that grew.
+
+It counts paint operators per rule — gradient layers, shadow layers, `filter`, `backdrop-filter` and a
+`transition` that includes `background` or `box-shadow` — and multiplies by the elements that wear it
+(40 tiles, 40 icons, 22 bars, 4 corners, board, frame, dice tray). Full reads 550, light 182. `PAINT_BUDGET =
+600` freezes what ships today; `PAINT_LIGHT_SHARE = .55` requires the light variant to stay meaningfully
+cheaper. A new layer on `.tile` costs 40, so the budget is a real ceiling rather than a formality.
+
+It is relative, not milliseconds, and it cannot see the rasteriser, the GPU, or how a layer is cached. The
+one-tap experiment is the switch itself: **Menu → Artwork: light** is 67% of the paint for the same board,
+so a phone that stutters in full and is smooth in light has told you where the time goes. Default stays
+full — that is the owner's call, not the bench's.
 
 ### The perf bench (cost)
 
