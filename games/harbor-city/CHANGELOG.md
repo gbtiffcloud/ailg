@@ -9,6 +9,70 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.35.0] — 2026-12-25
+
+"0.34.0 fixed the vibration" is not something the phone agreed with, and "it got choppy a few versions
+ago" needed a number before it needed a theory. Both came back to the same mistake: **the things that
+matter on a phone were the ones nothing measured.**
+
+### The lag is paint, not JavaScript
+
+A probe drove the same seeded turn — start, seven steps, a landing, the purchase sheet answered — through
+each release, counting what the page asks the browser to do:
+
+| Release | Animations | Audio nodes | DOM writes | Renders |
+|---|---|---|---|---|
+| 0.29.0 | 0 | 246 | 214 | 26 |
+| 0.30.2 | 115 | 246 | 214 | 26 |
+| 0.31.0 | 115 | 246 | 214 | 26 |
+| 0.32.0 | 115 | 246 | 214 | 26 |
+| 0.33.0 | 115 | 246 | 214 | 26 |
+
+Identical since 0.30.2. The work per turn did not grow, so the stutter is not in the script: it is in what
+those turns **paint**. And that did grow, per tile, in 0.32.0: the ruled-paper hairline is a fourth
+background layer on all forty squares, the brass keyline a fifth inset shadow on all forty, and each square
+still carries a `transition:background,box-shadow` that repaints that whole stack whenever a class changes —
+which a token step does twice a hop.
+
+### A bench for paint
+
+`node tools/harness.js paint` counts the paint operators in the rules that cover the board — gradient
+layers, shadow layers, filters, backdrop blurs and background transitions — and multiplies each by how many
+elements wear it: 40 tiles, 22 colour bars, 4 corners, the board, its frame, the dice tray. It is a
+*relative* instrument, not milliseconds, and it is honest about that.
+
+| Rule | Elements | Full | Light |
+|---|---|---|---|
+| `.tile` | 40 | 400 | 160 |
+| `.tile>.ico` | 40 | 40 | 0 |
+| `.tile>.bar:after` | 22 | 44 | 0 |
+| `.tile.corner>.cico` | 4 | 40 | 16 |
+| `#board` | 1 | 13 | 3 |
+| `#boardwrap` | 1 | 2 | 0 |
+| `#dice` | 1 | 11 | 3 |
+| **Total** | | **550** | **182** |
+
+The suite freezes the full board at **600 layers** so the next artwork pass cannot quietly double it, and
+requires light to be at least 45% cheaper.
+
+### `Artwork: full / light`
+
+The switch is under **Menu**, next to **Look**, and stored in `hc.quality`. Full is the default and is
+byte-for-byte the artwork 0.33.0 shipped — this release takes no decision about how the board should look.
+Light drops the cheapest-reading, most-repainted layers: the embossed drop-shadow on all forty icons, the
+cloth weave on the colour bars, the brass rings around the frame, the blur behind the dice tray, the conic
+sheen in the corners, and the background/shadow transition on the tiles. It is 67% of the paint for the
+same board, and it is the one-tap way to find out whether paint is your stutter: if light is smooth on your
+phone, this bench is the reason and the default is a decision for the owner, not for me.
+
+### Diagnostics, because a vibration cannot be seen in this sandbox
+
+**Menu → Test vibration** asks for the longest pattern and then reports what happened; **Menu → About** now
+prints one line: version, whether the browser gives the page a vibrator at all, whether the page is
+top-level or framed, standalone or a tab, the screen ratio, and the haptics state with its played/dropped
+counts and last refusal reason. That line is what turns "no haptics" into a fact — 0.34.0's rewrite cannot
+fix a phone whose browser never exposes the API, and only the phone can say which it is.
+
 ## [0.34.0] — 2026-12-25
 
 The haptics were not broken, they were **unreachable**. Every vibration in the game fired from inside an

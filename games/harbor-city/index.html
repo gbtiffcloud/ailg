@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.34.0">
+<meta name="hc-version" content="0.35.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -553,6 +553,17 @@ html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
 html.calm #dice.live:after,html.calm .act.primary.pulse:after,html.calm .pchip.active:after{display:none}
+html[data-quality="light"] #boardwrap{background:none}
+html[data-quality="light"] #board{box-shadow:0 0 0 3px var(--brass),0 10px 22px rgba(8,20,32,.22)}
+html[data-quality="light"] .tile{box-shadow:0 1px 2px rgba(8,20,32,.16);transition:color .2s}
+html[data-quality="light"] .tile.mort{color:var(--tile-mort-ink)}
+html[data-quality="light"] .tile.here{box-shadow:inset 0 0 0 2px #f0b429,0 0 10px -2px rgba(240,180,41,.5)}
+html[data-quality="light"] .tile.owned{box-shadow:inset 0 0 0 2px var(--oc)}
+html[data-quality="light"] .tile>.bar:after{background:none}
+html[data-quality="light"] .tile>.ico{filter:none}
+html[data-quality="light"] .tile.corner>.cico{background:radial-gradient(circle at 38% 30%,#fff,var(--center-2) 96%);
+  box-shadow:0 0 0 2px var(--brass-2),0 3px 8px rgba(0,0,0,.22)}
+html[data-quality="light"] #dice{background:var(--surface-2);backdrop-filter:none;-webkit-backdrop-filter:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,#fxSiren.on:after,.tile.pulse,.pchip.active,
   .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
@@ -684,6 +695,7 @@ const SETTINGS = (function(){
     try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; }
   })();
   let motion = read('hc.motion', prefersCalm ? 'calm' : 'full');
+  let quality = read('hc.quality', 'full') === 'light' ? 'light' : 'full';
   let theme = read('hc.theme', 'auto');
   const THEME_INK = { light: '#fffdf7', dark: '#152a37' };
   const darkMedia = (function(){
@@ -710,6 +722,7 @@ const SETTINGS = (function(){
   function paint(){
     const el = document.documentElement;
     if(el && el.classList) el.classList.toggle('calm', motion === 'calm');
+    if(el && el.dataset) el.dataset.quality = quality;
     applyTheme();
   }
   paint();
@@ -732,6 +745,13 @@ const SETTINGS = (function(){
       write('hc.motion', motion);
       paint();
       return motion;
+    },
+    quality: () => quality,
+    cycleQuality(){
+      quality = quality === 'light' ? 'full' : 'light';
+      write('hc.quality', quality);
+      paint();
+      return quality;
     },
     haptics: () => HAPTICS.on(),
     hapticsLabel: () => HAPTICS.label(),
@@ -5212,6 +5232,35 @@ function toggleTheme(){
   toast(t === 'auto' ? 'Look follows your device' : 'Look: ' + t);
 }
 
+function toggleQuality(){
+  toast(SETTINGS.cycleQuality() === 'light' ? 'Light artwork' : 'Full artwork');
+}
+
+function testHaptics(){
+  if(!HAPTICS.available()){
+    toast('This browser gives the page no vibrator at all');
+    return;
+  }
+  const sent = HAPTICS.play('jail');
+  const rep = HAPTICS.report();
+  toast(sent ? 'Vibration sent · ' + rep.plays + ' accepted this session'
+    : 'Refused · ' + (rep.lastError || (HAPTICS.on() ? 'no reason given' : 'haptics are switched off')));
+}
+
+function diagText(){
+  const rep = HAPTICS.report();
+  const bits = ['Harbor City ' + HC_VERSION];
+  bits.push('vibrator ' + (rep.supported ? 'available' : 'missing'));
+  try { bits.push(window.self === window.top ? 'top-level page' : 'inside a frame'); }catch(e){ bits.push('frame unknown'); }
+  try {
+    if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) bits.push('standalone window');
+  }catch(e){}
+  try { bits.push('screen ' + Math.round((window.devicePixelRatio || 1) * 100) / 100 + 'x'); }catch(e){}
+  bits.push('haptics ' + HAPTICS.label() + ', ' + rep.plays + ' played, ' + rep.dropped + ' dropped');
+  if(rep.lastError) bits.push('last reason: ' + rep.lastError);
+  return bits.join(' · ');
+}
+
 let savesDraw = null;
 
 function relTime(ts){
@@ -5281,6 +5330,8 @@ function menuScreen(){
     {label:'Motion: ' + (SETTINGS.calm() ? 'calm' : 'full'), onclick: () => { toggleMotion(); menuScreen(); }},
     {label:'Haptics: ' + SETTINGS.hapticsLabel(), onclick: () => { toggleHaptics(); menuScreen(); }},
     {label:'Look: ' + (SETTINGS.theme() === 'auto' ? 'auto · device' : SETTINGS.theme()), onclick: () => { toggleTheme(); menuScreen(); }},
+    {label:'Test vibration', onclick:() => { testHaptics(); menuScreen(); }},
+    {label:'Artwork: ' + SETTINGS.quality(), onclick:() => { toggleQuality(); menuScreen(); }},
     {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},
     {label:'New game', onclick:() => setupScreen()}
@@ -5288,7 +5339,8 @@ function menuScreen(){
   openPanel('Menu', () => mixerHTML() + '<h3>Recent moves</h3>' + (lines || '<p class="note">Nothing yet.</p>') +
     '<h3>Notes</h3><p class="note">Harbor City is an original property trading game. Progress is saved automatically at the start of each turn and again whenever you close or leave the page, so the Autosave is always the last state of the match.</p>' +
     '<h3>Look</h3><p class="note">The board follows your device light or dark setting until you pick one here, then it keeps your choice.</p>' +
-    '<h3>About</h3><p class="note">Harbor City ' + HC_VERSION + ' · sound and music are synthesised live, so nothing needs downloading.</p>', acts);
+    '<h3>Artwork</h3><p class="note">Full keeps every painted layer on the board. Light drops the finest of them — the embossed icons, the cloth weave on the colour bars, the brass rings around the frame, the blur behind the dice — for a phone that stutters. Neither changes how the game plays.</p>' +
+    '<h3>About</h3><p class="note">' + diagText() + '</p>', acts);
 }
 
 function changePieceScreen(){

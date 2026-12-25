@@ -3,13 +3,13 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.34.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.35.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
 
 One self-contained file: `games/harbor-city/index.html` — markup, one `<style>`, one `<script>`, no build
-step, no dependencies, no network, no external assets. Budget 400 KB (currently ~218 KB).
+step, no dependencies, no network, no external assets. Budget 400 KB (currently ~221 KB).
 
 | What | Where |
 |---|---|
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf frame jail haptics look ai settings`).
+offer auction slots money sound mix dance timbre perf frame jail haptics paint look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -367,6 +367,24 @@ does not exist at all. A dead phone is still the human's report, and the honest 
 bench. Proved by putting the faults back: `HAPTICS.play('dice')` under `if(!layer) return null` prints `the dice
 cue died when the animation API was taken away`; `step: [4]` prints `cue step asks for 4ms, under the 12ms floor
 a motor renders`; the jail cue below `if(!c) return` prints `the jail cue died when the board had no geometry`.
+
+### The paint bench (artwork cost)
+
+`node tools/harness.js paint` exists because `frame` counts DOM writes and **paint was the regression that
+walked past it**: from 0.32.0 every tile gained the ruled-paper hairline and a brass inset keyline, and a
+seeded turn measured identical DOM writes, animations and audio nodes on 0.29.0 through 0.33.0 while the
+phone got choppier. The board's painted layers were the only thing that grew.
+
+It counts paint operators per rule — gradient layers, shadow layers, `filter`, `backdrop-filter` and a
+`transition` that includes `background` or `box-shadow` — and multiplies by the elements that wear it
+(40 tiles, 40 icons, 22 bars, 4 corners, board, frame, dice tray). Full reads 550, light 182. `PAINT_BUDGET =
+600` freezes what ships today; `PAINT_LIGHT_SHARE = .55` requires the light variant to stay meaningfully
+cheaper. A new layer on `.tile` costs 40, so the budget is a real ceiling rather than a formality.
+
+It is relative, not milliseconds, and it cannot see the rasteriser, the GPU, or how a layer is cached. The
+one-tap experiment is the switch itself: **Menu → Artwork: light** is 67% of the paint for the same board,
+so a phone that stutters in full and is smooth in light has told you where the time goes. Default stays
+full — that is the owner's call, not the bench's.
 
 ### The perf bench (cost)
 

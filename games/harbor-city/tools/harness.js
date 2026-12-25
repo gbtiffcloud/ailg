@@ -147,6 +147,7 @@ globalThis.document = {
     return mkEl(t);
   },
   addEventListener: on('document'),
+  documentElement: mkEl('html'),
   body: mkEl('body')
 };
 const AUTOMATION = ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime'];
@@ -418,6 +419,7 @@ fxJailLand = function(){
   auctionAnswer: v => resolveAction(v),
   flushAutoSave,
   HAPTICS,
+  diagText,
   hapticsCues: () => HAPTICS.cues(),
   fxLand, fxHop, fxDice, fxJailLand, fxSale, fxBankrupt, fxGoBonus, fxDeedOffer,
   breakFx(on){
@@ -700,6 +702,116 @@ async function slotsTest() {
   return 'save/load/delete round-trip, metadata correct, autosave follows every turn and every close over one slot, finished saves refused';
 }
 
+const PAINT_ELEMENTS = {
+  '.tile': 40, '.tile>.ico': 40, '.tile>.bar:after': 22,
+  '.tile.corner>.cico': 4, '#board': 1, '#boardwrap': 1, '#dice': 1
+};
+const PAINT_BUDGET = 600;
+const PAINT_LIGHT_SHARE = .55;
+
+function splitLayers(value) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of String(value)) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.filter(s => s.trim());
+}
+
+function cssRule(css, selector) {
+  const at = css.indexOf('\n' + selector + '{');
+  if (at < 0) return null;
+  const start = at + selector.length + 2;
+  const end = css.indexOf('}', start);
+  return end < 0 ? null : css.slice(start, end);
+}
+
+function declMap(body) {
+  const map = {};
+  if (!body) return map;
+  splitLayers(body.replace(/\n/g, ' ')).forEach(() => {});
+  let depth = 0, cur = '';
+  const parts = [];
+  for (const ch of body) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ';' && depth === 0) { parts.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  parts.forEach(part => {
+    const i = part.indexOf(':');
+    if (i < 0) return;
+    map[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  });
+  return map;
+}
+
+function paintOps(decl) {
+  const grads = (decl.match(/gradient\(/g) || []).length;
+  const filters = /\bfilter:(?!none)/.test(decl) ? 1 : 0;
+  const blur = /backdrop-filter:(?!none)/.test(decl) ? 3 : 0;
+  let shadows = 0;
+  const shadow = /box-shadow:([^;}]*)/.exec(decl);
+  if (shadow) shadows = splitLayers(shadow[1]).length;
+  const repaint = /transition:[^;}]*background/.test(decl) || /transition:[^;}]*box-shadow/.test(decl) ? 2 : 0;
+  return grads + filters + blur + shadows + repaint;
+}
+
+function paintWeight(css, light) {
+  const scop = light ? 'html[data-quality="light"] ' : '';
+  let total = 0;
+  const rows = [];
+  Object.keys(PAINT_ELEMENTS).forEach(sel => {
+    const base = declMap(cssRule(css, sel));
+    const over = light ? declMap(cssRule(css, scop + sel)) : {};
+    const props = new Set([...Object.keys(base), ...Object.keys(over)]);
+    let ops = 0;
+    props.forEach(prop => {
+      if (!/^background|box-shadow|^filter$|backdrop-filter|transition/.test(prop)) return;
+      const value = over[prop] != null ? over[prop] : base[prop];
+      ops += paintOps(prop + ':' + value);
+    });
+    const counted = ops * PAINT_ELEMENTS[sel];
+    total += counted;
+    rows.push(sel + ' x' + PAINT_ELEMENTS[sel] + ' x' + ops + ' = ' + counted);
+  });
+  return { total, rows };
+}
+
+async function paintTest() {
+  const css = (html.match(/<style>([\s\S]*?)<\/style>/) || [, ''])[1];
+  const full = paintWeight(css, false);
+  const light = paintWeight(css, true);
+  if (!cssRule(css, 'html[data-quality="light"] .tile')) {
+    failures.push('paint: there is no html[data-quality="light"] block to fall back on');
+  }
+  if (!cssRule(css, 'html[data-quality="light"] .tile>.bar:after')) {
+    failures.push('paint: light artwork still paints the cloth weave on every colour bar');
+  }
+  if (!/html\[data-quality="light"\] #dice\{[^}]*backdrop-filter:none/.test(css)) {
+    failures.push('paint: light artwork still blurs the backdrop behind the dice tray');
+  }
+  if (!/html\[data-quality="light"\] \.tile\{[^}]*transition:color/.test(css)) {
+    failures.push('paint: light artwork still transitions the tile background and shadow, which repaints the gradients every frame');
+  }
+  if (full.total > PAINT_BUDGET) {
+    failures.push('paint: the board carries ' + full.total + ' paint layers, over the ' + PAINT_BUDGET + ' budget');
+  }
+  if (light.total > Math.round(full.total * PAINT_LIGHT_SHARE)) {
+    failures.push('paint: light artwork is only ' + Math.round(100 - (light.total / full.total) * 100) +
+      '% cheaper than full, needs ' + Math.round((1 - PAINT_LIGHT_SHARE) * 100) + '%');
+  }
+  console.log('paint: board            layers');
+  full.rows.forEach((row, i) => console.log('paint:   ' + row.padEnd(34) + ' | light ' + light.rows[i].split(' = ')[1]));
+  return 'full ' + full.total + ' paint layers, light ' + light.total + ' (' +
+    Math.round(100 - (light.total / full.total) * 100) + '% cheaper), budget ' + PAINT_BUDGET;
+}
+
 async function hapticsTest() {
   const H = h.HAPTICS;
   if (!H) { failures.push('haptics: HAPTICS missing'); return null; }
@@ -882,6 +994,20 @@ async function settingsTest() {
   S.toggleHaptics();
   try { if (localStorage.getItem('hc.haptics') !== 'on') failures.push('settings: haptics not persisted'); } catch(e){}
   if (S.hapticsLabel() !== 'on') failures.push('settings: the menu should read haptics on, got ' + S.hapticsLabel());
+
+  const root = document.documentElement;
+  if (S.quality() !== 'full') failures.push('settings: artwork should default to full, got ' + S.quality());
+  if (root && root.dataset && root.dataset.quality !== 'full') failures.push('settings: the artwork attribute is not on the document');
+  if (S.cycleQuality() !== 'light') failures.push('settings: cycleQuality did not switch to light');
+  if (root && root.dataset && root.dataset.quality !== 'light') failures.push('settings: the light artwork attribute is not on the document');
+  try { if (localStorage.getItem('hc.quality') !== 'light') failures.push('settings: artwork not persisted'); } catch(e){}
+  if (S.cycleQuality() !== 'full') failures.push('settings: cycleQuality did not switch back to full');
+  if (!root || !root.dataset || root.dataset.quality !== 'full') failures.push('settings: the artwork attribute did not go back to full');
+
+  const diag = h.diagText();
+  if (!diag || String(diag).indexOf(h.HC_VERSION) < 0) failures.push('settings: the diagnostics line does not name the version');
+  if (String(diag).indexOf('vibrator') < 0) failures.push('settings: the diagnostics line does not report the vibrator');
+  if (String(diag).indexOf('haptics') < 0) failures.push('settings: the diagnostics line does not report the haptics state');
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (typeof S.theme !== 'function') { failures.push('settings: SETTINGS.theme missing'); board.animate = realAnimate; return null; }
@@ -2495,6 +2621,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'look') {
     const out = await lookTest();
     if (out) console.log('look: ' + out);
+  }
+  if (mode === 'all' || mode === 'paint') {
+    const out = await paintTest();
+    if (out) console.log('paint: ' + out);
   }
   if (mode === 'all' || mode === 'haptics') {
     const out = await hapticsTest();

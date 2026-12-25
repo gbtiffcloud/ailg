@@ -87,6 +87,8 @@ Menu (top left) holds the player-facing preferences. All of them persist in `loc
 | Motion | full / calm | Calm disables shake, flashes, the siren strobe and speed lines, and caps particles. Defaults to calm when the OS asks for reduced motion. |
 | Haptics | on / off, or `not on this device` | A short vibration on the dice, each token step, a landing, a deed, passing GO, a sale, Detention and bankruptcy. It fires before the artwork of each event, so a slow board cannot swallow it, and no pulse is shorter than 12 ms. The row reads `not on this device` where the browser has no Vibration API — every iOS browser, for one. |
 | Look | auto / light / dark | `auto` follows the device's light or dark setting and keeps following it; the other two pin the board. Stored in `hc.theme`. |
+| Artwork | full / light | Full is the painted board. Light drops the layers that cost the most to repaint — the embossed icon shadows, the weave on the colour bars, the brass rings around the frame, the blur behind the dice tray — for a phone that stutters. Stored in `hc.quality`; play is identical either way. |
+| Test vibration | action | Asks for the longest haptic pattern and reports whether the browser took it, which is the fastest way to tell a game problem from a phone problem. **Menu → About** carries the same diagnosis in text. |
 
 A game in progress holds a screen wake lock so the phone does not dim mid-turn.
 
@@ -180,7 +182,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -242,6 +244,13 @@ for is the one that matters: it takes `Element.animate` and the board's geometry
 still fires, because all eight of them used to sit below exactly those guards inside their own effect. It
 cannot say whether the motor in your hand runs — the OS touch-feedback setting, battery saver and iOS's
 total absence of a Vibration API are all outside the sandbox.
+
+`paint` is the artwork bench, and it exists because the frame bench counts DOM writes and cannot see a single
+repaint. It counts the paint operators in the rules that cover the board — gradient layers, shadow layers,
+filters, backdrop blurs and background transitions — and multiplies each by the elements that wear it: 40
+tiles, 22 colour bars, 4 corners, the board, its frame and the dice tray. Full reads 550 layers and light
+182, and the suite freezes full at 600 and requires light to be at least 45% cheaper. It is a relative
+instrument: a layer is not a millisecond, and it says nothing about the rasteriser or the GPU.
 
 `dance` is the rhythm bench, and it exists because "more variety" and "more dance energy" are countable.
 The drum helpers tag the voices they build, so the bench can render each of the 32 bars on its own,
