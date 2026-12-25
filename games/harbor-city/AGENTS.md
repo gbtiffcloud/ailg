@@ -3,8 +3,12 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.40.0**, on a branch only — **0.39.0** is what is served (check `<meta name="hc-version">` and `git log` for the current head —
-never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
+Status: Harbor City **0.40.0** is what is served (check `<meta name="hc-version">` and `git log` for the current
+head — never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
+
+**If you are starting a session to make the opponents stronger, read §6 "the brief for the next session" first,
+then §4 for the method. §6 names the four experiments in order, the numbers that close each rejected idea, and
+the external derivation behind every constant it asks you to move.**
 
 ## 1. What this is
 
@@ -915,86 +919,99 @@ Buying thresholds and `cashReserve()` remain hand-set. Cass at −2.0 in a duel 
 3.9× ask means she never completes a colour head-to-head. Fixing her without flattening her character is the
 next experiment, and it needs the probe in §4, not a guess.
 
-### Start here: what 0.40.0 leaves open
+### Start here: the brief for the next session
 
-State on 2026-12-25: **0.40.0 is live** — merged through PR #100 and released to the served branch by PR #101.
-Its strength is measured (§5: 2.09–2.47× over the frozen 0.39.0 brain) and it has a third-party reference
-number to live up to (§4: 0.86× of a tuned Monopoly heuristic, 45% of games). Earlier text here said 0.39.0 was
-live and that the bench could not be trusted; both are now false. The three items this section
-used to open with are done: the bench dispatches and proves it (§4), consent is measured and is **stronger**
-(§5, 2.09–2.47× on two seeds), and every deal is legible to the whole table. In order:
+State on 2026-12-25. **0.40.0 is live** — merged through PR #100, released to the served branch by PR #101.
+Its strength is measured against the previous brain (§5: 2.09–2.47× over frozen 0.39.0) and it has one number to
+live up to against a stranger (§4: **0.858×** a tuned third-party heuristic, winning **45%** of games). Draft
+**PR #102** carries instruments and negative results only — `index.html` on that branch is identical to `main`.
 
-1. **Close the gap to the reference, one lever at a time.** 0.86× and 45% is the standing number to beat; the
-   six candidates are listed in §4 under the reference bench. Take them singly, measure with
-   `--reference --paired`, and keep only what moves it — the same discipline that produced 2.29× and 0.40.0.
-   Ding (§4) says the cheapest of them is the one the six have least of: in a six-seat game, buying everything
-   is the published optimum, and `aiWantsBuy` borrowed from the reference was worth 1.254 on its own.
-2. **Close the clearing price, if you want more deals to happen.** The double charge on mutual swaps is fixed and
-   measures neutral (§5), so the remaining distance is elsewhere: the seller asks `blockValue` (`SET_PRICE`,
-   2.6×) times `1.12 × accept × guardSet` (2.5–2.8 persona values) while the buyer caps at
-   `max(LAST_PIECE × list, setPayoff())` — 3.6× and `SET_HORIZON` 45 turns. Move one of those, measure per §4,
-   and treat `SET_HORIZON` as the first suspect: it is what decides whether the buyer overpays, and lowering it
-   makes the ceiling lower, not higher.
-3. **Make the haggle two-sided.** Of 34 named counters, 32 were paid and 2 abandoned: `OPEN_LOW` is close to
-   cosmetic because `proposerPays()` almost always agrees with `counterDeal()`. A second bid step, or a proposer
-   that revises instead of paying or leaving, is the next visible change — and the feed already has the words
-   for it.
-4. **Difficulty as a product feature**, which is now cheap because personality is a table:
-   `SETTINGS.difficulty` of `fair` / `sharp`, persisted like `hc.watch`. `fair` is today's table; `sharp`
-   would add the one-ply expected-rent search §5 does not do and use `cashReserve()` everywhere.
-5. **Endgame awareness.** `state.roundLimit` is still read only by `endOnRounds()`. Note the handover trap:
-   `netWorth()` counts houses at full book value, so building near the limit is *score-neutral*; what it
-   costs is survival, not points. Frame the fix that way or it will be measured as a regression.
-6. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
-   chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it. With
-   negotiation public, this is now observable: a coalition would be visible in the log as it forms.
-7. **Give `setPayoff` a build-cost term — but not the obvious one — and leave `LANDING` alone.** §4 settled the
-   table: `LANDING` is stale against the literature and *still worth 14%* over the correct one, so do not "fix"
-   it. `setPayoff` is gross rent with no development cost, which is why it ranks green above orange, and
-   Rodin's `C*` says that is backwards. Subtracting the build cost outright was measured and rejected (0.818,
-   and it stops the AI trading for the brown set). Keep the cheap colours above their own list value next time.
+The goal is stated plainly so the work is not accidentally aimed elsewhere: **six opponents that a strong human
+would find hard, not six opponents that beat one particular bot.** The reference is a floor and a calibrator. It
+is a heuristic, not a champion.
 
-The six are distinct, both structural bugs are closed, and the measurement exists. Unmeasured ideas worth a
-try: the three-house rush as a *denial* (there is no bank house limit in this game, so it is about cash
-efficiency, not a shortage), coalition bidding in auctions, and re-testing trade aggression in multiplayer —
-the duel result may not transfer.
+#### Do these four, in this order
 
-### Current constants in `index.html` (all measured against the six-seat table bench, not guessed)
+Each is one constant or one function, derived from an external reference rather than from intuition, and each
+is measured the same way: `--reference --paired`, 192 games a seed, one game per process. Baseline to beat is
+**0.858**; anything inside ±5% is a tie and a tie does not ship.
 
-| constant | value | what it does |
+1. **`SET_HORIZON` from Rodin, not from intuition.** The single highest-value experiment left, because §5 calls
+   this constant the strongest suspect for buyer behaviour and it has never been set from anything but feel.
+   Rodin's published dollar values for a completed set, against our gross at three houses:
+   red **$1,476 vs $2,450** → implied horizon **27**; dark blue **$1,785 vs $2,624** → implied horizon **31**.
+   Two independent valuations landing in the same band says 45 is about **1.5× too generous**. Try 28.
+   It decides whether the buyer overpays, and lowering it lowers the ceiling — which is the direction that should
+   *unstick* trades, not stall them.
+2. **The build-cost term, in the shape that did not fail.** Subtracting cost outright cost 5% (§4) because
+   `setPayoff('brown')` fell from 251 to 84 and the CPU stopped trading for cheap sets. Apply the cost to the
+   **buyer's ceiling only**, or floor the result at a multiple of the set's list price rather than a fraction of
+   gross rent. Same principle — Rodin's `C*` — protected invariant.
+3. **Swap-first trades.** The best-scoring hybrid won by *stalling* deals: a buyer valuing a completer at 2× list
+   against a seller demanding 1.75× of that means trades rarely clear and the seats just build. Rodin says the
+   same thing from 1988 — a trade that gives only one player a monopoly needs more cash than anyone holds. So
+   bias `aiTradeIdeas` toward deals where **both** sides complete a set, and keep 0.40.0's visible negotiation.
+   This is the one change that could add trade volume and strength together instead of trading them off.
+   Acceptance: more trades per game than 2.2 **and** ratio ≥ 0.858.
+4. **The buying reserve from Ding.** Ding's four-seat optimum is *not* buy-everything: it is spending about ¾ of
+   expected net worth, and expected net worth at the end of the buying stage is `1500 + 29.81 × (80 / seats)`.
+   At four seats that is ≈$2,096, so ≈$1,570 spent and a reserve near **$520** — a uniform floor, not six
+   hand-set ones. Note this is a different experiment from the near-total buying already rejected at 0.671.
+   At six seats the curve is monotone, so the product build may want less reserve than the bench.
+
+Then, once those settle: **measure the product, not the proxy.** Every number in this file is a four-seat game
+against a four-seat bot; people play six seats against six personas. Run six-seat self-play against frozen
+0.40.0 with `--seats 6` and start treating that as the headline.
+
+#### Closed doors — measured, do not re-litigate
+
+| change | result | why it is closed |
 |---|---|---|
-| `SET_HORIZON` | 45 | turns of three-house rent that a completed set is worth to the buyer |
-| `SWAP_TAX` | 1.5 | penalty when the rival's set would out-earn the one you complete |
-| `OPEN_LOW` | .72 | fraction of the seller's ask that a proposer opens at |
-| `DEAL_EDGE` | .25 | share of the gain a proposer insists on keeping |
+| copy the reference's hooks (any, or all) | 0.62–1.00 | tuned as a set; borrowing one at a time makes us worse |
+| correct `LANDING` to the published table | **0.735** (−14%) | its errors compress colour values, the seats agree more, more deals clear |
+| `setPayoff` minus build cost | **0.818** (−5%) | brown 251→84, CPU stops trading for cheap sets |
+| build cap 4 / never stay in jail / near-total buying | 0.60–0.66 | our `stayLate` personas are right on this board |
+| hybrid scoring 0.982 then 0.439 on rescreen | noise | **screens under 96 paired games are not evidence** |
+| find championship game logs | **do not exist publicly** | standings and heuristics only; the fandom wiki blocks automated access — do not work around it |
 
-The tension to respect: `OPEN_LOW` and `DEAL_EDGE` decide whether haggling is visible; `SET_HORIZON` decides
-whether the buyer overpays. The measured feed says the first two are weaker levers than they look — 32 of 34
-counters were paid, so `OPEN_LOW` mostly sets the opening number, not the outcome. `SET_HORIZON` at 45 remains
-the strongest suspect for any future regression in the buyer's behaviour.
+#### The ruler, in one paragraph
 
+`node tools/probe.js --reference --paired --games 192 --seed 0` (and `--seed 1`). One game per process; never
+`--batch`. `--paired` is mandatory: the unpaired control bounces 0.997–1.243, the paired control reads exactly
+1.000. `--control` must print `new:0`; a mixed run must print both brains non-zero or the run aborts rather
+than printing a plausible number. Below 96 games a seed, nothing counts. `node tools/harness.js all` twice —
+a silent exit is a failure, and since §4 it is now loud. `node tools/landing.js --games 60` re-derives the
+engine's own landing distribution if any doubt about `traffic()` returns.
 
-The six are distinct and the two structural bugs are closed. What has not been done is the thing §4 exists
-for: measuring whether any of it is *stronger*.
+The mechanism to keep in mind, measured three times: **disagreement is strength at this table.** Compressing
+valuation spreads makes the six agree, complete more deals, and lose. Making all four seats one persona drops
+our side from 0.703 to 0.457. Two different policies at one table beat two copies of a better one.
 
-1. **Run the probe.** Per-seat overrides of `aiWantsBuy` / `aiInvest` / `auctionValue` / `raiseCash` /
-   `aiTryTrade` / `aiJailChoice`, 200 seeded games, null control in the same run, seats alternating. Until
-   then every strength statement in `CHANGELOG.md` is deliberately hedged.
-2. **Difficulty as a product feature**, which is now cheap because personality is a table:
-   `SETTINGS.difficulty` of `fair` / `sharp`, persisted like `hc.watch`. `fair` is today's table; `sharp`
-   would add the one-ply expected-rent search §5 does not do and use `cashReserve()` everywhere.
-3. **Endgame awareness.** `state.roundLimit` is still read only by `endOnRounds()`. Note the handover trap:
-   `netWorth()` counts houses at full book value, so building near the limit is *score-neutral*; what it
-   costs is survival, not points. Frame the fix that way or it will be measured as a regression.
-4. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
-   chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it.
-5. **Give `setPayoff` a build-cost term** (§4): the set valuation is gross rent with no development cost, so
-   it ranks green over orange, which `buildScore()` already got right. `LANDING` itself needs nothing — it is
-   wrong against the literature by 0.37 pp and worth 14% over the correct table.
+#### Current constants in `index.html`, with the independent target for each
 
-Unmeasured ideas worth a try: the three-house rush as a *denial* (there is no bank house limit in this
-game, so it is about cash efficiency, not a shortage), coalition bidding in auctions, and re-testing trade
-aggression in multiplayer — the duel result may not transfer.
+| constant | value | what it does | external target |
+|---|---|---|---|
+| `SET_HORIZON` | 45 | turns of three-house rent a completed set is worth to the buyer | **≈28** (Rodin, two sets agree) |
+| `SET_PRICE` | 2.6 | seller's ask multiplier on `blockValue` | — ; seller price is what stops deals |
+| `LAST_PIECE` | 3.6 | floor under the completer's value | 23.6–28.6× a single deed (Rodin) |
+| `SWAP_TAX` | 1.5 | penalty when the rival's set would out-earn yours | — |
+| `OPEN_LOW` | .72 | fraction of the seller's ask a proposer opens at | cosmetic: 32 of 34 counters were paid |
+| `DEAL_EDGE` | .25 | share of the gain a proposer insists on keeping | — |
+| buying floors (`buy`) | 120–… per persona | when a seat will reach for a deed | **reserve ≈$520** at 4 seats (Ding) |
+| `LANDING` | stale by 0.37 pp | the traffic model under every valuation | do **not** correct it: worth −14% |
+
+The tension to respect: `OPEN_LOW` and `DEAL_EDGE` decide whether haggling is *visible*; `SET_HORIZON` decides
+whether the buyer *overpays*. The first two are weaker levers than they look.
+
+#### Product work that is not strength work
+
+- **Difficulty as a feature**, cheap now that personality is a table: `SETTINGS.difficulty` of `fair` / `sharp`,
+  persisted like `hc.watch`. `sharp` would add the one-ply expected-rent search §5 does not do.
+- **Endgame awareness.** `state.roundLimit` is read only by `endOnRounds()`. Careful: `netWorth()` counts houses
+  at full book value, so building near the limit is *score-neutral* — it costs survival, not points.
+- **Coalition logic in 3+ seats.** `antiLeader` stops a computer funding the leader; nothing makes two chasers
+  coordinate or a lost player king-make. Eli is the natural home. Negotiation is public, so a coalition would be
+  visible in the log as it forms.
 
 ## 7. Don't
 
