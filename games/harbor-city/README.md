@@ -23,9 +23,12 @@ to Harbor City.
   goes to auction at once (see [Auctions](#auctions)).
 - A light and a dark palette, both drawn from one set of CSS custom properties, so the board
   follows the device theme until you pin one in the menu (see [Settings](#settings)).
-- Computer players that value every deed the same way — a set-completing street is worth 2.6× its price —
-  so they defend their colour groups, lift their mortgages, and in a game of three or more come to you
-  with trade offers of their own (see [Trading](#trading)).
+- Six computer opponents, each with its own intention, thresholds and manners: Ava trades, Bo builds,
+  Cass counts the landings, Dev spends, Eli blocks and Fay collects the transit lines (see [The six](#the-six)).
+  They defend their colour groups, lift their mortgages, and in a game of three or more come to you with
+  trade offers of their own (see [Trading](#trading)).
+- Every seat can be a computer. Tap **Watch 6** on the setup sheet and the six play each other; **Menu →
+  Watch speed** sets how fast.
 - Sound effects and a looping music track are synthesised at runtime with the Web Audio API,
   so there are no audio files to download and the game works offline. The track loops a four-chord
   i–VI–III–VII progression at 138 BPM in A minor — Am, F, C, G — under a written eight-bar hook, and
@@ -63,17 +66,42 @@ restore half a bidding round.
 Deeds and cash change hands from **Deeds → Trade**. Buildings prevent a group from being traded, cash
 limits are shown on the panel, and a computer partner judges the offer rather than always taking it.
 
-- Computers price a deed with `propValue()`: 2.6× price if it completes the colour group, 1.45× if the
+- Computers price a deed with `propValue()`: 3.6× price if it completes the colour group, 1.45× if the
   holder is already part of it, 1.15× to block a rival, 0.9× for a stray street, and 0.6× mortgaged. Lines
-  compound 0.4× per line held, utilities are worth more once you own one.
-- What they give up is priced with `blockValue()` — 1.2× for a street — because a blocking tile is not a
-  buildable set to the player who holds it. An offer has to beat that by 12%.
-- In a game of three or more, computers look for deals at the start of their turn: a spare deed first,
-  cash only out of a clear surplus, never with the clear leader, and never out of a group with buildings.
-  If the partner is you, the offer opens as a sheet with **Accept** and **Decline**; a decline is
-  remembered for eight rounds.
+  compound 0.4× per line held, utilities are worth more once you own one, and the whole figure is scaled by
+  what that colour actually returns — the oranges are worth 1.16 of it and the browns 0.86.
+- What they give up is priced with `blockValue()`. A stray is 1.2× list, but a street that would complete
+  **your** colour is priced at what the set is worth to you, 2.6× — and then again by the owner's own
+  patience. Ava will sell you the last street of a colour for about 2.9× list; Eli will not sell it at all.
+- Nobody trades without moving their own position forward: `gainsColour()` refuses any swap that does not
+  leave the trader holding more of at least one colour, which is what stops two computers shuffling the same
+  two deeds back and forth forever.
+- In a game of three or more, computers look for deals at the start of their turn: a spare deed first, then
+  cash out of a clear surplus, then a straight piece-for-piece swap. They want a street that finishes a
+  colour, or one that takes a colour from one held to two, never out of a group with buildings, and never
+  with a partner 25% richer than themselves. If the partner is you, the offer opens as a sheet with
+  **Accept** and **Decline**; a decline is remembered for eight rounds, against that deed and that player.
 - In a two-player game they do not initiate. Measured over 60 seeded duels, computers that traded lost
   ground to computers that did not.
+
+## The six
+
+Six seats, six opponents, six intentions. Every one of them plays to win; they disagree about how.
+Pick your seats on the setup sheet, or tap **Watch 6** and let them argue among themselves.
+
+| | Intention | How they play | How to beat them |
+|---|---|---|---|
+| **Ava**, the Broker | Win it with a contract | Trades most, sells a set-piece cheapest, banks the deepest reserve, stops at three houses and waits | Build past her three houses before she buys her second colour |
+| **Bo**, the Landlord | Own bricks, not paper | Buys nearly everything, builds the same turn he can, holds almost no cash, and will not sweeten a deal | One big rent before his houses start paying — he cannot absorb it |
+| **Cass**, the Shark | Count the landings | Wants the oranges, buys the street that would finish your colour, and charges you double the going rate for a set | Refuse to engage; she ends up with an unfinished board and no cash |
+| **Dev**, the Speculator | Cash is king | Mortgages as leverage, bids to 95% of his cash, buys strays to trade, bails out of Detention at $60 | Catch him leveraged — he has the narrowest margin on the table |
+| **Eli**, the Grudge | Nobody gets a set | Never pays bail, never spends his card, outbids you on the one street you need, and wants four times what anyone else does | Outlast him. He earns least of the six and wins only by attrition |
+| **Fay**, the Harbourmaster | Rent no mortgage can take away | Values the four transit lines at more than double, sits on a $300 reserve, builds late and deep | Take a line off her early, or make the board expensive before her reserve matters |
+
+Their differences are measured, not asserted. `node tools/harness.js personas` seats all six, asks each
+one the price of the identical deed, and fails if they give the same answer — Ava quotes $160 for a street
+Eli will not part with under $490 — then plays six seeded six-handed games and checks that colour groups
+form, players go bankrupt and somebody builds.
 
 ## Settings
 
@@ -183,7 +211,8 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `cards`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `cards`, `look`, `ai`,
+`personas`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -291,8 +320,11 @@ leaving the deed with the bank, and no auction reaching a save), the music arran
 and every close over its one slot), the direction and the geometry of
 every money flow (player to player between the squares they stand on, payer to the board centre,
 centre to the receiver), the computer traders (how a set-completing deed is valued, when one is taken and
-when it is refused, even building and the reserve, the offer naming the deed it needs, the human offer
-sheet and the memory of a decline), the look of the sheet (both token sets carrying the same names, no undefined or
+when it is refused, the price of a set-completing street against a low and a fair offer, even building and
+the reserve, the offer naming the deed it needs, the human offer sheet and the memory of a decline), the six
+opponents (six distinct policies, six different prices for one deed, no human prompt ever reached in a
+six-handed game of computers, and floors on trades, colour groups formed, bankruptcies and houses over six
+seeded games), the look of the sheet (both token sets carrying the same names, no undefined or
 dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests), the
 haptic cues (each one firing from its own event, at a duration a motor can render, and still firing with
 the animation API and the board's geometry taken away), the cards (both of them flipping in and out, neither
