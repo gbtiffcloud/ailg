@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.37.0">
+<meta name="hc-version" content="0.38.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -694,6 +694,9 @@ const SETTINGS = (function(){
   let motion = read('hc.motion', prefersCalm ? 'calm' : 'full');
   let quality = read('hc.quality', 'full') === 'light' ? 'light' : 'full';
   let theme = read('hc.theme', 'auto');
+  const WATCH_LABELS = ['normal', 'fast', 'blitz'];
+  let watch = Number(read('hc.watch', 0));
+  if(!(watch >= 0 && watch < WATCH_LABELS.length)) watch = 0;
   const THEME_INK = { light: '#fffdf7', dark: '#152a37' };
   const darkMedia = (function(){
     try{ return window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null; }catch(e){ return null; }
@@ -752,7 +755,14 @@ const SETTINGS = (function(){
     },
     haptics: () => HAPTICS.on(),
     hapticsLabel: () => HAPTICS.label(),
-    toggleHaptics(){ return HAPTICS.toggle(); }
+    toggleHaptics(){ return HAPTICS.toggle(); },
+    watch: () => watch,
+    watchLabel: () => WATCH_LABELS[watch],
+    cycleWatch(){
+      watch = (watch + 1) % WATCH_LABELS.length;
+      write('hc.watch', watch);
+      return watch;
+    }
   };
 })();
 
@@ -775,8 +785,85 @@ const START_CASH = 1500;
 const GO_SALARY = 200;
 const BAIL = 50;
 const COLORS = ['#d9483c','#2f74c0','#2f9c6a','#d99a1f','#7d5bd0','#128f92'];
-const NAMES = ['You','Ava','Bo','Cass','Dev','Eli'];
 const PIECES = ['🚗','🚢','🎩','🐕','👢','🧵'];
+
+const LANDING = [29,20,21,21,23,23,22,22,22,22,60,21,24,22,23,26,26,28,27,29,27,26,26,25,25,29,25,25,26,24,24,25,24,25,23,22,21,25,20,22];
+const LAND_TOTAL = LANDING.reduce((a, b) => a + b, 0);
+const traffic = i => (LANDING[i] || 0) / LAND_TOTAL;
+
+const SET_EDGE = { orange:1.16, yellow:1.08, red:1.06, blue:1.04, sky:1.0, pink:.99, green:.96, brown:.86 };
+
+const PERSONAS = {
+  broker: {
+    name:'Ava', role:'the Broker',
+    line:'Ava trades her way to a set. She will buy the last street of a colour out of her own cash, ask you for one in return, and keep enough back to survive the rent she just enabled.',
+    buy:100, stray:140, mortgageToBuy:true, deny:1.15, railBias:1.05,
+    buildReserve:260, maxHouse:3, focus:'roi',
+    bail:120, stayLate:false, keepCard:false,
+    auctionMult:2.4, auctionStyle:'nibble', auctionCap:.55,
+    accept:1.05, cashCap:.45, bundle:2, aggression:.10, antiLeader:true, guardSet:1.0
+  },
+  landlord: {
+    name:'Bo', role:'the Landlord',
+    line:'Bo buys nearly everything he lands on and puts a roof on it the same turn. He holds almost no cash, never sweetens a deal, and dares you to bankrupt him before his houses do it to you.',
+    buy:40, stray:70, mortgageToBuy:true, deny:1.0, railBias:.95,
+    buildReserve:90, maxHouse:5, focus:'cheapest',
+    bail:200, stayLate:false, keepCard:false,
+    auctionMult:1.9, auctionStyle:'flat', auctionCap:.85,
+    accept:1.55, cashCap:.15, bundle:1, aggression:.35, antiLeader:false, guardSet:1.7
+  },
+  shark: {
+    name:'Cass', role:'the Shark',
+    line:'Cass counts the landings. She wants the oranges, blocks the street that would finish your colour, and will not hand you a set at any price she can survive refusing.',
+    buy:130, stray:175, mortgageToBuy:true, deny:1.6, railBias:1.0,
+    buildReserve:320, maxHouse:4, focus:'roi',
+    bail:150, stayLate:true, keepCard:false,
+    auctionMult:2.6, auctionStyle:'stonewall', auctionCap:.6,
+    accept:1.2, cashCap:.6, bundle:2, aggression:.10, antiLeader:true, guardSet:2.1
+  },
+  speculator: {
+    name:'Dev', role:'the Speculator',
+    line:'Dev treats a mortgage as leverage, not failure. He bids past sense at auction to keep the deed out of your hands, buys strays as currency, and builds the moment the rent is worth more than the cash.',
+    buy:70, stray:95, mortgageToBuy:true, deny:1.2, railBias:1.2,
+    buildReserve:140, maxHouse:4, focus:'roi',
+    bail:60, stayLate:false, keepCard:false,
+    auctionMult:2.05, auctionStyle:'nibble', auctionCap:.95,
+    accept:1.15, cashCap:.7, bundle:3, aggression:.14, antiLeader:false, guardSet:1.15
+  },
+  grudge: {
+    name:'Eli', role:'the Grudge',
+    line:'Eli is not trying to win the board. He is making sure you do not get it. He pays no bail, keeps his card, outbids you on the one street you need, and trades only to break a set he cannot own.',
+    buy:110, stray:150, mortgageToBuy:false, deny:1.7, railBias:1.0,
+    buildReserve:220, maxHouse:3, focus:'roi',
+    bail:999, stayLate:true, keepCard:true,
+    auctionMult:2.8, auctionStyle:'stonewall', auctionCap:.7,
+    accept:1.35, cashCap:.3, bundle:1, aggression:.12, antiLeader:false, guardSet:2.4
+  },
+  harbourmaster: {
+    name:'Fay', role:'the Harbourmaster',
+    line:'Fay collects the four transit lines and the works, because they pay every lap and no roof can be knocked out from under them. She moves slowly, keeps a deep reserve, and waits for the board to get expensive.',
+    buy:90, stray:120, mortgageToBuy:true, deny:1.25, railBias:2.1,
+    buildReserve:300, maxHouse:5, focus:'roi',
+    bail:180, stayLate:true, keepCard:false,
+    auctionMult:2.15, auctionStyle:'flat', auctionCap:.5,
+    accept:1.1, cashCap:.5, bundle:2, aggression:.18, antiLeader:true, guardSet:1.25
+  }
+};
+const PERSONA_ORDER = ['broker','landlord','shark','speculator','grudge','harbourmaster'];
+const NEUTRAL = {
+  name:'Trader', role:'',
+  buy:120, stray:140, mortgageToBuy:false, deny:1.0, railBias:1.0,
+  buildReserve:120, maxHouse:5, focus:'roi',
+  bail:150, stayLate:false, keepCard:false,
+  auctionMult:2.2, auctionStyle:'flat', auctionCap:1,
+  accept:1.0, cashCap:0, bundle:1, aggression:.25, antiLeader:true, guardSet:1.0
+};
+function personaOf(p){
+  return (p && PERSONAS[p.key]) || NEUTRAL;
+}
+function seatName(human, n){
+  return human ? 'You' : PERSONAS[PERSONA_ORDER[n % PERSONA_ORDER.length]].name;
+}
 
 const PIECE_ART = {
   '🚗':'<ellipse cx="16" cy="28.6" rx="12.6" ry="1.7" fill="rgba(8,20,32,.22)"/><path fill="rgba(0,0,0,.30)" d="M22.9 28.4a4.9 4.9 0 0 0-9.8 0zM8.6 28.4a3.9 3.9 0 0 0-7.8 0z"/><path fill="var(--brass)" d="M6.8 21.5 9 14.6a3.4 3.4 0 0 1 3.2-2.3h7.6a3.4 3.4 0 0 1 3.2 2.3l2.2 6.9z"/><path fill="var(--brass-deep)" d="M12.1 15.4h3.4v5.7h-4.5zM16.7 15.4h4.3v5.7h-4.3z"/><path fill="rgba(255,255,255,.35)" d="M12.6 15.8l1.4.5v4.4l-1.4-.4zM17.2 15.8l1.5.5v4.4l-1.5-.4z"/><path fill="var(--brass)" d="M3.6 21.5h24.8v6.4h-2.7a4.9 4.9 0 0 0-9.8 0h-4.4a3.9 3.9 0 0 0-7.8 0H3.6z"/><path fill="var(--brass-2)" d="M4 22.3h24v1H4z"/><circle cx="27" cy="23" r="1.1" fill="var(--surface)"/><circle cx="4.9" cy="23" r=".95" fill="var(--lose)"/><circle cx="18.6" cy="19.8" r=".7" fill="var(--brass-deep)"/><circle cx="20.8" cy="27.4" r="3.2" fill="var(--brass-deep)"/><circle cx="20.8" cy="27.4" r="2.2" fill="none" stroke="var(--brass-2)" stroke-width=".7"/><circle cx="20.8" cy="27.4" r="1.2" fill="var(--brass-2)"/><circle cx="20.8" cy="27.4" r=".5" fill="var(--brass-deep)"/><circle cx="6.9" cy="27.4" r="3.2" fill="var(--brass-deep)"/><circle cx="6.9" cy="27.4" r="2.2" fill="none" stroke="var(--brass-2)" stroke-width=".7"/><circle cx="6.9" cy="27.4" r="1.2" fill="var(--brass-2)"/><circle cx="6.9" cy="27.4" r=".5" fill="var(--brass-deep)"/>',
@@ -892,6 +979,12 @@ let turnLabel = '';
 let actionBarKey = '';
 let setupCfg = null;
 let setupRounds = 100;
+let allCpu = false;
+const WATCH_PACE = [.55, .32, .16];
+function aiPace(ms){
+  if(!allCpu) return ms;
+  return Math.max(40, Math.round(ms * WATCH_PACE[SETTINGS.watch()]));
+}
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const money = n => '$' + Math.round(n).toLocaleString('en-US');
@@ -925,9 +1018,16 @@ function shuffle(a){
 }
 
 function newState(cfg, rounds){
+  let cpuSeats = 0;
+  const seats = cfg.map(c => {
+    if(c.human) return {key:'human', name:c.name || 'You'};
+    const key = c.key || PERSONA_ORDER[cpuSeats++ % PERSONA_ORDER.length];
+    return {key, name:c.name || PERSONAS[key].name};
+  });
   return {
     players: cfg.map((c, i) => ({
-      id:i, name:c.name, color:COLORS[i], human:c.human, piece:c.piece || PIECES[i % PIECES.length],
+      id:i, name:seats[i].name, color:COLORS[i], human:c.human, piece:c.piece || PIECES[i % PIECES.length],
+      key:seats[i].key,
       cash:START_CASH, pos:0, inJail:false, jailTurns:0, cards:0, bankrupt:false
     })),
     owner: Array(40).fill(null),
@@ -1457,7 +1557,9 @@ function actionList(){
     if(p.cards > 0) button('🔑 Use card', 'usecard', 'ghost');
     button('🎲 Roll', 'roll', 'ghost');
   }
-  else note(state.pending === 'wait' ? 'Opponent is thinking…' : 'Tap the board for details');
+  else note(state.pending === 'wait'
+    ? (p.human ? 'Opponent is thinking…' : p.name + ' · ' + personaOf(p).role + ' is thinking…')
+    : 'Tap the board for details');
   if(!state.over && alive().length > 1 && p.human && (k === 'endturn' || k === 'again')) button('Trade', 'trade', 'ghost');
   return list;
 }
@@ -1635,15 +1737,20 @@ function raiseCash(p, target){
   const mine = ownedBy(p);
   let guard = 0;
   while(p.cash < target && guard++ < 200){
+    const idle = feedable(p);
+    if(idle.length){
+      idle.sort((a, b) => TILES[a].price - TILES[b].price);
+      if(mortgage(idle[0])) continue;
+    }
     const withHouses = mine.filter(i => state.houses[i] > 0);
     if(withHouses.length){
-      withHouses.sort((a, b) => state.houses[b] - state.houses[a]);
+      withHouses.sort((a, b) => buildScore(a) - buildScore(b) || state.houses[b] - state.houses[a]);
       if(sellHouse(withHouses[0], true)) continue;
     }
-    const free = mine.filter(i => !state.mortgaged[i] && !groupIdx(TILES[i].g || 'none').some(j => state.houses[j] > 0));
-    if(free.length){
-      free.sort((a, b) => TILES[a].price - TILES[b].price);
-      if(mortgage(free[0])) continue;
+    const bare = mine.filter(i => !state.mortgaged[i]);
+    if(bare.length){
+      bare.sort((a, b) => TILES[a].price - TILES[b].price);
+      if(mortgage(bare[0])) continue;
     }
     break;
   }
@@ -3389,7 +3496,7 @@ function fxTurn(p){
   if(!el) return;
   el.className = 'fxSweep';
   el.style.background = 'linear-gradient(90deg,transparent,' + p.color + ' 16%,' + p.color + ' 84%,transparent)';
-  el.textContent = p.name + (p.human ? '' : ' · computer') + ' to play';
+  el.textContent = p.name + (p.human ? '' : ' · ' + personaOf(p).role) + ' to play';
   fxDone(el, el.animate([
     { transform: 'translateX(-115%)', opacity: 0 },
     { transform: 'translateX(0)', opacity: 1, offset: .22 },
@@ -3941,20 +4048,50 @@ function groupStatus(p, g){
   };
 }
 
+const LAST_PIECE = 3.6;
+const SET_PRICE = 2.6;
+
+function rivalNearSet(p, i){
+  const g = TILES[i].g;
+  if(!g) return 0;
+  let best = 0;
+  alive().forEach(o => {
+    if(o.id === p.id) return;
+    const s = groupStatus(o, g);
+    if(s.mine === s.size - 1) best = Math.max(best, personaOf(p).deny);
+  });
+  return best;
+}
+
+function feedsRival(p, i){
+  const g = TILES[i].g;
+  if(!g || state.owner[i] !== p.id) return false;
+  return alive().some(o => o.id !== p.id && groupStatus(o, g).mine === groupStatus(o, g).size - 1);
+}
+
+function buildScore(i){
+  const tile = TILES[i];
+  const h = state.houses[i];
+  if(!tile || tile.t !== 'prop' || h >= 5) return 0;
+  return (tile.rent[h + 1] - tile.rent[h]) * traffic(i) / houseCost(i);
+}
+
 function propValue(p, i){
+  const per = personaOf(p);
   const tile = TILES[i];
   if(!tile) return 0;
+  const edge = SET_EDGE[tile.t === 'prop' ? tile.g : ''] || 1;
   let v = tile.price || 0;
   if(tile.t === 'prop'){
     const s = groupStatus(p, tile.g);
-    if(s.mine === s.size - 1) v = tile.price * 2.6;
-    else if(s.mine > 0) v = tile.price * 1.45;
-    else if(s.rivals > 0) v = tile.price * 1.15;
-    else v = tile.price * 0.9;
+    if(s.mine === s.size - 1) v = tile.price * LAST_PIECE * edge;
+    else if(s.mine > 0) v = tile.price * 1.45 * edge;
+    else if(s.rivals > 0) v = tile.price * 1.15 * Math.max(1, rivalNearSet(p, i)) * edge;
+    else v = tile.price * 0.9 * edge;
     if(state.mortgaged[i]) v *= 0.6;
   } else if(tile.t === 'rail'){
     const n = [...Array(40).keys()].filter(j => TILES[j].t === 'rail' && state.owner[j] === p.id).length;
-    v = tile.price * (1 + n * 0.4);
+    v = tile.price * (1 + n * 0.4) * per.railBias;
   } else if(tile.t === 'util'){
     const n = [...Array(40).keys()].filter(j => TILES[j].t === 'util' && state.owner[j] === p.id).length;
     v = tile.price * (n > 0 ? 1.7 : 0.9);
@@ -3965,26 +4102,57 @@ function propValue(p, i){
 function blockValue(p, i){
   const tile = TILES[i];
   const base = tile.price || 0;
-  const v = state.mortgaged[i] ? base * 0.6 : base * (tile.t === 'prop' ? 1.2 : 1.35);
-  return Math.round(v);
+  let k = state.mortgaged[i] ? 0.6 : (tile.t === 'prop' ? 1.2 : 1.35);
+  if(feedsRival(p, i)) k = SET_PRICE * (SET_EDGE[tile.g] || 1);
+  return Math.round(base * k);
+}
+
+function feedable(p){
+  return ownedBy(p).filter(i => {
+    if(state.mortgaged[i]) return false;
+    const g = TILES[i].g;
+    if(!g) return true;
+    const s = groupStatus(p, g);
+    return s.mine < s.size - 1 && !groupIdx(g).some(j => state.houses[j] > 0);
+  });
+}
+
+function financeFor(p, need){
+  if(p.cash >= need) return true;
+  if(!personaOf(p).mortgageToBuy) return false;
+  let guard = 0;
+  while(p.cash < need && guard++ < 3){
+    const idle = feedable(p);
+    if(!idle.length) break;
+    idle.sort((a, b) => TILES[a].price - TILES[b].price);
+    if(!mortgage(idle[0])) break;
+    log(p.name + ' mortgaged ' + TILES[idle[0]].name + ' to raise cash');
+  }
+  return p.cash >= need;
+}
+
+function aiWantsBuy(p, i){
+  const per = personaOf(p);
+  const tile = TILES[i];
+  const left = p.cash - tile.price;
+  const floor = Math.min(per.buy, 40);
+  if(tile.t === 'prop'){
+    const s = groupStatus(p, tile.g);
+    if(s.mine === s.size - 1 || rivalNearSet(p, i) > 0){
+      if(left >= floor) return true;
+      return per.mortgageToBuy && financeFor(p, tile.price + floor);
+    }
+    if(s.mine > 0) return left >= Math.min(per.buy, 60);
+    return left >= per.stray;
+  }
+  if(tile.t === 'rail' || tile.t === 'util') return left >= Math.max(40, Math.round(per.buy * .6));
+  return left >= per.stray;
 }
 
 function wouldComplete(p, i){
   const g = TILES[i].g;
   if(!g) return false;
   return groupIdx(g).every(j => j === i || state.owner[j] === p.id);
-}
-
-function aiWantsBuy(p, i){
-  const tile = TILES[i];
-  if(p.cash - tile.price < 120) return false;
-  if(tile.t === 'prop'){
-    const s = groupStatus(p, tile.g);
-    if(s.mine === s.size - 1) return p.cash - tile.price >= 0;
-    if(s.mine > 0) return p.cash - tile.price >= 60;
-  }
-  if(tile.t === 'rail' || tile.t === 'util') return p.cash - tile.price >= 80;
-  return p.cash - tile.price >= 140;
 }
 
 async function offerPurchase(p, i){
@@ -3998,7 +4166,7 @@ async function offerPurchase(p, i){
     buy = (await wait()) === 'buy';
     closeOfferCard();
   } else {
-    await sleep(420);
+    await sleep(aiPace(420));
     buy = aiWantsBuy(p, i);
     log(p.name + (buy ? ' is buying ' : ' passes on ') + tile.name);
   }
@@ -4010,7 +4178,7 @@ async function offerPurchase(p, i){
     render();
     fxSale(i);
     fxMoney(p.id, 'bank', tile.price);
-    await sleep(720);
+    await sleep(aiPace(720));
     return;
   }
   if(buy) toast('Not enough cash for ' + tile.name);
@@ -4025,25 +4193,19 @@ function auctionRaise(i){
 }
 
 function auctionValue(p, i){
-  const tile = TILES[i];
-  const s = tile.t === 'prop' ? groupStatus(p, tile.g) : null;
-  const rails = [...Array(40).keys()].filter(j => TILES[j].t === 'rail' && state.owner[j] === p.id).length;
-  const utils = [...Array(40).keys()].filter(j => TILES[j].t === 'util' && state.owner[j] === p.id).length;
-  let v = tile.price;
-  if(s){
-    if(s.mine === s.size - 1) v = tile.price * 2.2;
-    else if(s.mine > 0) v = tile.price * 1.35;
-    else if(s.rivals > 0) v = tile.price * 1.1;
-    else v = tile.price * 0.85;
-  } else if(tile.t === 'rail') v = tile.price * (1 + rails * 0.35);
-  else if(tile.t === 'util') v = tile.price * (utils > 0 ? 1.8 : 0.9);
-  return Math.min(Math.max(0, p.cash - 60), Math.round(v));
+  const per = personaOf(p);
+  const raw = propValue(p, i) * per.auctionMult / SET_PRICE;
+  const cap = Math.min(p.cash - 60, Math.round(p.cash * per.auctionCap));
+  return Math.max(0, Math.min(Math.max(0, cap), Math.round(raw)));
 }
 
 function aiAuctionAnswer(p, i, minBid){
+  const per = personaOf(p);
   const cap = auctionValue(p, i);
   if(minBid > cap) return 'withdraw';
-  const step = Math.max(AUCTION_STEP, Math.round(minBid * .25));
+  if(per.auctionStyle === 'stonewall') return {bid: cap};
+  const share = per.auctionStyle === 'nibble' ? .12 : .25;
+  const step = Math.max(AUCTION_STEP, Math.round(minBid * share));
   return {bid: Math.min(cap, minBid + step)};
 }
 
@@ -4057,11 +4219,18 @@ function bundleValue(p, ids, cash){
   return ids.reduce((s, i) => s + propValue(p, i), 0) + (cash || 0);
 }
 
+function acceptMargin(p, gives){
+  const per = personaOf(p);
+  return 1.12 * per.accept * (gives.some(i => feedsRival(p, i)) ? per.guardSet : 1);
+}
+
 function tradeAcceptable(p, gets, getsCash, gives, givesCash){
   const receive = bundleValue(p, gets, getsCash);
   const lose = gives.reduce((s, i) => s + blockValue(p, i), 0) + (givesCash || 0);
   if(lose <= 0) return receive > 0;
-  return receive >= lose * 1.12;
+  if(givesCash > 0 && p.cash - givesCash < 60) return false;
+  if(gets.length && !gainsColour(p, gives, gets)) return false;
+  return receive >= lose * acceptMargin(p, gives);
 }
 
 function spareDeeds(p){
@@ -4073,51 +4242,78 @@ function spareDeeds(p){
   });
 }
 
+function gainsColour(p, give, take){
+  const held = {};
+  ownedBy(p).forEach(i => {
+    const g = TILES[i].g;
+    if(g) held[g] = (held[g] || 0) + 1;
+  });
+  const after = Object.assign({}, held);
+  give.forEach(i => {
+    const g = TILES[i].g;
+    if(g && after[g]) after[g]--;
+  });
+  const groups = {};
+  take.forEach(i => {
+    const g = TILES[i].g;
+    if(!g) return;
+    after[g] = (after[g] || 0) + 1;
+    groups[g] = true;
+  });
+  return Object.keys(groups).some(g => after[g] > (held[g] || 0));
+}
+
+function wantedDeeds(p, o){
+  const out = [];
+  ownedBy(o).forEach(i => {
+    if(!tradeableDeed(i)) return;
+    const g = TILES[i].g;
+    if(!g || state.owner[i] === p.id) return;
+    const s = groupStatus(p, g);
+    if(s.mine === s.size - 1 && groupIdx(g).every(j => j === i || state.owner[j] === p.id)) out.unshift(i);
+    else if(s.mine >= 1 && s.mine < s.size - 1) out.push(i);
+  });
+  return out;
+}
+
 function aiTradeIdeas(p){
+  const per = personaOf(p);
   const ideas = [];
-  const spendable = Math.max(0, Math.min(p.cash - cashReserve(p), p.cash - 150));
+  const spendable = Math.max(0, Math.min(p.cash - cashReserve(p), p.cash - 150,
+    Math.round(p.cash * per.cashCap)));
   const ranked = alive().slice().sort((a, b) => netWorth(b) - netWorth(a));
   const leaderId = ranked.length > 1 && netWorth(ranked[0]) > netWorth(ranked[1]) ? ranked[0].id : null;
-  const spares = spareDeeds(p);
+  const sweet = spareDeeds(p);
   alive().forEach(o => {
     if(o.id === p.id) return;
-    const wants = {};
-    ownedBy(o).forEach(i => {
-      const g = TILES[i].g;
-      if(!g || !tradeableDeed(i)) return;
-      const miss = groupIdx(g).filter(j => state.owner[j] !== p.id);
-      if(!miss.length || miss.length > 2) return;
-      if(!miss.every(j => state.owner[j] === o.id && tradeableDeed(j))) return;
-      wants[g] = miss;
-    });
-    Object.keys(wants).forEach(g => {
-      const get = wants[g];
-      const gain = bundleValue(p, get, 0);
-      if(gain <= 0) return;
-      const oLoses = get.reduce((s, i) => s + blockValue(o, i), 0);
-      const devCost = GROUPS[g] ? GROUPS[g].house : 0;
-      const keep = cashReserve(p) + devCost;
-      const rich = p.cash > keep * 1.6 + 120;
-      const cashCap = rich ? Math.max(0, Math.min(spendable, 90)) : 0;
-      const bundles = [[]];
-      spares.forEach(i => bundles.push([i]));
-      if(spares.length > 1 && get.length > 1) bundles.push(spares.slice(0, 2));
-      bundles.forEach(give => {
-        if(give.some(i => wouldComplete(o, i))) return;
-        const giveVal = bundleValue(p, give, 0);
-        const oGets = bundleValue(o, give, 0);
-        const need = Math.ceil(oLoses * 1.12 - oGets);
-        const cash = Math.max(0, need);
-        if(cash > cashCap) return;
-        if(oGets + cash < oLoses * 1.12) return;
-        const net = gain - giveVal - cash;
-        if(give.length > 1) return;
-        if(net < Math.max(60, gain * 0.25)) return;
-        if(o.id === leaderId) return;
-        if(netWorth(o) > netWorth(p)) return;
-        ideas.push({partner: o.id, give: give.slice(), get: get.slice(), giveCash: cash, getCash: 0, net});
-      });
-    });
+    if(per.antiLeader && o.id === leaderId) return;
+    if(netWorth(o) > netWorth(p) * 1.25) return;
+    const take = wantedDeeds(p, o);
+    if(!take.length) return;
+    const theirs = ownedBy(p).filter(i => tradeableDeed(i) && wouldComplete(o, i));
+    const giveOpts = [[]].concat(sweet.map(i => [i]));
+    if(per.bundle > 1 && sweet.length > 1) giveOpts.push(sweet.slice(0, 2));
+    if(theirs.length) giveOpts.push(theirs.slice(0, 2));
+    const takeOpts = take.map(i => [i]);
+    if(take.length > 1) takeOpts.push(take.slice(0, 2));
+    giveOpts.forEach(give => takeOpts.forEach(want => {
+      const myGain = bundleValue(p, want, 0);
+      const myCost = give.reduce((s, i) => s + blockValue(p, i), 0);
+      const oGain = bundleValue(o, give, 0);
+      const oCost = want.reduce((s, i) => s + blockValue(o, i), 0);
+      if(oCost <= 0) return;
+      if(give.length && !gainsColour(p, give, want)) return;
+      const giveCash = Math.max(0, Math.ceil(oCost * acceptMargin(o, want) - oGain));
+      if(giveCash > 0 && giveCash > spendable) return;
+      let getCash = 0;
+      let net = myGain - myCost - giveCash;
+      if(net < 0 && oGain > oCost){
+        getCash = Math.min(Math.ceil(-net), Math.floor((oGain - oCost) * .8), Math.max(0, o.cash - 200));
+        net += getCash;
+      }
+      if(net < Math.max(20, myGain * per.aggression)) return;
+      ideas.push({from: p.id, partner: o.id, give: give.slice(), get: want.slice(), giveCash, getCash, net});
+    }));
   });
   return ideas;
 }
@@ -4125,7 +4321,7 @@ function aiTradeIdeas(p){
 let tradeMemory = {};
 
 function tradeKey(d){
-  return d.partner + '|' + d.get.join(',') + '|' + d.give.join(',');
+  return d.from + '|' + d.partner + '|' + d.get.join(',');
 }
 
 function aiFindTrade(p){
@@ -4147,16 +4343,17 @@ async function aiTryTrade(p){
   if(!deal) return;
   const partner = P(deal.partner);
   if(!partner || partner.bankrupt) return;
+  if(!partner.human && !tradeAcceptable(partner, deal.give, deal.giveCash, deal.get, deal.getCash)) return;
   if(partner.human){
     state.pending = 'trade';
     render();
-    const html = '<p class="note">' + p.name + ' wants to make a deal with you.</p>' +
+    const html = '<p class="note">' + p.name + ', ' + personaOf(p).role + ', wants to make a deal with you.</p>' +
       '<p style="font-size:13px">' + p.name + ' gives:<br><b>' + describeDeeds(deal.give) + '</b>' +
       (deal.giveCash ? ' plus ' + money(deal.giveCash) : '') + '</p>' +
       '<p style="font-size:13px">…for:<br><b>' + describeDeeds(deal.get) + '</b>' +
       (deal.getCash ? ' plus ' + money(deal.getCash) : '') + '</p>' +
-      '<p class="note">' + p.name + ' keeps ' + money(p.cash - deal.giveCash) + ' and you keep ' +
-      money(partner.cash + deal.giveCash) + '.</p>';
+      '<p class="note">' + p.name + ' keeps ' + money(p.cash - deal.giveCash + deal.getCash) + ' and you keep ' +
+      money(partner.cash + deal.giveCash - deal.getCash) + '.</p>';
     const answer = await askSheet('Trade offer · ' + p.name, html,
       [{label:'Accept', value:true, primary:true}, {label:'Decline', value:false}]);
     if(gen !== my) return;
@@ -4172,8 +4369,8 @@ async function aiTryTrade(p){
     return;
   }
   executeTrade(p, partner, deal, true);
-  log(p.name + ' traded with ' + partner.name);
-  await sleep(420);
+  log(p.name + ' traded with ' + partner.name + ' · ' + describeDeeds(deal.give) + (deal.giveCash ? ' + ' + money(deal.giveCash) : '') + ' for ' + describeDeeds(deal.get) + (deal.getCash ? ' + ' + money(deal.getCash) : ''));
+  await sleep(aiPace(460));
 }
 
 function auctionBidChoices(p, i, minBid){
@@ -4241,7 +4438,7 @@ async function auctionDeed(i, openedBy){
   log(tile.name + ' goes to auction · ' + P(openedBy).name + ' passed');
   render();
   SND.stamp();
-  await sleep(320);
+  await sleep(aiPace(320));
   if(gen !== my) return;
   let guard = 0;
   while(gen === my && !state.over && guard++ < 80){
@@ -4257,7 +4454,7 @@ async function auctionDeed(i, openedBy){
       log(p.name + ' cannot cover ' + money(minBid) + ' · out of the auction');
       a.turn = auctionNextTurn(a);
       render();
-      await sleep(260);
+      await sleep(aiPace(260));
       if(gen !== my) break;
       continue;
     }
@@ -4273,7 +4470,7 @@ async function auctionDeed(i, openedBy){
     } else {
       state.pending = 'auction';
       render();
-      await sleep(150);
+      await sleep(aiPace(150));
       if(gen !== my) break;
       answer = aiAuctionAnswer(p, i, minBid);
     }
@@ -4290,7 +4487,7 @@ async function auctionDeed(i, openedBy){
     }
     a.turn = auctionNextTurn(a);
     render();
-    await sleep(120);
+    await sleep(aiPace(120));
   }
   if(gen !== my) return;
   state.pending = null;
@@ -4301,11 +4498,11 @@ async function auctionDeed(i, openedBy){
     log(w.name + ' won ' + tile.name + ' at auction for ' + money(a.bid));
     render();
     fxSale(i);
-    await sleep(640);
+    await sleep(aiPace(640));
   } else if(!state.over){
     log('No bids · ' + tile.name + ' stays with the bank');
     render();
-    await sleep(260);
+    await sleep(aiPace(260));
   }
   state.auction = null;
   state.pending = null;
@@ -4416,6 +4613,15 @@ function canUnmortgage(p, i){
   return null;
 }
 
+function aiJailChoice(p){
+  const per = personaOf(p);
+  const danger = Math.max(rentPressure(p), setPressure(p));
+  if(per.stayLate && state.round > 8 && danger >= 150) return 'roll';
+  if(p.cards > 0 && !per.keepCard) return 'usecard';
+  if(p.cash >= per.bail) return 'bail';
+  return 'roll';
+}
+
 function aiUnmortgage(p){
   const mortgaged = ownedBy(p).filter(i => state.mortgaged[i]);
   if(!mortgaged.length) return;
@@ -4425,11 +4631,12 @@ function aiUnmortgage(p){
     const s = groupStatus(p, g);
     return s.mine === s.size;
   };
+  const keep = Math.max(260, personaOf(p).buildReserve);
   mortgaged.sort((a, b) => (inSet(b) ? 1 : 0) - (inSet(a) ? 1 : 0) || TILES[a].price - TILES[b].price);
   mortgaged.forEach(i => {
     if(canUnmortgage(p, i)) return;
     const cost = Math.ceil(TILES[i].price / 2 * 1.1);
-    if(p.cash - cost < 260) return;
+    if(p.cash - cost < keep) return;
     p.cash -= cost;
     state.mortgaged[i] = false;
     log(p.name + ' lifted the mortgage on ' + TILES[i].name);
@@ -4437,16 +4644,19 @@ function aiUnmortgage(p){
 }
 
 function aiInvest(p){
+  const per = personaOf(p);
   aiUnmortgage(p);
+  const cap = p.cash >= per.buildReserve * 2.2 ? 5 : per.maxHouse;
   let guard = 0;
   while(guard++ < 40){
-    const options = ownedBy(p).filter(i => !canBuild(p, i));
+    const options = ownedBy(p).filter(i => !canBuild(p, i) && state.houses[i] < cap);
     if(!options.length) break;
-    if(p.cash < 220) break;
-    options.sort((a, b) => state.houses[a] - state.houses[b] || TILES[a].price - TILES[b].price);
+    options.sort(per.focus === 'cheapest'
+      ? (a, b) => houseCost(a) - houseCost(b) || TILES[a].price - TILES[b].price
+      : (a, b) => buildScore(b) - buildScore(a) || houseCost(a) - houseCost(b));
     const target = options[0];
     const cost = houseCost(target);
-    if(p.cash - cost < 120) break;
+    if(p.cash - cost < per.buildReserve) break;
     state.houses[target]++;
     p.cash -= cost;
     log(p.name + ' built on ' + TILES[target].name);
@@ -4463,7 +4673,7 @@ async function playTurn(){
   setDie('?', '?');
   render();
   fxTurn(p);
-  await sleep(p.human ? 260 : 520);
+  await sleep(p.human ? 260 : aiPace(520));
   if(gen !== my) return;
   if(!p.human){
     await aiTryTrade(p);
@@ -4486,8 +4696,8 @@ async function playTurn(){
         if(choice === 'bail' && p.cash < BAIL) choice = 'roll';
         if(choice === 'usecard' && p.cards <= 0) choice = 'roll';
       } else {
-        await sleep(400);
-        choice = p.cards > 0 ? 'usecard' : (p.cash >= 150 ? 'bail' : 'roll');
+        await sleep(aiPace(400));
+        choice = aiJailChoice(p);
       }
       if(choice === 'bail'){
         await charge(p, null, BAIL, 'bail');
@@ -4543,7 +4753,7 @@ async function playTurn(){
         if(choice === 'end') again = false;
         else skipPrompt = true;
       } else {
-        await sleep(520);
+        await sleep(aiPace(520));
       }
     } else if(!state.over && !p.bankrupt){
       if(p.human){
@@ -4551,7 +4761,7 @@ async function playTurn(){
         render();
         await wait();
       } else {
-        await sleep(380);
+        await sleep(aiPace(380));
       }
     }
     if(gen !== my) return;
@@ -4618,6 +4828,7 @@ function startGame(cfg){
   keepAwake(true);
   tradeMemory = {};
   state = newState(cfg, setupRounds);
+  allCpu = state.players.every(p => !p.human);
   saveGame();
   buildBoard();
   render();
@@ -4635,6 +4846,7 @@ function resumeSnapshot(snap){
   keepAwake(true);
   tradeMemory = {};
   state = snap;
+  allCpu = state.players.every(p => !p.human);
   buildBoard();
   render();
   log('Resumed · ' + cur().name + ' to play');
@@ -4647,27 +4859,42 @@ function resumeGame(){
   resumeSnapshot(snap);
 }
 
+function nameSeats(cfg){
+  let cpuN = 0;
+  cfg.forEach(c => {
+    if(c.human) c.name = 'You';
+    else c.name = seatName(false, cpuN++);
+  });
+  return cfg;
+}
+
 function setupScreen(){
-  const cfg = setupCfg || [0,1].map(i => ({name:i === 0 ? NAMES[0] : NAMES[1], human:i === 0, piece:PIECES[i]}));
+  const cfg = nameSeats(setupCfg || [0,1].map(i => ({name:'', human:i === 0, piece:PIECES[i]})));
   setupCfg = cfg;
-  const rows = cfg.map((c, i) =>
-    '<div class="row" style="border-bottom:0;padding-bottom:2px"><span style="display:flex;align-items:center;gap:7px">' +
+  let seatN = 0;
+  const rows = cfg.map((c, i) => {
+    const key = c.human ? 'human' : PERSONA_ORDER[seatN++ % PERSONA_ORDER.length];
+    const per = PERSONAS[key];
+    return '<div class="row" style="border-bottom:0;padding-bottom:2px"><span style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">' +
     '<span class="swatch" style="background:' + COLORS[i] + '"></span>' +
-    '<b class="seatname">' + c.name + '</b></span>' +
+    '<b class="seatname">' + c.name + '</b>' +
+    (per ? '<span style="font-size:11px;color:var(--ink-3)">' + per.role + '</span>' : '') +
+    '</span>' +
     '<button class="chip ' + (c.human ? '' : 'on') + '" data-setup="toggle" data-i="' + i + '">' + (c.human ? 'You play' : 'Computer') + '</button></div>' +
     '<div class="chips">' + PIECES.map((pc, j) => {
       const taken = cfg.some((o, k) => k !== i && o.piece === pc);
       return '<button class="piecebtn ' + (c.piece === pc ? 'on' : '') + '" data-setup="piece" data-i="' + i +
         '" data-p="' + j + '" ' + (taken ? 'disabled' : '') + '>' + pieceMark(pc) + '</button>';
-    }).join('') + '</div>'
-  ).join('');
+    }).join('') + '</div>';
+  }).join('');
   const hasSave = !!loadGame();
   renderSheet('Harbor City', '<p class="note">A property trading game for 2–6 players. Roll, buy, build, and take the last rival down.</p>' +
     '<h3>Players: ' + cfg.length + '</h3><div class="chips">' +
     [2,3,4,5,6].map(n => '<button class="chip ' + (n === cfg.length ? 'on' : '') + '" data-setup="count" data-n="' + n + '">' + n + '</button>').join('') +
     '</div><h3>Round limit</h3><div class="chips">' +
     [[0,'No limit'],[50,'50'],[100,'100'],[200,'200']].map(o => '<button class="chip ' + (setupRounds === o[0] ? 'on' : '') + '" data-setup="rounds" data-n="' + o[0] + '">' + o[1] + '</button>').join('') +
-    '</div><h3>Seats</h3><div class="row"><span></span><button class="chip" data-setup="allcpu">All computer</button></div>' + rows,
+    '</div><h3>Seats</h3><div class="row"><span></span><button class="chip" data-setup="allcpu">All computer</button>' +
+      '<button class="chip" data-setup="watch">Watch 6</button></div>' + rows,
     [{label:'Start game', value:'start', primary:true, onclick:() => startGame(setupCfg)}]
       .concat(hasSave ? [{label:'Resume', value:'resume', onclick:() => resumeGame()}] : []));
 }
@@ -4679,7 +4906,7 @@ $('#sheet').addEventListener('click', e => {
   const cfg = setupCfg;
   if(mode === 'count'){
     const n = Number(el.dataset.n);
-    while(cfg.length < n) cfg.push({name:NAMES[cfg.length], human:false, piece:PIECES[cfg.length % PIECES.length]});
+    while(cfg.length < n) cfg.push({name:'', human:false, piece:PIECES[cfg.length % PIECES.length]});
     while(cfg.length > n) cfg.pop();
     setupScreen();
   } else if(mode === 'piece'){
@@ -4698,6 +4925,10 @@ $('#sheet').addEventListener('click', e => {
     setupRounds = Number(el.dataset.n);
     setupScreen();
   } else if(mode === 'allcpu'){
+    cfg.forEach(c => { c.human = false; });
+    setupScreen();
+  } else if(mode === 'watch'){
+    while(cfg.length < 6) cfg.push({name:'', human:false, piece:PIECES[cfg.length % PIECES.length]});
     cfg.forEach(c => { c.human = false; });
     setupScreen();
   }
@@ -5395,6 +5626,7 @@ function menuScreen(){
     {label:'Look: ' + (SETTINGS.theme() === 'auto' ? 'auto · device' : SETTINGS.theme()), onclick: () => { toggleTheme(); menuScreen(); }},
     {label:'Test vibration', onclick:() => { testHaptics(); menuScreen(); }},
     {label:'Artwork: ' + SETTINGS.quality(), onclick:() => { toggleQuality(); menuScreen(); }},
+    {label:'Watch speed: ' + SETTINGS.watchLabel(), onclick:() => { SETTINGS.cycleWatch(); menuScreen(); }},
     {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},
     {label:'New game', onclick:() => setupScreen()}
@@ -5438,7 +5670,10 @@ function rulesScreen(){
     '<h3>Detention</h3><p class="note">Pay ' + money(BAIL) + ' bail, use a card, or roll doubles. Three failed rolls and bail is charged automatically.</p>' +
     '<h3>Doubles</h3><p class="note">Roll again. Three in a row sends you to Detention.</p>' +
     '<h3>Round limit</h3><p class="note">When the round limit is reached the richest player on cash, deeds and buildings wins. Choose No limit for a fight to the last dollar.</p>' +
-    '<h3>Transit and utilities</h3><p class="note">Transit pays 25 / 50 / 100 / 200 as you collect lines. Utilities pay 4× the dice, or 10× with both.</p>', []);
+    '<h3>Transit and utilities</h3><p class="note">Transit pays 25 / 50 / 100 / 200 as you collect lines. Utilities pay 4× the dice, or 10× with both.</p>' +
+    '<h3>The six</h3>' + PERSONA_ORDER.map(k => '<p class="note"><b>' + PERSONAS[k].name + '</b>, ' +
+      PERSONAS[k].role + ' — ' + PERSONAS[k].line + '</p>').join('') +
+    '<p class="note">Set every seat to Computer, or tap <b>Watch 6</b>, to see all six play each other.</p>', []);
 }
 
 function showBanner(title, text, withButton){
@@ -5469,7 +5704,7 @@ if(restored){
   log('Saved game found · tap Menu then New game to start over');
   setupScreen();
 } else {
-  setupCfg = [{name:NAMES[0], human:true}, {name:NAMES[1], human:false}];
+  setupCfg = nameSeats([{name:'', human:true, piece:PIECES[0]}, {name:'', human:false, piece:PIECES[1]}]);
   state = newState(setupCfg, setupRounds);
   buildBoard();
   render();
