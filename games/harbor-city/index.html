@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.37.0">
+<meta name="hc-version" content="0.38.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -2918,9 +2918,45 @@ function fxPan(idx){
   return pt ? panOf(pt) : 0;
 }
 
+const FX_MAX = 28;
+const FX_DENSITY = .55;
+
+function fxLive(){
+  const l = $('#fx');
+  if(!l || !l.children) return 0;
+  let n = 0;
+  for(let i = 0; i < l.children.length; i++){
+    const c = l.children[i];
+    if(c && c.id !== 'fxSiren') n++;
+  }
+  return n;
+}
+
+function fxReap(keep){
+  const l = $('#fx');
+  if(!l || !l.children) return 0;
+  const live = [];
+  for(let i = 0; i < l.children.length; i++){
+    const c = l.children[i];
+    if(c && c.id !== 'fxSiren') live.push(c);
+  }
+  let cut = live.length - Math.max(0, keep);
+  for(let j = 0; j < live.length && cut > 0; j++, cut--){
+    if(live[j].remove) live[j].remove();
+  }
+  return cut > 0 ? cut : 0;
+}
+
+function fxRoom(want){
+  const n = Number(want);
+  if(!(n > 0)) return 0;
+  return Math.max(1, Math.round(n * FX_DENSITY));
+}
+
 function fxSpawn(cls, text){
   const layer = fxLayer();
   if(!layer) return null;
+  if(fxLive() >= FX_MAX) fxReap(FX_MAX - 1);
   const el = document.createElement(cls === 'div' ? 'div' : 'i');
   el.className = cls;
   if(text != null) el.textContent = text;
@@ -2929,8 +2965,19 @@ function fxSpawn(cls, text){
 }
 
 function fxDone(el, anim){
-  if(!anim) return;
-  anim.onfinish = () => { if(el && el.remove) el.remove(); };
+  if(!el || !el.remove) return;
+  const clear = () => { if(el.remove) el.remove(); };
+  if(!anim){
+    setTimeout(clear, 0);
+    return;
+  }
+  let life = 1200;
+  try{
+    const t = anim.effect && anim.effect.getTiming ? anim.effect.getTiming() : null;
+    if(t) life = (Number(t.duration) || 0) + (Number(t.delay) || 0);
+  }catch(e){}
+  anim.onfinish = clear;
+  setTimeout(clear, Math.max(60, life) + 160);
 }
 
 function fxShake(power){
@@ -2947,7 +2994,9 @@ function fxShake(power){
     { transform: 'translate(' + (m * .35) + 'px,' + (-m * .2) + 'px) rotate(.2deg)', offset: .8 },
     { transform: 'translate(0,0) rotate(0deg)' }
   ], { duration: Math.round((420) * FXT), easing: 'ease-out' });
-  if(a) a.onfinish = () => { el.style.willChange = ''; };
+  const release = () => { if(el.style) el.style.willChange = ''; };
+  if(a) a.onfinish = release;
+  setTimeout(release, Math.round(420 * FXT) + 140);
 }
 
 function fxFlash(color, strength){
@@ -2985,7 +3034,7 @@ function fxRing(pt, color, size, dur){
 function fxSparks(pt, colors, count, spread){
   if(!pt) return;
   const palette = Array.isArray(colors) ? colors : [colors || '#f6d423'];
-  const n = SETTINGS.calm() ? Math.max(3, Math.round((count || 16) / 3)) : (count || 16);
+  const n = fxRoom(SETTINGS.calm() ? Math.max(3, Math.round((count || 16) / 3)) : (count || 16));
   for(let k = 0; k < n; k++){
     const el = fxSpawn('fxSpark');
     if(!el) return;
@@ -3062,7 +3111,7 @@ function fxMoney(fromId, toId, amount){
   fxChip(fromId, 'loss');
   SND.coins(panOf(to));
   fxRing(from, fromId === 'bank' ? '#f6d423' : '#e5392f', 30, 520);
-  const count = Math.min(38, Math.max(16, Math.round(amount / 30) + 12));
+  const count = fxRoom(Math.min(14, Math.max(8, Math.round(amount / 90) + 6)));
   for(let k = 0; k < count; k++){
     const el = fxSpawn('fxBill', k % 4 === 0 ? '💰' : '💵');
     if(!el) return;
@@ -3080,7 +3129,7 @@ function fxMoney(fromId, toId, amount){
   }
   setTimeout(() => {
     fxRing(to, '#f6d423', 40, 700);
-    fxSparks(to, ['#f6d423', '#fff3b8', '#22a55b'], 14, 70);
+    fxSparks(to, ['#f6d423', '#fff3b8', '#22a55b'], 12, 70);
     if(toId === 'bank') fxAmount(from, '−' + money(amount), true);
     else fxAmount(to, '+' + money(amount), false);
     if(toId !== 'bank') fxChip(toId, 'gain');
@@ -3092,7 +3141,7 @@ function fxBurst(idx, emoji, count){
   if(!c) return;
   if(emoji === '🏠' || emoji === '🏨') SND.build(panOf(c));
   else if(emoji === '💵' || emoji === '✨') SND.coin(1, panOf(c));
-  const n = SETTINGS.calm() ? Math.max(2, Math.round((count || 10) / 3)) : (count || 10);
+  const n = fxRoom(SETTINGS.calm() ? Math.max(2, Math.round((count || 10) / 3)) : (count || 10));
   for(let k = 0; k < n; k++){
     const el = fxSpawn('fxEmoji', emoji);
     if(!el) return;
@@ -3142,7 +3191,7 @@ function fxSiren(){
 
 function fxRain(emoji, count){
   const w = (window && window.innerWidth) || 380;
-  const total = SETTINGS.calm() ? Math.min(count || 16, 4) : (count || 16);
+  const total = fxRoom(SETTINGS.calm() ? Math.min(count || 16, 4) : (count || 16));
   for(let k = 0; k < total; k++){
     const el = fxSpawn('fxRain', emoji);
     if(!el) return;
@@ -3160,7 +3209,7 @@ function fxRain(emoji, count){
 function fxConfetti(count, colors){
   const w = (window && window.innerWidth) || 380;
   const palette = colors || ['#f6d423', '#22a55b', '#e5392f', '#1f7bd0', '#d93f9f', '#f7941d'];
-  const total = SETTINGS.calm() ? Math.min(count || 26, 6) : (count || 26);
+  const total = fxRoom(SETTINGS.calm() ? Math.min(count || 26, 6) : (count || 26));
   for(let k = 0; k < total; k++){
     const el = fxSpawn('fxConfetti');
     if(!el) return;

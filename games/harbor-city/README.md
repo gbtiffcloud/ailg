@@ -183,7 +183,7 @@ that the size stays inside budget, and that the version matches the changelog.
 
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
-`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `cards`, `look`, `ai`, `settings`.
+`money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `cards`, `anim`, `look`, `ai`, `settings`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -246,6 +246,14 @@ still fires, because all eight of them used to sit below exactly those guards in
 cannot say whether the motor in your hand runs — the OS touch-feedback setting, battery saver and iOS's
 total absence of a Vibration API are all outside the sandbox.
 
+`anim` is the animation bench, and it exists because "too many animations playing at once" is countable.
+It floods the fx layer with confetti and sparks, drops every `onfinish` the stub would have fired, makes
+`animate()` produce nothing, and shakes the board — then fails if more than `FX_MAX` (28) nodes are ever live,
+if a single node survives, if `will-change` stays on the board, if one payment spawns more than 14 bills, or
+if a seven-step walk leaves anything alive behind it. The layer reaps its oldest node when it is full, so a
+busy turn evicts rather than stalls, and every spawned node carries a fallback removal 160 ms after its
+animation's own nominal end, which is why a dropped finish can no longer accumulate across a session.
+
 `paint` is the artwork bench, and it exists because the frame bench counts DOM writes and cannot see a single
 repaint. It counts the paint operators in the rules that cover the board — gradient layers, shadow layers,
 filters, backdrop blurs and background transitions — and multiplies each by the elements that wear it: 40
@@ -296,7 +304,9 @@ sheet and the memory of a decline), the look of the sheet (both token sets carry
 dead custom property, the board moulding, tile sheen, bar bevel, compass ring and brass crests), the
 haptic cues (each one firing from its own event, at a duration a motor can render, and still firing with
 the animation API and the board's geometry taken away), the cards (both of them flipping in and out, neither
-leaving the screen before its exit has run, and both still fading rather than popping when motion is calm) and the
+leaving the screen before its exit has run, and both still fading rather than popping when motion is calm), the
+fx layer under a flood (never more than 28 live nodes, nothing surviving a lost finish, the board always
+giving up its composited layer) and the
 settings gates (motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
 
 ## Releases
