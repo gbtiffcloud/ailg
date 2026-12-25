@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.38.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.39.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -573,19 +573,25 @@ without one gets a key from the seat on the way in, which is why 0.38.0 is a MIN
 - **`propValue()`** — what a deed is worth to me: **3.6×** price for a street that completes my colour
   (× `SET_EDGE`), 1.45× if I am part of it, 1.15× × `rivalNearSet()` to block, 0.9× stray, 0.6× mortgaged;
   rails compound 0.4× per line × `railBias`.
-- **`blockValue()`** — what I want for giving one up: 1.2× (street), 1.35× (rail/utility), 0.6× mortgaged, but
-  **2.6× × `SET_EDGE` when handing it over completes the receiver's colour**. `acceptMargin()` multiplies that
-  by `1.12 × accept × guardSet`. Between 1.2 and 3.6 sits the bargaining range that lets a trade clear at all;
-  flatten those two numbers and either nothing trades or the human buys sets for pocket change (that was the
-  0.37.0 behaviour at 1.34× list).
-- **`gainsColour(p, give, take)`** is the anti-churn guard: no trade may leave the trader holding no more of
-  every colour. Without it two computers shuffle the same two deeds back and forth indefinitely, each
-  "profiting" 3.6 − 2.6 on every pass. Two separate loops like that were live before this rule existed.
-- **`aiTradeIdeas()`** prices both sides of every candidate deal — one to three wanted deeds, one or two
-  offered deeds or none, cash in either direction — against the *partner's* reservation, then keeps the
-  ideas that clear on value, on `gainsColour`, on `cashSpendable`, and on never funding a partner 25% richer.
-  `aiFindTrade()` takes the best and remembers a decline for eight rounds **per proposer and per deed set**
-  (`tradeKey`), so a "no" from one opponent does not gag another and the same ask is not repeated.
+- **`blockValue()`** — what I want when **someone asks me** for a deed: 1.2× (street), 1.35× (rail/utility),
+  0.6× mortgaged, but **2.6× × `SET_EDGE` when handing it over completes the asker's colour**.
+  `acceptMargin()` multiplies that by `1.12 × accept × guardSet`. Measured 2026-12-25: Ava's price for one
+  $60 set-piece is $160, Cass $380, Eli $255.
+- **`tradeValue()`** — what I pay when **I** am the one proposing: a blocking tile at 1.2× list, no set
+  premium. These two are deliberately different and the difference is worth ~0.7× of the whole AI. A computer
+  that priced its own offers at `blockValue()` refused every deal it could afford and completed no colours:
+  the four-player ratio went 0.78 → 2.29 when the generator was put back on `tradeValue()` and the
+  `tradeAcceptable()` re-check was dropped from `aiTryTrade`. Do not "make the AI's offers honest" by
+  pointing them at `blockValue()`. It measures worse.
+- **`acceptMargin()` is one-sided on purpose.** It guards what is offered *to* the AI, which is where the human
+  is, and it is the whole of the 0.37.0 exploit fix (1.34× list → 2.9×+).
+- **`aiTradeIdeas()`** is the 0.37.0 generator with two changes: it prices the partner's deed with
+  `tradeValue()`, and the decline memory (`tradeKey`) is per proposer **and per deed set**. It offers spares
+  only, never a deed that completes the partner's colour, caps cash at $90, and refuses to fund a partner 25%
+  richer. An earlier rewrite — bundles, second-piece wants, mutual swaps, `gainsColour()` as a churn guard —
+  measured 0.54. It is deleted; do not reintroduce it without a probe run.
+- **`financeFor()`** is the one buying change that survived: a computer may mortgage idle deeds to reach the
+  last street of a colour. `feedable()` lists the deeds that are safe to mortgage.
 - **`financeFor()`** lets a computer mortgage idle deeds to buy — the last street of a colour used to be
   refused outright unless the exact cash was in hand. `feedable()` is the list of deeds that are safe to
   mortgage: no buildings in the group, and not the colour being pursued.
@@ -595,12 +601,26 @@ without one gets a key from the seat on the way in, which is why 0.38.0 is a MIN
 - **All-computer games** are supported end to end: nothing sets a human `pending`, `aiPace()` shortens every
   computer pause (`SETTINGS.watch()`, `hc.watch`), and `allCpu` is set in `startGame`/`resumeSnapshot`.
 
+### Where the strength actually is, measured
+
+Two benches, 2026-12-25, both 200 games, both against a frozen 0.37.0 control that scores **0.997×** against
+itself and a mirror null at **53.0–53.5%**:
+
+- **Duels** (buy/build/auction/jail only; `aiFindTrade` returns null with two players): all six **57.0%**,
+  +3.5 over null. Under the +8 bar, so no claim is made. Individual: Fay +7.5, Bo +7.0, Ava +5.0, Dev +5.0,
+  Eli −0.5, Cass −2.0.
+- **Four players, two of the six against two 0.37.0 seats**: **2.29×** their net worth, ahead in **72%** of
+  games, bankruptcies 1.06 vs 1.49. This is the claim.
+
+The single biggest lever was not a new idea: it was putting the build reserve back near $120–150 so houses
+land a lap earlier, and letting the trade generator price offers at `tradeValue()`. Getting the aggression
+backwards cost 46%; every "clever" rewrite that followed cost more.
+
 ### What is still the incumbent
 
-Buying thresholds, `cashReserve()` and the three-house-then-top-out rule are hand-set, not searched. Every
-measured re-tune of these was worse in 0.30.0, so nothing here claims the six are *stronger* than the old
-single brain — only that they are different, that the exploit in `blockValue` is closed and that the churn
-loops are gone. A strength claim still needs the probe in §4.
+Buying thresholds and `cashReserve()` remain hand-set. Cass at −2.0 in a duel is the known weak point: her
+3.9× ask means she never completes a colour head-to-head. Fixing her without flattening her character is the
+next experiment, and it needs the probe in §4, not a guess.
 
 ## 6. Where to take it next
 
