@@ -103,6 +103,8 @@ conclusions before fixing the method. Do all four:
 1. **Seed per game** — `let x = (n*2654435761)>>>0; Math.random = () => (x = (x*1664525+1013904223)>>>0)/4294967296;`
 2. **Alternate seats** across the game index so first-mover bias cancels.
 3. **Yield on `setImmediate`** in `pump()` (already the case, keep it) — a 4 ms timer made replays drift.
+   The `ai` test's four-computer game is seeded for the same reason: unseeded it asserted a rare event from a
+   single draw and failed CI roughly one run in twenty. Any full-game assertion gets a fixed seed list.
 4. **Include a null control in the same run** (both seats identical). The tested seat wins **58%** in the null
    case; without it every reading is off by 8 points.
 

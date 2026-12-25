@@ -2411,9 +2411,19 @@ async function aiTest() {
   reset(st);
   const before = h.trades();
   let houses = 0;
-  await runGame('ai-trades', mk(4), 100000, () => { const m = h.maxHouses(); if (m > houses) houses = m; });
+  const realSeeds = [20251225, 991, 7];
+  const realRandomForAi = Math.random;
+  try {
+    for (let g = 0; g < realSeeds.length && h.trades() - before < 1; g++) {
+      let x = realSeeds[g] >>> 0;
+      Math.random = () => (x = (x * 1664525 + 1013904223) >>> 0) / 4294967296;
+      await runGame('ai-trades-' + realSeeds[g], mk(4), 100000, () => { const m = h.maxHouses(); if (m > houses) houses = m; });
+    }
+  } finally {
+    Math.random = realRandomForAi;
+  }
   const traded = h.trades() - before;
-  if (traded < 1) failures.push('ai: four computers played a whole game without one trade');
+  if (traded < 1) failures.push('ai: ' + realSeeds.length + ' seeded four-computer games produced no trade');
   return 'set-completing deeds valued up, reserve kept, ' + built + ' houses built on a full set, ' +
     traded + ' cpu trades in a 4-handed game, offers reach the human';
 }
