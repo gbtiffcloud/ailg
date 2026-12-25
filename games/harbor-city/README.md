@@ -13,10 +13,11 @@ harbour ring, transport lines and utilities, colour groups, houses and hotels, m
 trading, two card decks, detention, and bankruptcy. Property names, places and art are original
 to Harbor City.
 
-- Turn-based play with animated token movement around the ring. The six playing pieces are chunky
-  filled silhouettes modeled on the real objects — a sedan, a tugboat, a top hat, a beagle face, a
-  work boot, a thread spool — in the board's ink with brass detail, set in brass-ringed medallions so
-  they match the board in both themes and render the same on every platform.
+- Turn-based play with animated token movement around the ring. The six playing pieces are cast-brass
+  miniatures drawn inline — a sedan, a tugboat, a top hat, a beagle face, a work boot, a thread spool —
+  modeled in the board's own brass with deep-brass shading, bright-brass highlights and ink detail, set
+  in brass-ringed medallions so they match the board in both themes and render the same on every
+  platform.
 - Landing on an unowned deed flips that property's card into the screen — symbol, colour group, price
   and the whole rent ladder on the front — with Buy and Skip on the card itself. Skip it and the deed
   goes to auction at once (see [Auctions](#auctions)).

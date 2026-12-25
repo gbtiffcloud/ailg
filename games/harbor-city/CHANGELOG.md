@@ -9,7 +9,7 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
-## [0.36.0] — 2026-12-25
+## [0.37.0] — 2026-12-25
 
 Cards were the one thing on screen that could still arrive and leave without being seen to move. The
 fortune card had a flip **in** — `cardIn`, a 0.62 s CSS animation — and no flip out at all: `finish()` ran
@@ -50,9 +50,9 @@ mutation on the deed card prints it for `the deed card`.
 What it cannot say: whether the flip looks right. The stub records keyframes and durations, not a single
 frame of it — the eye on the phone is still the judge.
 
-## [0.35.0] — 2026-12-25
+## [0.36.0] — 2026-12-25
 
-"0.34.0 fixed the vibration" is not something the phone agreed with, and "it got choppy a few versions
+"0.35.0 fixed the vibration" is not something the phone agreed with, and "it got choppy a few versions
 ago" needed a number before it needed a theory. Both came back to the same mistake: **the things that
 matter on a phone were the ones nothing measured.**
 
@@ -114,7 +114,7 @@ top-level or framed, standalone or a tab, the screen ratio, and the haptics stat
 counts and last refusal reason. That line is what turns "no haptics" into a fact — 0.34.0's rewrite cannot
 fix a phone whose browser never exposes the API, and only the phone can say which it is.
 
-## [0.34.0] — 2026-12-25
+## [0.35.0] — 2026-12-25
 
 The haptics were not broken, they were **unreachable**. Every vibration in the game fired from inside an
 effect, after the effect's own guard and after its sound: `fxDice()` returned early when the layer had no
@@ -160,6 +160,28 @@ What it cannot say: whether the phone in your hand buzzes. The stub records the 
 `navigator.vibrate`; the motor, the OS touch-feedback setting and battery saver are outside the sandbox,
 and on iOS there is nothing to call at all.
 
+## [0.34.0] — 2026-12-25
+
+Two notes from the device, both acted on: the icons needed far more detail, and they did not fit the
+palette. The second fixed the first — giving the pieces the board's own material also gave them a
+shading model to be detailed in.
+
+### Pieces as cast brass
+
+- **Every piece is modeled in the board's brass now** — body `var(--brass)`, recesses
+  `var(--brass-deep)`, highlights `var(--brass-2)`, ink only for the finest details — the classic
+  metal-token look, and the same tokens the medallions and moulding already use, so the pieces finally
+  belong to the board in both themes.
+- **Detail per object, layered like an illustration:** the sedan gets recessed glass with white
+  glints, a bright headlight, a red taillight, rimmed wheels with hubs and hub dots, a body crease
+  highlight and wheel-arch shadows; the tugboat gets a banded stack with a bright rim, smoke, a
+  roof-lit wheelhouse with two windows, three portholes, a bright waterline, a stern flag and sea
+  waves in `var(--sea)`; the top hat gets a top face, a crown highlight, a deep band with a sheen and
+  a shadow where crown meets brim; the beagle gets inner-ear shading, brow patches, glossy eyes with
+  glints, a light muzzle, an ink nose with a highlight and a mouth; the boot gets brass eyelets with
+  crossed laces, a dashed toe seam, a deep sole with tread notches and a bright sole edge; the spool
+  gets beveled flanges, a deep barrel with bright thread wraps and a trailing thread with a needle
+  eye.
 ## [0.33.0] — 2026-12-25
 
 0.32.0's line art was honest drawing and bad icon design: at 17px a 1.7px stroke flattens every shape,
