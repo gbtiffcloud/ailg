@@ -9,6 +9,29 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.34.0] — 2026-12-25
+
+Two notes from the device, both acted on: the icons needed far more detail, and they did not fit the
+palette. The second fixed the first — giving the pieces the board's own material also gave them a
+shading model to be detailed in.
+
+### Pieces as cast brass
+
+- **Every piece is modeled in the board's brass now** — body `var(--brass)`, recesses
+  `var(--brass-deep)`, highlights `var(--brass-2)`, ink only for the finest details — the classic
+  metal-token look, and the same tokens the medallions and moulding already use, so the pieces finally
+  belong to the board in both themes.
+- **Detail per object, layered like an illustration:** the sedan gets recessed glass with white
+  glints, a bright headlight, a red taillight, rimmed wheels with hubs and hub dots, a body crease
+  highlight and wheel-arch shadows; the tugboat gets a banded stack with a bright rim, smoke, a
+  roof-lit wheelhouse with two windows, three portholes, a bright waterline, a stern flag and sea
+  waves in `var(--sea)`; the top hat gets a top face, a crown highlight, a deep band with a sheen and
+  a shadow where crown meets brim; the beagle gets inner-ear shading, brow patches, glossy eyes with
+  glints, a light muzzle, an ink nose with a highlight and a mouth; the boot gets brass eyelets with
+  crossed laces, a dashed toe seam, a deep sole with tread notches and a bright sole edge; the spool
+  gets beveled flanges, a deep barrel with bright thread wraps and a trailing thread with a needle
+  eye.
+
 ## [0.33.0] — 2026-12-25
 
 0.32.0's line art was honest drawing and bad icon design: at 17px a 1.7px stroke flattens every shape,
