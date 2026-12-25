@@ -296,6 +296,15 @@ which is the one order every human source and Rodin's `C*` factor ("the extent o
 the available money and **potential building costs**") agree is backwards. Note the scope: `buildScore()` already
 divides by `houseCost()`, so *building* is cost-aware. It is only the trade valuation that is not.
 
+That was tried and rejected. Subtracting the cost of developing to `h` houses, with a floor of a third of gross
+so nothing goes negative, does fix the ranking — **blue > yellow > green > orange > red** — and costs 5% of
+strength at 96 games a seed (0.763 and 0.878, pooled **0.818** against 0.858). The reason is sharper than the
+number: `setPayoff('brown')` falls from 251 to 84, and the `ai` suite goes red with *"cpu found no trade for the
+deed it needs"*. A cost term that makes the cheapest sets look not worth completing stops the AI trading for
+them, and brown and sky are the sets a game is actually decided by early. Any future attempt has to keep the
+cheap colours above their own list value — apply the cost to the *buyer's ceiling* only, or floor it at a
+multiple of the set's list price rather than a fraction of gross rent.
+
 **Ding sets the noise floor, from outside this repo.** In a six-player game, spending as much as possible on
 property is the optimum — the 3- and 4-player optima are ½ and ¾ of expected net worth, but the six-player curve
 is monotone. That is independent support for the near-total buying in item 1 of the table above, on this game's
@@ -939,11 +948,11 @@ used to open with are done: the bench dispatches and proves it (§4), consent is
 6. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
    chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it. With
    negotiation public, this is now observable: a coalition would be visible in the log as it forms.
-7. **Give `setPayoff` a build-cost term, and leave `LANDING` alone.** §4 settled the table: `LANDING` is
-   stale against the literature and *still worth 14%* over the correct one, so do not "fix" it. The live
-   question is the other half of the old item — `setPayoff` is gross rent with no development cost, which is
-   why it ranks green above orange. Rodin's `C*` and every human source agree that is backwards. Add the cost
-   side to the trade valuation only, since `buildScore()` already has it.
+7. **Give `setPayoff` a build-cost term — but not the obvious one — and leave `LANDING` alone.** §4 settled the
+   table: `LANDING` is stale against the literature and *still worth 14%* over the correct one, so do not "fix"
+   it. `setPayoff` is gross rent with no development cost, which is why it ranks green above orange, and
+   Rodin's `C*` says that is backwards. Subtracting the build cost outright was measured and rejected (0.818,
+   and it stops the AI trading for the brown set). Keep the cheap colours above their own list value next time.
 
 The six are distinct, both structural bugs are closed, and the measurement exists. Unmeasured ideas worth a
 try: the three-house rush as a *denial* (there is no bank house limit in this game, so it is about cash
