@@ -9,6 +9,57 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.38.0] — 2026-12-25
+
+The complaint was "it overloads when too many animations are playing", and the fx layer had no ceiling of
+any kind. One payment dragged **16 to 38 bill elements** across the board, each with its own `will-change`,
+plus fourteen sparks at the end of the flight; a seven-step walk stacked **118 animations and 29 live nodes**
+at its peak. Worse, none of them were guaranteed to leave: `fxDone()` opened with `if(!anim) return;`, so an
+element whose `animate()` produced nothing was **never removed**, and every node that stayed behind kept its
+composited layer. `fxShake()` released `will-change` only when its animation finished, so one dropped finish
+left the whole board promoted for the rest of the session. That is what "gets worse the longer you play"
+looks like from the inside.
+
+### Measured, one seeded run
+
+| | 0.37.0 | 0.38.0 |
+|---|---|---|
+| Bill elements per payment | 22 | **5** |
+| Animations per payment | 39 | **15** |
+| Animations for a seven-step walk | 118 | **75** |
+| Peak live fx nodes in that walk | 29 | **17** |
+
+### A ceiling, and a guaranteed exit
+
+- **`FX_MAX = 28` live nodes.** `fxSpawn()` reaps the **oldest** node when the layer is full, so the newest
+  effect always plays and the layer can never grow past the cap — not on a dense turn, not over a long game.
+  Nothing is refused: a full layer evicts, it does not swallow the effect the player just triggered.
+- **`FX_DENSITY = .55`, applied in one place.** Every burst — sparks, confetti, rain, the money burst —
+  passes through `fxRoom()`, so the count lives in a single constant instead of eight call sites. The money
+  burst's own formula came down too, from `16…38` bills to `8…14` before density, because it was the largest
+  thing on the board by a factor of two.
+- **`fxDone()` cannot leak.** It reads the duration and delay off the animation it was given and arms a
+  fallback removal for 160 ms after the nominal end; when `animate()` produced no animation at all it removes
+  the element on the next tick instead of returning. A finish event is now an optimisation, not the only way
+  out.
+- **`fxShake()` releases `will-change` on a timer as well as on `onfinish`**, so the board cannot stay
+  composited because one animation never reported finishing.
+
+### Bench
+
+`node tools/harness.js anim` (also part of `all`). It floods the layer with confetti and sparks and fails if
+more than `FX_MAX` nodes are ever live; drops every `onfinish` and fails if a node survives; makes `animate()`
+return nothing and fails if a node leaks; shakes the board with finishes dropped and fails if `will-change`
+stays; fails if one payment spawns more than 14 bills; and fails if a seven-step walk peaks over the cap or
+leaves anything alive. Proved by putting the faults back: the old `fxDone` prints `28 fx nodes survived their
+animation having no finish event, which is the leak that builds up over a session` and `28 fx nodes leaked
+when animate() produced no animation`; the timer-less shake prints `will-change stayed on the board after the
+shake with its finish dropped`; density at 1 with the old money formula prints `one payment spawned 22 bill
+animations, over the 14 budget`.
+
+What it cannot say: the frame time on a phone. It counts nodes and their lifetimes, and the paint cost of
+what they draw is the `paint` bench's problem, not this one's.
+
 ## [0.37.0] — 2026-12-25
 
 Cards were the one thing on screen that could still arrive and leave without being seen to move. The

@@ -3,13 +3,13 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.37.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.38.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
 
 One self-contained file: `games/harbor-city/index.html` — markup, one `<style>`, one `<script>`, no build
-step, no dependencies, no network, no external assets. Budget 400 KB (currently ~228 KB).
+step, no dependencies, no network, no external assets. Budget 400 KB (currently ~229 KB).
 
 | What | Where |
 |---|---|
@@ -26,7 +26,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 
 Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai settings`).
+offer auction slots money sound mix dance timbre perf frame jail haptics paint cards anim look ai settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -383,6 +383,23 @@ transform:none}` must never come back, because that override is what made a calm
 
 The stub records keyframes and durations; it cannot see the flip. Whether it reads as a card turning is the
 phone's judgment, so do not claim the animation looks right from a passing suite.
+
+### The fx layer (animation load)
+
+`FX_MAX = 28` live nodes on `#fx`, oldest-first reap in `fxSpawn()`, `FX_DENSITY = .55` applied once in
+`fxRoom()`, and a fallback removal in `fxDone()` armed from the animation's own timing. Those four facts are
+the whole budget, and each one was missing in 0.37.0: one payment spawned 16–38 bill elements, a seven-step
+walk peaked at 29 live promoted nodes and 118 animations, and `fxDone()` began with `if(!anim) return;`, so an
+element whose `animate()` produced nothing stayed on the layer **for the rest of the session** — with
+`will-change: transform` on it. `fxShake()` had the same shape of bug on `#boardwrap`.
+
+Rules: every particle burst goes through `fxRoom()`, never a literal count; nothing may be removed only by
+`onfinish`; anything that sets `will-change` in JS clears it on a timer as well as on a finish; and a full
+layer **evicts the oldest**, never refuses the newest — the effect the player just triggered is the one they
+should see. `tools/harness.js anim` asserts all of it, including with finishes dropped and with `animate()`
+returning nothing, which is the state a real browser can reach and the stub cannot.
+
+What it cannot measure: frame time. It counts nodes and lifetimes; `paint` covers what they draw.
 
 ### The paint bench (artwork cost)
 

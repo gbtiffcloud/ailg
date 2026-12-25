@@ -67,7 +67,7 @@ function mkEl(tag) {
           willChange: this.style ? String(this.style.willChange || '') : ''
         });
       }
-      setTimeout(() => { if (a.onfinish) a.onfinish(); }, 0);
+      if (!globalThis.__dropFinishes) setTimeout(() => { if (a.onfinish) a.onfinish(); }, 0);
       return a;
     },
     getAnimations() { return (this._anims || []).filter(a => !a.cancelled); },
@@ -422,6 +422,22 @@ fxJailLand = function(){
   diagText,
   hapticsCues: () => HAPTICS.cues(),
   fxLand, fxHop, fxDice, fxJailLand, fxSale, fxBankrupt, fxGoBonus, fxDeedOffer, fxCard,
+  fxSparks, fxRain, fxBurst, fxLive, fxReap, fxRoom, FX_MAX, fxClear: () => fxReap(0),
+  dropFinishes(on){ globalThis.__dropFinishes = !!on; },
+  nullAnimate(on){
+    if (on) {
+      if (globalThis.__nullAnim) return;
+      globalThis.__nullAnim = document.createElement;
+      document.createElement = function (tag) {
+        const el = globalThis.__nullAnim(tag);
+        if (el) el.animate = () => null;
+        return el;
+      };
+    } else if (globalThis.__nullAnim) {
+      document.createElement = globalThis.__nullAnim;
+      globalThis.__nullAnim = null;
+    }
+  },
   breakFx(on){
     if (on) {
       if (globalThis.__fxBreak) return;
@@ -831,6 +847,102 @@ function softMoves(entries) {
   return entries.filter(en => (en.keyframes || []).some(k => /scale/.test(String(k.transform || ''))));
 }
 
+const ANIM_TURN_BUDGET = 260;
+
+async function animTest() {
+  h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
+  await new Promise(r => realSetTimeout(r, 30));
+  const st = h.getState();
+  if (!st) { failures.push('anim: no game to animate'); return null; }
+  st.players.forEach(p => { p.cash = 9000; });
+  st.owner.fill(1);
+  const a = st.players[0];
+  a.pos = 0;
+  h.render();
+
+  const cap = h.FX_MAX;
+  const live = () => h.fxLive();
+  if (!(cap >= 12 && cap <= 40)) failures.push('anim: an fx budget of ' + cap + ' is not a sensible cap');
+
+  h.fxClear();
+  globalThis.__animLog = [];
+  for (let i = 0; i < 6; i++) h.fxConfetti(80);
+  const flood = live();
+  if (flood > cap) failures.push('anim: a confetti flood left ' + flood + ' nodes on the fx layer, over the ' + cap + ' budget');
+  for (let i = 0; i < 6; i++) h.fxSparks({ x: 30, y: 30 }, ['#fff', '#f6d423'], 40, 90);
+  const flood2 = live();
+  if (flood2 > cap) failures.push('anim: stacked sparks left ' + flood2 + ' nodes, over the ' + cap + ' budget');
+  if (!(globalThis.__animLog || []).length) failures.push('anim: a flood animated nothing at all');
+
+  for (let i = 0; i < 14; i++) await tick();
+  if (live() !== 0) failures.push('anim: ' + live() + ' nodes stayed on the fx layer after their animations finished');
+
+  h.dropFinishes(true);
+  for (let i = 0; i < 8; i++) h.fxConfetti(60);
+  const dropped = live();
+  if (dropped > cap) failures.push('anim: with finishes dropped ' + dropped + ' nodes were live, over the ' + cap + ' budget');
+  for (let i = 0; i < 14; i++) await tick();
+  const survived = live();
+  h.dropFinishes(false);
+  if (survived !== 0) failures.push('anim: ' + survived + ' fx nodes survived their animation having no finish event, which is the leak that builds up over a session');
+
+  h.nullAnimate(true);
+  for (let i = 0; i < 4; i++) h.fxConfetti(50);
+  for (let i = 0; i < 14; i++) await tick();
+  const nullLeft = live();
+  h.nullAnimate(false);
+  if (nullLeft !== 0) failures.push('anim: ' + nullLeft + ' fx nodes leaked when animate() produced no animation');
+
+  const board = h.boardEl();
+  h.dropFinishes(true);
+  h.fxShake(10);
+  const promoted = String(board.style.willChange || '');
+  for (let i = 0; i < 8; i++) await tick();
+  const released = String(board.style.willChange || '');
+  h.dropFinishes(false);
+  if (promoted !== 'transform') failures.push('anim: the board shake did not promote the board while it ran, so the check proves nothing');
+  if (released !== '') failures.push('anim: will-change stayed on the board after the shake with its finish dropped, which keeps the whole board composited for the session');
+
+  h.fxClear();
+  globalThis.__animLog = [];
+  a.pos = 7;
+  h.render();
+  await h.charge(a, st.players[1], 300);
+  const bills = (globalThis.__animLog || []).filter(en => String((en.el && en.el.className) || '') === 'fxBill').length;
+  if (!bills) failures.push('anim: a payment animated no money at all');
+  if (bills > 14) failures.push('anim: one payment spawned ' + bills + ' bill animations, over the 14 budget');
+  for (let i = 0; i < 16; i++) await tick();
+
+  h.fxClear();
+  globalThis.__animLog = [];
+  a.pos = 0;
+  h.render();
+  let done = false;
+  const walk = h.moveAndLand(a, 7).then(() => { done = true; });
+  let peak = 0;
+  for (let i = 0; i < 700 && !done; i++) {
+    await tick();
+    if (h.getSheet && h.getSheet()) h.answerSheet(true);
+    if (h.fundsOpen && h.fundsOpen()) {
+      const f = h.fundsInfo();
+      const holder = h.getState().players[f.p];
+      if (holder.cash >= f.need) h.fundPay(); else h.fundGiveUp();
+    }
+    if (live() > peak) peak = live();
+  }
+  await walk;
+  const started = (globalThis.__animLog || []).length;
+  for (let i = 0; i < 16; i++) await tick();
+  const left = live();
+  if (peak > cap) failures.push('anim: a seven-step walk peaked at ' + peak + ' live fx nodes, over the ' + cap + ' budget');
+  if (started > ANIM_TURN_BUDGET) failures.push('anim: a seven-step walk started ' + started + ' animations, over the ' + ANIM_TURN_BUDGET + ' runaway budget');
+  if (left !== 0) failures.push('anim: ' + left + ' fx nodes were still alive after a whole turn');
+
+  return 'fx layer capped at ' + cap + ' nodes (peak ' + peak + ' in a seven-step walk), ' + bills +
+    ' bills for a payment, ' + started + ' animations for that walk, nothing survives a dropped finish or an ' +
+    'animate() that returns nothing, and the board gives up its layer';
+}
+
 async function cardsTest() {
   h.startGame([{ name: 'You', human: true, piece: '🚗' }, { name: 'Cpu', human: false, piece: '🐕' }]);
   await new Promise(r => realSetTimeout(r, 30));
@@ -1037,10 +1149,11 @@ async function settingsTest() {
   if (S.motion() !== 'full') failures.push('settings: motion should default to full, got ' + S.motion());
   if (S.calm()) failures.push('settings: calm should default off');
 
+  h.fxClear();
   const fullBefore = h.fxNodes();
   h.fxConfetti(24);
   const fullSpawned = h.fxNodes() - fullBefore;
-  if (fullSpawned < 20) failures.push('settings: full motion spawned only ' + fullSpawned + ' confetti');
+  if (fullSpawned < 10) failures.push('settings: full motion spawned only ' + fullSpawned + ' confetti');
 
   let shakes = 0;
   const board = h.boardEl();
@@ -1057,6 +1170,7 @@ async function settingsTest() {
   h.fxShake(10);
   if (shakes !== 0) failures.push('settings: shake still ran in calm motion');
 
+  h.fxClear();
   const calmBefore = h.fxNodes();
   h.fxConfetti(24);
   const calmSpawned = h.fxNodes() - calmBefore;
@@ -2706,6 +2820,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'paint') {
     const out = await paintTest();
     if (out) console.log('paint: ' + out);
+  }
+  if (mode === 'all' || mode === 'anim') {
+    const out = await animTest();
+    if (out) console.log('anim: ' + out);
   }
   if (mode === 'all' || mode === 'cards') {
     const out = await cardsTest();
