@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.34.0">
+<meta name="hc-version" content="0.37.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -472,13 +472,12 @@ html[data-theme="dark"] .fxDicePanel{background:rgba(21,42,55,.98);border-color:
 .die.landed{animation:dieLand .5s cubic-bezier(.3,1.7,.5,1)}
 @keyframes dieLand{0%{transform:scale(1.55) rotate(-12deg)}100%{transform:scale(1) rotate(0)}}
 .fxCard{position:fixed;inset:0;z-index:76;display:grid;place-items:center;padding:18px;
-  background:rgba(12,22,36,.62);animation:fadeIn .15s ease-out}
+  background:rgba(12,22,36,.62);animation:fadeIn .15s ease-out;perspective:900px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .fxCardInner{width:min(350px,92vw);border-radius:24px;padding:22px 20px;text-align:center;
   background:linear-gradient(170deg,var(--surface),var(--surface-2));
   box-shadow:0 26px 60px rgba(16,32,48,.5),inset 0 1px 0 var(--tile-sheen);border:6px solid var(--frame-3);
-  animation:cardIn .62s cubic-bezier(.2,1.5,.4,1)}
-@keyframes cardIn{0%{transform:rotateY(90deg) scale(.45);opacity:0}65%{opacity:1}100%{transform:rotateY(0) scale(1);opacity:1}}
+  transform-style:preserve-3d;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .fxCardInner.f{border-color:#7c3aed;box-shadow:0 26px 60px rgba(124,58,237,.5)}
 .fxCardInner.c{border-color:#1f7bd0;box-shadow:0 26px 60px rgba(31,123,208,.5)}
 .fxCardDeck{display:block;font-size:13px;font-weight:900;letter-spacing:.28em;color:var(--ink-3)}
@@ -547,17 +546,26 @@ html[data-theme="dark"] .fxDeed .fd-price b{color:var(--ink)}
 html.calm #dice.live,html.calm .die.rolling,html.calm .act.primary.pulse,
 html.calm #fxSiren.on,html.calm #fxSiren.on:after,html.calm .tile.pulse,html.calm .pchip.active,
 html.calm .pchip.gain,html.calm .pchip.loss,html.calm .die.landed,
-html.calm .fxCard,html.calm .fxCardInner,html.calm .fxCardIcon,
+html.calm .fxCardIcon,
 html.calm #sheet,html.calm .card-sheet,html.calm .banner,html.calm .banner .box,html.calm .houses.pop i{animation:none}
-html.calm .fxCard,html.calm .fxCardInner{opacity:1;transform:none}
 html.calm .fxDeed,html.calm .fxDeed .fd-acts{animation:none}
 html.calm .houses.pop i{transform:none}
 html.calm #dice.live:after,html.calm .act.primary.pulse:after,html.calm .pchip.active:after{display:none}
+html[data-quality="light"] #boardwrap{background:none}
+html[data-quality="light"] #board{box-shadow:0 0 0 3px var(--brass),0 10px 22px rgba(8,20,32,.22)}
+html[data-quality="light"] .tile{box-shadow:0 1px 2px rgba(8,20,32,.16);transition:color .2s}
+html[data-quality="light"] .tile.mort{color:var(--tile-mort-ink)}
+html[data-quality="light"] .tile.here{box-shadow:inset 0 0 0 2px #f0b429,0 0 10px -2px rgba(240,180,41,.5)}
+html[data-quality="light"] .tile.owned{box-shadow:inset 0 0 0 2px var(--oc)}
+html[data-quality="light"] .tile>.bar:after{background:none}
+html[data-quality="light"] .tile>.ico{filter:none}
+html[data-quality="light"] .tile.corner>.cico{background:radial-gradient(circle at 38% 30%,#fff,var(--center-2) 96%);
+  box-shadow:0 0 0 2px var(--brass-2),0 3px 8px rgba(0,0,0,.22)}
+html[data-quality="light"] #dice{background:var(--surface-2);backdrop-filter:none;-webkit-backdrop-filter:none}
 @media (prefers-reduced-motion: reduce){
   #dice.live,.die.rolling,.act.primary.pulse,#fxSiren.on,#fxSiren.on:after,.tile.pulse,.pchip.active,
-  .pchip.gain,.pchip.loss,.die.landed,.fxCard,.fxCardInner,.fxCardIcon,
+  .pchip.gain,.pchip.loss,.die.landed,.fxCardIcon,
   #sheet,.card-sheet,.banner,.banner .box,.houses.pop i{animation:none}
-  .fxCard,.fxCardInner{opacity:1;transform:none}
   .fxDeed,.fxDeed .fd-acts{animation:none}
   .houses.pop i{transform:none}
   #dice.live:after,.act.primary.pulse:after,.pchip.active:after{display:none}
@@ -588,6 +596,91 @@ const $ = s => document.querySelector(s);
 
 const HC_VERSION = (document.querySelector('meta[name="hc-version"]') || {}).content || 'dev';
 
+const HAPTICS = (function(){
+  const MIN_PULSE = 12;
+  const MIN_GAP = 30;
+  const CUES = {
+    toggle: [14],
+    step: [12],
+    land: [18],
+    deed: [16],
+    dice: [0, 24, 34, 24],
+    go: [0, 20, 26, 20, 46],
+    sale: [0, 22, 44, 22],
+    jail: [60, 40, 60, 40, 140],
+    bankrupt: [220]
+  };
+  function read(k, d){
+    try{ const v = localStorage.getItem(k); return v == null ? d : v; }catch(e){ return d; }
+  }
+  function write(k, v){
+    try{ localStorage.setItem(k, String(v)); }catch(e){}
+  }
+  let enabled = read('hc.haptics', 'on') !== 'off';
+  let plays = 0, dropped = 0, lastCue = '', lastAt = 0, lastError = '';
+
+  function available(){
+    try{ return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; }catch(e){ return false; }
+  }
+  function shape(cue){
+    const base = CUES[cue];
+    if(!base) return null;
+    return base.map(ms => (ms > 0 && ms < MIN_PULSE ? MIN_PULSE : ms));
+  }
+  function play(cue){
+    const pattern = shape(cue);
+    if(!pattern || !enabled) return false;
+    if(!available()){ dropped++; lastError = 'no vibrator on this device'; return false; }
+    const now = Date.now();
+    if(cue === lastCue && now - lastAt < MIN_GAP){ dropped++; return false; }
+    try{
+      const ok = navigator.vibrate(pattern);
+      lastCue = cue;
+      lastAt = now;
+      if(ok === false){ dropped++; lastError = 'the platform refused the vibration'; return false; }
+      plays++;
+      lastError = '';
+      return true;
+    }catch(e){
+      dropped++;
+      lastError = String((e && e.message) || e);
+      return false;
+    }
+  }
+  function cancel(){
+    if(!lastCue) return;
+    lastCue = '';
+    try{ if(available()) navigator.vibrate(0); }catch(e){}
+  }
+  function toggle(){
+    enabled = !enabled;
+    write('hc.haptics', enabled ? 'on' : 'off');
+    if(enabled){ lastCue = ''; play('toggle'); }
+    else cancel();
+    return enabled;
+  }
+  function label(){
+    if(!available()) return 'not on this device';
+    return enabled ? 'on' : 'off';
+  }
+  function cues(){ return Object.assign({}, CUES); }
+  function report(){
+    return { supported: available(), enabled: enabled, plays: plays, dropped: dropped, lastCue: lastCue, lastError: lastError };
+  }
+  try{
+    if(typeof document !== 'undefined' && document.addEventListener){
+      document.addEventListener('visibilitychange', () => { if(document.hidden) cancel(); });
+    }
+    if(typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', cancel);
+  }catch(e){}
+
+  return {
+    MIN_PULSE: MIN_PULSE,
+    play: play, cancel: cancel, toggle: toggle, on: () => enabled,
+    label: label, available: available, cues: cues, report: report
+  };
+})();
+
 const SETTINGS = (function(){
   function read(k, d){
     try{ const v = localStorage.getItem(k); return v == null ? d : v; }catch(e){ return d; }
@@ -599,7 +692,7 @@ const SETTINGS = (function(){
     try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; }
   })();
   let motion = read('hc.motion', prefersCalm ? 'calm' : 'full');
-  let haptics = read('hc.haptics', 'on') !== 'off';
+  let quality = read('hc.quality', 'full') === 'light' ? 'light' : 'full';
   let theme = read('hc.theme', 'auto');
   const THEME_INK = { light: '#fffdf7', dark: '#152a37' };
   const darkMedia = (function(){
@@ -626,6 +719,7 @@ const SETTINGS = (function(){
   function paint(){
     const el = document.documentElement;
     if(el && el.classList) el.classList.toggle('calm', motion === 'calm');
+    if(el && el.dataset) el.dataset.quality = quality;
     applyTheme();
   }
   paint();
@@ -649,23 +743,18 @@ const SETTINGS = (function(){
       paint();
       return motion;
     },
-    haptics: () => haptics,
-    toggleHaptics(){
-      haptics = !haptics;
-      write('hc.haptics', haptics ? 'on' : 'off');
-      if(haptics) buzz(12);
-      return haptics;
+    quality: () => quality,
+    cycleQuality(){
+      quality = quality === 'light' ? 'full' : 'light';
+      write('hc.quality', quality);
+      paint();
+      return quality;
     },
-    buzz(pattern){
-      if(!haptics) return;
-      try{
-        if(typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
-      }catch(e){}
-    }
+    haptics: () => HAPTICS.on(),
+    hapticsLabel: () => HAPTICS.label(),
+    toggleHaptics(){ return HAPTICS.toggle(); }
   };
 })();
-
-function buzz(pattern){ SETTINGS.buzz(pattern); }
 
 let wakeLock = null;
 async function keepAwake(on){
@@ -2732,6 +2821,51 @@ const SND = (function(){
 const FXT = 1.5;
 const FXD = 1.35;
 
+const CARD_IN = [
+  { transform: 'rotateY(92deg) scale(.46)', opacity: 0 },
+  { transform: 'rotateY(0deg) scale(1.04)', opacity: 1, offset: .68 },
+  { transform: 'rotateY(0deg) scale(1)', opacity: 1 }
+];
+const CARD_OUT = [
+  { transform: 'rotateY(0deg) scale(1)', opacity: 1 },
+  { transform: 'rotateY(-74deg) scale(.94)', opacity: .9, offset: .55 },
+  { transform: 'rotateY(-92deg) scale(.36)', opacity: 0 }
+];
+const CARD_IN_SOFT = [
+  { transform: 'scale(.93) translateY(12px)', opacity: 0 },
+  { transform: 'scale(1) translateY(0)', opacity: 1 }
+];
+const CARD_OUT_SOFT = [
+  { transform: 'scale(1) translateY(0)', opacity: 1 },
+  { transform: 'scale(.96) translateY(-8px)', opacity: 0 }
+];
+const CARD_IN_MS = 320;
+const CARD_OUT_MS = 300;
+const CARD_SOFT_MS = 150;
+
+function cardIn(inner){
+  if(!inner || typeof inner.animate !== 'function') return null;
+  const calm = SETTINGS.calm();
+  return inner.animate(calm ? CARD_IN_SOFT : CARD_IN, {
+    duration: Math.round((calm ? CARD_SOFT_MS : CARD_IN_MS) * FXT),
+    easing: calm ? 'ease-out' : 'cubic-bezier(.2,1.5,.4,1)',
+    fill: 'both'
+  });
+}
+
+function cardOut(inner, done){
+  const calm = SETTINGS.calm();
+  const anim = inner && typeof inner.animate === 'function'
+    ? inner.animate(calm ? CARD_OUT_SOFT : CARD_OUT, {
+      duration: Math.round((calm ? CARD_SOFT_MS : CARD_OUT_MS) * FXT),
+      easing: 'ease-in',
+      fill: 'both'
+    })
+    : null;
+  if(anim && done) anim.onfinish = done;
+  return anim;
+}
+
 function fxRoot(){
   let l = $('#fx');
   if(!l){
@@ -3054,8 +3188,8 @@ function fxTrail(p){
 }
 
 function fxLand(idx){
+  HAPTICS.play('land');
   SND.land(idx, fxPan(idx));
-  buzz(16);
   const c = fxTilePoint(idx);
   if(!c) return;
   fxRing(c, '#f6d423', 30, 560);
@@ -3064,8 +3198,8 @@ function fxLand(idx){
 }
 
 function fxHop(p){
+  HAPTICS.play('step');
   SND.step(p.pos, fxPan(p.pos));
-  buzz(4);
   const inner = tokenInners[p.id];
   if(!inner || typeof inner.animate !== 'function') return;
   inner.animate([
@@ -3173,10 +3307,10 @@ function fxJailCar(p){
 }
 
 function fxJailLand(){
+  HAPTICS.play('jail');
   const c = fxTilePoint(10);
   if(!c) return;
   SND.boing();
-  buzz([60, 40, 60, 40, 140]);
   fxRing(c, '#ffd166', 64, 860);
   fxRing(c, '#ffffff', 36, 600);
   fxSparks(c, ['#d8392f', '#ffd166', '#ffffff', '#4f9dff'], 10, 104);
@@ -3207,8 +3341,8 @@ function fxDeed(idx){
 }
 
 function fxGoBonus(p){
+  HAPTICS.play('go');
   SND.fanfare();
-  buzz([0, 18, 22, 18, 44]);
   fxRain('🪙', 26);
   fxFlash('#f6d423', .38);
   if(p) fxMoney('bank', p.id, GO_SALARY);
@@ -3222,8 +3356,8 @@ function fxGoBonus(p){
 }
 
 function fxSale(idx){
+  HAPTICS.play('sale');
   SND.cash(fxPan(idx));
-  buzz([0, 20, 40, 20]);
   const c = fxTilePoint(idx);
   fxBurst(idx, '✨', 14);
   fxConfetti(34);
@@ -3237,8 +3371,8 @@ function fxSale(idx){
 }
 
 function fxBankrupt(p){
+  HAPTICS.play('bankrupt');
   SND.sad();
-  buzz(220);
   const c = fxPoint(p.id);
   if(c){
     fxStamp(c.x, c.y, 'BANKRUPT', '#c0201b');
@@ -3271,11 +3405,11 @@ function fxDoubles(){
 }
 
 function fxDice(){
+  HAPTICS.play('dice');
   const layer = fxLayer();
   if(!layer) return null;
   SND.roll();
   SND.roll();
-  buzz([0, 22, 32, 22]);
   const scrim = fxSpawn('fxScrim');
   const wrap = fxSpawn('div');
   if(!wrap) return null;
@@ -3326,13 +3460,7 @@ async function fxCard(deckKey, card, holdMs){
   SND.paper();
   fxFlash(deckKey === 'f' ? '#7c3aed' : '#1f7bd0', .5);
   return new Promise(resolve => {
-    let settled = false;
-    const finish = () => {
-      if(settled) return;
-      settled = true;
-      if(overlay && overlay.remove) overlay.remove();
-      resolve();
-    };
+    let settled = false, dropped = false, timer = null;
     const overlay = document.createElement('div');
     overlay.className = 'fxCard';
     overlay.innerHTML = '<div class="fxCardInner ' + (deckKey === 'f' ? 'f' : 'c') + '">' +
@@ -3341,10 +3469,33 @@ async function fxCard(deckKey, card, holdMs){
       '<span class="fxCardText">' + card.text + '</span>' +
       '<span class="fxCardHint">TAP TO CONTINUE</span></div>';
     document.body.appendChild(overlay);
+    const inner = overlay.querySelector ? overlay.querySelector('.fxCardInner') : null;
+    const drop = () => {
+      if(dropped) return;
+      dropped = true;
+      if(overlay && overlay.remove) overlay.remove();
+      resolve();
+    };
+    const finish = () => {
+      if(settled) return;
+      settled = true;
+      if(timer) clearTimeout(timer);
+      if(overlay.removeEventListener) overlay.removeEventListener('click', finish);
+      const leaving = cardOut(inner, drop);
+      if(typeof overlay.animate === 'function'){
+        const scrimOut = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: Math.round((SETTINGS.calm() ? CARD_SOFT_MS : CARD_OUT_MS) * FXT),
+          easing: 'ease-in', fill: 'both'
+        });
+        if(!leaving && scrimOut && drop) scrimOut.onfinish = drop;
+      }
+      setTimeout(drop, Math.round((SETTINGS.calm() ? 320 : 620) * FXT));
+    };
+    cardIn(inner);
     if(overlay.addEventListener) overlay.addEventListener('click', finish);
     const c = fxPoint('bank');
     if(c) fxSparks(c, deckKey === 'f' ? ['#7c3aed', '#c4b5fd'] : ['#1f7bd0', '#93c5fd'], 16, 120);
-    setTimeout(finish, holdMs || 1800);
+    timer = setTimeout(finish, holdMs || 1800);
   });
 }
 
@@ -3398,13 +3549,13 @@ function closeOfferCard(){
 }
 
 function fxDeedOffer(p, i){
+  HAPTICS.play('deed');
   if(!document.body || typeof document.body.appendChild !== 'function') return null;
   const probe = document.createElement('div');
   if(!probe || typeof probe.animate !== 'function') return null;
   closeOfferCard();
   const calm = SETTINGS.calm();
   SND.paper();
-  buzz(16);
   const wrap = document.createElement('div');
   wrap.className = 'fxDeed';
   wrap.innerHTML = deedOfferHTML(p, i);
@@ -3412,7 +3563,7 @@ function fxDeedOffer(p, i){
   const cardEl = (wrap.querySelector && wrap.querySelector('.fxDeedCard')) || null;
   if(cardEl && typeof cardEl.animate === 'function'){
     if(calm){
-      cardEl.style.transform = 'rotateY(360deg)';
+      cardEl.animate(CARD_IN_SOFT, { duration: Math.round(CARD_SOFT_MS * FXT), easing: 'ease-out', fill: 'both' });
     } else {
       cardEl.animate([
         { transform: 'translateY(42vh) scale(.26) rotateZ(-9deg) rotateY(180deg)', opacity: .12 },
@@ -3438,12 +3589,16 @@ function fxDeedOffer(p, i){
     markup(){ return wrap.innerHTML; },
     close(){
       if(gone) return;
-      if(cardEl && typeof cardEl.animate === 'function' && !calm){
-        cardEl.animate([
-          { transform: 'rotateY(360deg) scale(1) translateY(0)', opacity: 1 },
-          { transform: 'rotateY(432deg) scale(.84) translateY(-24px)', opacity: 1, offset: .45 },
-          { transform: 'rotateY(504deg) scale(.14) translateY(-96px)', opacity: 0 }
-        ], { duration: Math.round(430 * FXT), easing: 'cubic-bezier(.4,.05,.8,.4)', fill: 'both' });
+      if(cardEl && typeof cardEl.animate === 'function'){
+        if(calm){
+          cardEl.animate(CARD_OUT_SOFT, { duration: Math.round(CARD_SOFT_MS * FXT), easing: 'ease-in', fill: 'both' });
+        } else {
+          cardEl.animate([
+            { transform: 'rotateY(360deg) scale(1) translateY(0)', opacity: 1 },
+            { transform: 'rotateY(432deg) scale(.84) translateY(-24px)', opacity: 1, offset: .45 },
+            { transform: 'rotateY(504deg) scale(.14) translateY(-96px)', opacity: 0 }
+          ], { duration: Math.round(430 * FXT), easing: 'cubic-bezier(.4,.05,.8,.4)', fill: 'both' });
+        }
       }
       const fade = typeof wrap.animate === 'function'
         ? wrap.animate([{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }],
@@ -5131,12 +5286,42 @@ function toggleMotion(){
 }
 
 function toggleHaptics(){
-  toast(SETTINGS.toggleHaptics() ? 'Haptics on' : 'Haptics off');
+  const on = SETTINGS.toggleHaptics();
+  toast(!HAPTICS.available() ? 'This device has no vibrator for the page' : on ? 'Haptics on' : 'Haptics off');
 }
 
 function toggleTheme(){
   const t = SETTINGS.cycleTheme();
   toast(t === 'auto' ? 'Look follows your device' : 'Look: ' + t);
+}
+
+function toggleQuality(){
+  toast(SETTINGS.cycleQuality() === 'light' ? 'Light artwork' : 'Full artwork');
+}
+
+function testHaptics(){
+  if(!HAPTICS.available()){
+    toast('This browser gives the page no vibrator at all');
+    return;
+  }
+  const sent = HAPTICS.play('jail');
+  const rep = HAPTICS.report();
+  toast(sent ? 'Vibration sent · ' + rep.plays + ' accepted this session'
+    : 'Refused · ' + (rep.lastError || (HAPTICS.on() ? 'no reason given' : 'haptics are switched off')));
+}
+
+function diagText(){
+  const rep = HAPTICS.report();
+  const bits = ['Harbor City ' + HC_VERSION];
+  bits.push('vibrator ' + (rep.supported ? 'available' : 'missing'));
+  try { bits.push(window.self === window.top ? 'top-level page' : 'inside a frame'); }catch(e){ bits.push('frame unknown'); }
+  try {
+    if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) bits.push('standalone window');
+  }catch(e){}
+  try { bits.push('screen ' + Math.round((window.devicePixelRatio || 1) * 100) / 100 + 'x'); }catch(e){}
+  bits.push('haptics ' + HAPTICS.label() + ', ' + rep.plays + ' played, ' + rep.dropped + ' dropped');
+  if(rep.lastError) bits.push('last reason: ' + rep.lastError);
+  return bits.join(' · ');
 }
 
 let savesDraw = null;
@@ -5206,8 +5391,10 @@ function menuScreen(){
     {label:'Sound: ' + (SND.on() ? 'on' : 'off'), onclick:() => { toggleSound(); menuScreen(); }},
     {label:'Music: ' + (SND.musicOn() ? 'on' : 'off'), onclick: () => { toggleMusic(); menuScreen(); }},
     {label:'Motion: ' + (SETTINGS.calm() ? 'calm' : 'full'), onclick: () => { toggleMotion(); menuScreen(); }},
-    {label:'Haptics: ' + (SETTINGS.haptics() ? 'on' : 'off'), onclick: () => { toggleHaptics(); menuScreen(); }},
+    {label:'Haptics: ' + SETTINGS.hapticsLabel(), onclick: () => { toggleHaptics(); menuScreen(); }},
     {label:'Look: ' + (SETTINGS.theme() === 'auto' ? 'auto · device' : SETTINGS.theme()), onclick: () => { toggleTheme(); menuScreen(); }},
+    {label:'Test vibration', onclick:() => { testHaptics(); menuScreen(); }},
+    {label:'Artwork: ' + SETTINGS.quality(), onclick:() => { toggleQuality(); menuScreen(); }},
     {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},
     {label:'New game', onclick:() => setupScreen()}
@@ -5215,7 +5402,8 @@ function menuScreen(){
   openPanel('Menu', () => mixerHTML() + '<h3>Recent moves</h3>' + (lines || '<p class="note">Nothing yet.</p>') +
     '<h3>Notes</h3><p class="note">Harbor City is an original property trading game. Progress is saved automatically at the start of each turn and again whenever you close or leave the page, so the Autosave is always the last state of the match.</p>' +
     '<h3>Look</h3><p class="note">The board follows your device light or dark setting until you pick one here, then it keeps your choice.</p>' +
-    '<h3>About</h3><p class="note">Harbor City ' + HC_VERSION + ' · sound and music are synthesised live, so nothing needs downloading.</p>', acts);
+    '<h3>Artwork</h3><p class="note">Full keeps every painted layer on the board. Light drops the finest of them — the embossed icons, the cloth weave on the colour bars, the brass rings around the frame, the blur behind the dice — for a phone that stutters. Neither changes how the game plays.</p>' +
+    '<h3>About</h3><p class="note">' + diagText() + '</p>', acts);
 }
 
 function changePieceScreen(){
