@@ -133,6 +133,67 @@ its figures are not comparable.
 
 **Do not claim a gain below +8 points over null on 200+ games.** Parity is parity — say so.
 
+### The reference bench: the only yardstick here that is not our own past
+
+Every number above compares this repo with an older version of itself, which cannot answer "is this a good
+player". `tools/reference.js` is a third-party yardstick: the 28-parameter genome from the published Monopoly
+strategy search at `ryan-ltt.github.io/monopoly`, tuned by coordinate ascent over ~415,000 four-player games on
+the standard board, ported onto this board's state. It drives eleven hooks per seat — buy, invest, auction ask
+and answer, jail, both sides of a trade, and liquidation — so it plays the whole game its own way. It is a
+heuristic, not a search player: beating it means "better than a well-tuned Monopoly bot", not "hard for a
+strong human".
+
+    node tools/probe.js --reference --paired --games 96            # our six vs the reference
+    node tools/probe.js --reference --paired --control --games 48  # reference vs reference
+
+The provenance matters because their repository is private and their page carries no licence: what is ported is
+the *model* — parameter names, published values, the shape of their valuations and rules — re-expressed against
+`TILES`, `groupStatus`, `houseCost` and this game's protocols. No code was copied, and no absolute win rate from
+their study applies here; their board has 28 properties and different cards. The file header lists exactly what
+is faithful and what had to be adapted.
+
+**Always run `--paired` with `--reference`.** In the unpaired split the two halves play *different* game seeds,
+so a reference-vs-reference control — identical brains on every seat — bounces between **0.997 and 1.243**, and
+dividing by it is dividing by noise. `--paired` plays every seed twice with the halves swapped, which cancels
+seat order and seed assignment together: the same control then reads **exactly 1.000**, wins split 48/48, mean
+rank 2.50/2.50. If a paired control is not exactly 1.000, something is wrong with the seat split, not with the
+brain.
+
+### The six against a third-party reference: 0.86×, and behind (0.40.0)
+
+Four seats, one game per process, paired role swap, ours against `tools/reference.js`:
+
+| | seed 0, 192 games | seed 1, 192 games | pooled, 384 games |
+|---|---|---|---|
+| net worth, ours ÷ reference | 0.762 | 0.967 | **0.858** |
+| games our best seat beat theirs | 77 vs 115 (40%) | 96 vs 96 (50%) | 173 vs 211 (**45%**) |
+| mean finishing rank, ours vs theirs | 2.60 vs 2.40 | 2.48 vs 2.52 | — |
+| trades per game | 2.1 | 2.4 | — |
+
+Read it plainly: **the six are not good Monopoly players yet.** They are close and they are behind — 0.86× a
+third-party tuned heuristic's net worth and 45% of games, on their own board, with their own traffic model. The
+reference also trades more than they do (3.2 trades a game when it plays all four seats, against their ~2.2).
+
+What it does that they do not, worth testing one at a time in this order:
+
+1. **It is near-total in buying.** Its rule is "buy unless the purchase leaves you under ~$195", not a
+   per-persona floor. Our own history agrees — getting the aggression backwards cost 46% — and the six still
+   hold different hand-set `buy` values.
+2. **It demands 1.75× when selling**, plus a 1.5× premium for every deed it already holds in that group. That is
+   stricter than `acceptMargin`, and it is the same insight as §5's clearing-price problem: the seller's price,
+   not the buyer's ceiling, is what stops deals.
+3. **Rails are worth 1.4× face and utilities 0.9×** — a flat class premium, where `propValue` compounds 0.4×
+   per line held. Cheap to test against the rail result in §5.
+4. **It stops building at three or four houses and never hotels.** Ava already caps at three; Dev and Fay do not.
+5. **It never stays in jail voluntarily and pays when cash allows $50 + 0.5 × reserve.** Three personas
+   (`landlord`, `shark`, `harbourmaster`) set `stayLate`.
+6. **It guards a deed harder when it already holds part of that group** (`groupScarcityPremium`), which
+   `blockValue` only approximates through `feedsRival`.
+
+The caveat cuts both ways: the genome was searched on the standard board, so some of its values may be mistuned
+for this one. 0.86 is "behind a strong visitor", not "provably wrong". The way to close it is to take these one
+at a time through §4 and keep only what measures.
+
 ### The mix bench (sound design)
 
 Sound has the same problem the AI had — you cannot hear it in this sandbox — so the numbers are the
@@ -730,14 +791,16 @@ next experiment, and it needs the probe in §4, not a guess.
 
 ### Start here: what 0.40.0 leaves open
 
-State on 2026-12-25: **0.39.0 is live**; 0.40.0 sits in draft PR #100 on
-`vibe/harbor-city-negotiation-bf4fcb` with a green suite and green static checks. The three items this section
+State on 2026-12-25: **0.40.0 is live** — merged through PR #100 and released to the served branch by PR #101.
+Its strength is measured (§5: 2.09–2.47× over the frozen 0.39.0 brain) and it has a third-party reference
+number to live up to (§4: 0.86× of a tuned Monopoly heuristic, 45% of games). Earlier text here said 0.39.0 was
+live and that the bench could not be trusted; both are now false. The three items this section
 used to open with are done: the bench dispatches and proves it (§4), consent is measured and is **stronger**
 (§5, 2.09–2.47× on two seeds), and every deal is legible to the whole table. In order:
 
-1. **Decide the product question: negotiation or dictation.** Strength no longer decides it — consent wins. What
-   is left is whether the owner wants a table that bargains or a table that is moved. 0.39.0 stays served until
-   the release PR runs, and the changelog for 0.40.0 should not be carried to the live site before that call.
+1. **Close the gap to the reference, one lever at a time.** 0.86× and 45% is the standing number to beat; the
+   six candidates are listed in §4 under the reference bench. Take them singly, measure with
+   `--reference --paired`, and keep only what moves it — the same discipline that produced 2.29× and 0.40.0.
 2. **Close the clearing price, if you want more deals to happen.** The double charge on mutual swaps is fixed and
    measures neutral (§5), so the remaining distance is elsewhere: the seller asks `blockValue` (`SET_PRICE`,
    2.6×) times `1.12 × accept × guardSet` (2.5–2.8 persona values) while the buyer caps at
