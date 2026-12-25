@@ -71,6 +71,7 @@ const CONTROL = argv.includes('--control');
 const REFERENCE_MODE = argv.includes('--reference');
 const PAIRED = argv.includes('--paired');
 const SEED = Number(arg('seed', 0));
+const GAME_PATH = arg('game', GAME);
 
 const FUNCS = {
   propValue: 'OLD_propValue',
@@ -223,7 +224,7 @@ let src = fs.readFileSync(HARNESS, 'utf8');
 
 const gameLine = "const GAME = path.join(__dirname, '..', 'index.html');";
 if (src.indexOf(gameLine) < 0) throw new Error('harness.js no longer locates the game the expected way');
-src = src.split(gameLine).join('const GAME = ' + JSON.stringify(GAME) + ';');
+src = src.split(gameLine).join('const GAME = ' + JSON.stringify(GAME_PATH) + ';');
 
 const runLine = "vm.runInThisContext(script + epilogue, { filename: 'harbor-city-game.js' });";
 if (src.indexOf(runLine) < 0) throw new Error('harness.js no longer builds the game the expected way');

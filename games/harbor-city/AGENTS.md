@@ -194,6 +194,54 @@ The caveat cuts both ways: the genome was searched on the standard board, so som
 for this one. 0.86 is "behind a strong visitor", not "provably wrong". The way to close it is to take these one
 at a time through §4 and keep only what measures.
 
+### The campaign that failed to close it, 2026-12-25
+
+Four seats, paired, one game per process; a screen is 48 games (±7%), a confirmation 96 games per seed (±5%).
+Baseline is our 0.40.0 brain: **0.858** pooled over 384 confirmed games. Everything below was measured, and
+everything below was rejected.
+
+**Single reference hooks given to our brain** — each one made us worse, and the full set read exactly 1.000,
+which is the von Neumann check that the shim was faithful:
+
+| borrowed | ratio | | borrowed | ratio |
+|---|---|---|---|---|
+| all eleven (identity) | 1.000 | | trade generator | 0.619 |
+| buy | 0.635 | | jail | 0.598 |
+| build | 0.655 | | auction | 0.562 |
+
+**Our own constants, moved toward the reference** — no help either: build cap 4 (0.661), never stay in jail
+(0.603, and the biggest single loss in the set — our three `stayLate` personas are *right* on this board),
+near-total buying with a $40 floor (0.671), moderate buying (0.695), a harder seller margin at 1.45 (0.700),
+trade more freely (0.621).
+
+**Starting from the reference and keeping one of ours** — this is where signal appeared, and it inverts the
+table above, because the hooks are tuned as a set, not singly:
+
+| kept ours | ratio | | kept ours | ratio |
+|---|---|---|---|---|
+| `tradeAcceptable` | 1.262 | | `raiseCash` | 1.036 |
+| `aiWantsBuy` | 1.254 | | `aiTradeIdeas` | 0.937 |
+| `counterDeal` | 1.178 | | `aiAuctionAnswer` | 0.834 |
+| `proposerPays` | 1.026 | | `aiInvest` | 0.780 |
+
+The two best hybrids pooled to **0.982** at 96 games a seed (1.088 and 0.886), i.e. a tie with the reference and
+a real gain on our 0.858 — but a 24-seed screen of the same thing read 1.439, which is the trap: **never trust a
+hybrid below 96 paired games.**
+
+That tie is also not shippable as found. Rebuilding the same hybrid natively measured worse (0.896 and 0.859 →
+0.878 pooled), because making the trade model self-consistent — our seller price with our buyer valuation —
+recovered the trades and lost the edge. The pure hybrid's advantage depends on its two halves disagreeing about
+what a set is worth: the reference buyer values a completer at 2× list while its seller demands 1.75× that, so
+trades rarely clear and the seats simply build. In other words **the best-scoring configuration wins by not
+trading**, which is the opposite of what this release is for. Neither the hybrid nor any sweep of its inherited
+parameters (house cap 5 → 0.793, build threshold 140 → 0.870) beat the reference honestly.
+
+What that leaves as the real next step, in order: (1) a *graduate* of the reference's design rather than a graft
+of it — one implementation, no persona/valuation mismatch, tuned on this board from the start; (2) tune the
+seller margin and the buy floor *together*, since singly they measure flat but interact; (3) accept that the
+personas are worth more than a single policy, since making all four seats the same persona dropped our side from
+0.703 to 0.457 — two different policies at one table beat two copies of a better one.
+
 ### The mix bench (sound design)
 
 Sound has the same problem the AI had — you cannot hear it in this sandbox — so the numbers are the
