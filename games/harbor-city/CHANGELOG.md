@@ -9,6 +9,102 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.38.0] — 2026-12-25
+
+Every computer in Harbor City was the same player wearing five different names. They bought on the same
+thresholds, built in the same order, bailed out of Detention at the same $150, bid the same way, and judged
+your trade offers with the same arithmetic. It read as one opponent seated repeatedly, and the handover had
+already measured that hand-tuned constants could not make that opponent hard.
+
+This release replaces the single brain with six, and gives each one an intention you can name.
+
+### The six
+
+Attached to `players[i].key` (a save kept from an earlier version loads fine — the seat is given a key on
+the way in). Every decision point below reads one row of `PERSONAS`, so a personality is a table entry, not
+a branch.
+
+| | Intention | What it actually does differently |
+|---|---|---|
+| **Ava**, the Broker | Win by contract | Cheapest to buy a set-piece from ($160 for the same deed Bo wants $400 for). Trades most, keeps the deepest cash reserve, stops at three houses |
+| **Bo**, the Landlord | Own bricks | Buys almost anything, builds at a $90 reserve, never sweetens a deal (accepts only at 1.74× his loss), ignores which set is better and develops the cheapest |
+| **Cass**, the Shark | Count the landings | Picks the best-yield set, blocks the street that would finish yours, demands 2.5× the deed's worth before handing you a colour, stays in Detention late |
+| **Dev**, the Speculator | Cash is king | Treats a mortgage as leverage, bids to 95% of his cash in auctions, buys strays as currency, bails at $60, builds as soon as rent beats cash |
+| **Eli**, the Grudge | Nobody gets a set | Never pays bail ($999 threshold), never spends his card, wants $490 for the deed Ava would sell for $160, bids his cap in one stonewalling move |
+| **Fay**, the Harbourmaster | Rent that cannot be mortgaged | Values a transit line at 2.1× and collects all four, sits on a $300 reserve, builds late and deep and lets the board get expensive |
+
+### Where the strength came from, not the flavour
+
+- **`LANDING`** is the board's own traffic, measured by a 3.2M-turn Monte Carlo over this file's 32 cards:
+  Detention 6.0% a lap, Kiln Road 2.85%, Vantage Point 2.46%, Crown Harbor 2.18%. The oranges take 8.16% a
+  lap and the blues 4.63% — barely more than the browns — for $1,950 against $1,460. At three houses the
+  orange set returns 3.17 cents per lap per dollar invested and the browns 1.34.
+- **`buildScore(i)`** is the marginal rent of the next house × the traffic of that square ÷ what the house
+  costs. `aiInvest` now builds wherever that is highest instead of wherever the house is cheapest, so the
+  computers develop the oranges and not the browns.
+- **`SET_EDGE`** weights a colour by what it returns: orange 1.16, brown 0.86.
+- **`rivalNearSet()`** prices a street that would complete someone else's colour. Cass multiplies it by 1.6
+  and Eli by 1.7, so they buy your last street out from under you and take it to auction.
+- **`cashReserve()` and the rent-pressure model finally drive buying, building and Detention.** They existed
+  since 0.30.0 and were read by one trade calculation; buying reserved a flat $120 whatever was on the board.
+
+### The exploit, and the trades either side of it
+
+`blockValue()` priced a deed by what its **owner** gave up (1.2× list) even when handing it over completed
+**your** colour. The last street of a colour cost you 1.12 × 1.2 = **1.34× list** — $269 for a $200 orange.
+It now spikes to what the set is worth to whoever receives it (2.6× × `SET_EDGE`), and `acceptMargin()`
+multiplies that by the owner's own `accept` and `guardSet`. On one $60 brown that is $160 from Ava and $490
+from Eli; on the $200 orange it is roughly $710 against $2,190. `aiTradeIdeas` prices both sides of every
+deal the same way, so an offer is built on the partner's reservation rather than on the giver's.
+
+Two bugs the new bench found in the new engine, both of which shipped twenty seconds into development:
+
+- **Ava and Dev swapped Dockside Row for Cannery Lane every single turn, forever.** Each was "gaining" a
+  deed worth 3.6× and "losing" one worth 2.6×, so the arithmetic said profit while neither completed
+  anything. **`gainsColour(p, give, take)`** now refuses any trade that does not leave the trader holding
+  more of at least one colour — a swap of two pieces of the same colour is not a trade, it is a shuffle.
+- A second loop did the same with two oranges. Same rule, same fix.
+
+With the loop closed, `wantedDeeds()` also offers deals that take a colour from one held to two, which is how
+a real player builds a set in two moves rather than waiting for the last piece to fall into their lap.
+
+### Watch mode
+
+**All computer** seats six opponents and one tap of **Watch 6** does the same. `aiPace()` shortens every
+computer pause when no human is seated, and **Menu → Watch speed** cycles normal / fast / blitz
+(`hc.watch`, persisted). The action bar names the opponent thinking, and the turn sweep reads
+*Ava · the Broker to play* rather than *Ava · computer*.
+
+### The bench
+
+New harness mode **`personas`**, six seeded six-handed games:
+
+    cd games/harbor-city && node --max-old-space-size=900 tools/harness.js personas
+
+    six seats, six policies, Ava $160, Bo $400, Cass $380, Dev $200, Eli $490, Fay $210,
+    six seeded six-handed games: r46 t0 sets0 out0  r46 t1 sets1 out0  r40 t3 sets8 out5
+    r46 t4 sets3 out2  r21 t4 sets8 out5  r39 t2 sets8 out5,
+    14 trades, 28 sets formed, 17 bankruptcies, 5 peak houses
+
+A game ends where it ends: two of those six reach the 45-round limit, one is over by round 21 with five of
+the six out, and the middle game builds eight colour groups. The first game can differ between runs by a
+trade or two — an earlier suite may still have a game in flight when the seeds are installed — so the
+assertions are floors with room under them, not exact totals.
+
+It asserts the six quote different prices for the identical deed (fewer than four distinct quotes fails),
+that no two rows share a policy signature, that a game of computers never parks on a human prompt
+(`roll`, `buy`, `jail`, `again`, `endturn`, `trade`), and floors on trades, sets, bankruptcies and houses.
+The quote spread is the load-bearing assertion: it is what "six different opponents" means in a number.
+
+The `ai` suite gained the regression it should always have had — a computer must refuse $80 for the last
+street of its colour and accept $155 — and its old trade assertion was rewritten, because it asserted the
+exploit.
+
+Nothing here claims the six are **stronger** than the old single opponent. §4 of the handover is clear that a
+win-rate claim needs the seeded probe against a null control over 200 games, and that has not been run. What
+is asserted is that they are **different**, that they complete sets, and that the specific bugs above are
+fixed.
+
 ## [0.37.0] — 2026-12-25
 
 Cards were the one thing on screen that could still arrive and leave without being seen to move. The

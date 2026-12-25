@@ -403,6 +403,7 @@ fxJailLand = function(){
   auctionDeed, auctionValue, auctionBidChoices,
   aiWantsBuy, aiInvest, aiTryTrade, aiFindTrade, aiTradeIdeas, aiAuctionAnswer,
   propValue, cashReserve, rentPressure, tradeAcceptable, executeTrade,
+  PERSONAS, PERSONA_ORDER, personaOf, aiJailChoice, buildScore, traffic, blockValue,
   tradeKeys: () => Object.keys(tradeMemory),
   trades: () => globalThis.__trades,
   tradeLog: () => globalThis.__tradeLog.slice(),
@@ -2168,6 +2169,111 @@ async function auctionTest() {
   return 'a pass auctions the deed, bids stay inside cash, the last bidder pays, an empty auction leaves the deed with the bank, saves carry no auction';
 }
 
+
+async function personaTest() {
+  const keys = h.PERSONA_ORDER.slice();
+  if (keys.length !== 6) failures.push('personas: expected six named opponents, got ' + keys.length);
+  const names = keys.map(k => h.PERSONAS[k].name);
+  if (new Set(names).size !== names.length) failures.push('personas: two opponents share a name');
+  const sigs = {};
+  keys.forEach(k => {
+    const p = h.PERSONAS[k];
+    const sig = [p.buy, p.stray, p.buildReserve, p.maxHouse, p.focus, p.bail, p.auctionMult,
+      p.auctionStyle, p.accept, p.cashCap, p.deny, p.railBias, p.guardSet, p.mortgageToBuy, p.stayLate].join('/');
+    if (sigs[sig]) failures.push('personas: ' + p.name + ' plays the same game as ' + sigs[sig]);
+    sigs[sig] = p.name;
+  });
+
+  h.startGame(keys.map(() => ({ name: '', human: false })));
+  await new Promise(r => realSetTimeout(r, 60));
+  const st = h.getState();
+  if (!st) { failures.push('personas: no state after seating six computers'); return null; }
+  if (st.players.length !== 6) failures.push('personas: seated ' + st.players.length + ' of 6');
+  if (st.players.some(p => p.human)) failures.push('personas: a watch game seated a human');
+  keys.forEach((k, i) => {
+    if (st.players[i] && st.players[i].key !== k) {
+      failures.push('personas: seat ' + i + ' is ' + st.players[i].key + ' not ' + k);
+    }
+  });
+  if (new Set(st.players.map(p => p.name)).size !== 6) failures.push('personas: the six seats do not carry six names');
+
+  const brown = h.TILES.map((t, i) => t.g === 'brown' ? i : -1).filter(i => i >= 0);
+  const [d, e] = brown;
+  const quote = [];
+  st.players.forEach(p => {
+    for (let i = 0; i < 40; i++) { st.owner[i] = null; st.houses[i] = 0; st.mortgaged[i] = false; }
+    st.owner[d] = p.id;
+    st.owner[e] = st.players[(p.id + 1) % st.players.length].id;
+    let cash = 0;
+    while (cash < 900 && !h.tradeAcceptable(p, [], cash, [d], 0)) cash += 5;
+    quote.push({ name: p.name, cash });
+  });
+  if (new Set(quote.map(q => q.cash)).size < 4) {
+    failures.push('personas: the six quote the same price for the same deed · ' +
+      quote.map(q => q.name + ' $' + q.cash).join(', '));
+  }
+  if (quote.some(q => q.cash >= 900)) failures.push('personas: an opponent would never sell a set-completing deed');
+
+  const stuck = new Set();
+  const seeds = 6;
+  const realRandom = Math.random;
+  const runs = [];
+  let peakHouse = 0;
+  let traded = 0;
+  let sets = 0;
+  let out = 0;
+  try {
+    for (let g = 0; g < seeds; g++) {
+      let x = ((g + 1) * 2654435761) >>> 0;
+      Math.random = () => (x = (x * 1664525 + 1013904223) >>> 0) / 4294967296;
+      h.startGame(keys.map(() => ({ name: '', human: false })));
+      await new Promise(r => realSetTimeout(r, 30));
+      const live0 = h.getState();
+      if (!live0) { failures.push('personas: no state for seed ' + g); return null; }
+      live0.roundLimit = 45;
+      const t0 = h.trades();
+      let gameSets = 0;
+      const s = await pump('personas#' + g, 200000, live => {
+        ['roll', 'buy', 'jail', 'again', 'endturn', 'trade'].forEach(k => {
+          if (live.pending === k) stuck.add(k);
+        });
+        live.houses.forEach(n => { if (n > peakHouse) peakHouse = n; });
+        let full = 0;
+        live.players.forEach(pl => {
+          const cnt = {};
+          live.owner.forEach((o, i) => {
+            const grp = h.TILES[i].g;
+            if (grp && o === pl.id) cnt[grp] = (cnt[grp] || 0) + 1;
+          });
+          Object.keys(cnt).forEach(grp => {
+            if (cnt[grp] === h.TILES.filter(t => t.g === grp).length) full++;
+          });
+        });
+        if (full > gameSets) gameSets = full;
+      });
+      if (!s) return null;
+      const t = h.trades() - t0;
+      const ousted = s.players.filter(pl => pl.bankrupt).length;
+      traded += t;
+      sets += gameSets;
+      out += ousted;
+      runs.push('r' + s.round + ' t' + t + ' sets' + gameSets + ' out' + ousted);
+    }
+  } finally {
+    Math.random = realRandom;
+  }
+  ['roll', 'buy', 'jail', 'again', 'endturn', 'trade'].forEach(k => {
+    if (stuck.has(k)) failures.push('personas: six computers stopped for a human prompt (' + k + ')');
+  });
+  if (traded < 4) failures.push('personas: six games of six computers produced only ' + traded + ' trades');
+  if (sets < 6) failures.push('personas: six games completed only ' + sets + ' colour groups between them');
+  if (out < 3) failures.push('personas: only ' + out + ' players went bankrupt across six games');
+  if (peakHouse < 2) failures.push('personas: nobody built two houses across six games');
+  return 'six seats, six policies, ' + quote.map(q => q.name + ' $' + q.cash).join(', ') +
+    ', six seeded six-handed games: ' + runs.join(' ') + ', ' + traded + ' trades, ' + sets +
+    ' sets formed, ' + out + ' bankruptcies, ' + peakHouse + ' peak houses';
+}
+
 async function runGame(tag, cfg, maxTicks, sample) {
   h.startGame(cfg);
   return pump(tag, maxTicks, sample);
@@ -2250,14 +2356,23 @@ async function aiTest() {
   if (!deal) { failures.push('ai: cpu found no trade for the deed it needs'); return null; }
   if (deal.partner !== me.id) failures.push('ai: trade aimed at ' + deal.partner + ' instead of the human');
   if (deal.get.indexOf(e) < 0) failures.push('ai: trade does not ask for ' + e + ' (' + JSON.stringify(deal.get) + ')');
-  if (!(deal.giveCash > 0)) failures.push('ai: trade offers no cash for the deed (' + deal.giveCash + ')');
+  if (!(deal.giveCash > 0 || deal.give.length)) {
+    failures.push('ai: the offer carries no compensation at all for the deed (' + JSON.stringify(deal) + ')');
+  }
   if (!h.tradeAcceptable(me, deal.give, deal.giveCash, deal.get, deal.getCash)) {
     failures.push('ai: the offer would leave the partner worse off · ' + JSON.stringify(deal));
   }
   const varBefore = cpu.cash;
+  const gave = deal.give.slice();
   h.executeTrade(cpu, me, deal);
   if (st.owner[e] !== cpu.id) failures.push('ai: the trade did not hand over the deed');
-  if (!(cpu.cash < varBefore)) failures.push('ai: the cpu paid nothing for the deed');
+  if (!(cpu.cash < varBefore) && !gave.length) failures.push('ai: the cpu paid nothing for the deed');
+
+  const robbery = h.tradeAcceptable(cpu, [], 80, [d], 0);
+  if (robbery) failures.push('ai: the cpu still sells the last street of its colour for 1.3x list');
+  if (!h.tradeAcceptable(cpu, [], 155, [d], 0)) {
+    failures.push('ai: the cpu will not sell a set-completing deed at a fair price either');
+  }
 
   reset(st);
   st.owner[a] = cpu.id; st.owner[b] = cpu.id; st.owner[c] = me.id;
@@ -2758,6 +2873,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'auction') {
     const out = await auctionTest();
     if (out) console.log('auction: ' + out);
+  }
+  if (mode === 'all' || mode === 'personas') {
+    const out = await personaTest();
+    if (out) console.log('personas: ' + out);
   }
   if (mode === 'all' || mode === 'human') {
     for (let g = 0; g < 6; g++) {
