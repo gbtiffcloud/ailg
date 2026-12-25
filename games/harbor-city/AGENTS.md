@@ -16,6 +16,8 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 | The game | `index.html` |
 | Static audit | `tools/check.mjs` |
 | Headless harness | `tools/harness.js` |
+| Landing distribution, measured | `tools/landing.js` |
+| Third-party yardstick brain | `tools/reference.js` |
 | Release notes | `CHANGELOG.md` — the top `## [x.y.z]` must equal `<meta name="hc-version">` |
 | Player docs | `README.md` |
 | CI | `.github/workflows/games.yml` — runs both checks on any PR touching `games/**` |
@@ -24,7 +26,9 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
     node tools/check.mjs                                   # static audit
     node --max-old-space-size=900 tools/harness.js all     # ~20 s, must print ALL SIMULATIONS PASSED
 
-Run the harness **twice**; a silent exit is a failure, not a pass. `personas` is the six-opponent bench and
+Run the harness **twice**; a silent exit is a failure, not a pass. It used to happen: an unbounded `await` on a
+game promise let the process drain its event loop and exit **0** with no output, which CI reads as green. A 900 s
+watchdog now turns that into a printed failure (§4). `personas` is the six-opponent bench and
 plays six seeded six-handed games of computers in about five seconds. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
 offer auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai personas settings`).
@@ -241,6 +245,71 @@ of it — one implementation, no persona/valuation mismatch, tuned on this board
 seller margin and the buy floor *together*, since singly they measure flat but interact; (3) accept that the
 personas are worth more than a single policy, since making all four seats the same persona dropped our side from
 0.703 to 0.457 — two different policies at one table beat two copies of a better one.
+
+### The other references: what is obtainable, and what the table's error is worth
+
+`reference.js` is one bot. Three independent published models were pulled and cross-referenced against *this
+game* rather than against an earlier version of it. None of them is code, so none can be grafted the way
+`reference.js` was; they are yardsticks you measure against.
+
+| source | what it gives | state |
+|---|---|---|
+| Truman Collins, *Probabilities in the Game of Monopoly* (`tkcs-collins.com`, tabulated at `pleacher.com`) | the stationary distribution: probability a turn **ends** on each of the 40 squares | obtained, both jail variants |
+| Ervin Rodin, *A Monopoly Trade Index* (1988) | `TI = 0.45·SE* + 0.1·K* + 0.45·C*`, one TI unit ≈ **$31.20**; a single deed ≈ TI 2, a red monopoly 47.3 ($1,476), dark blue 57.2 ($1,785) | formula and calibration obtained from the secondary literature; the 1988 PDF refuses automated access |
+| Alan Ding, *An Optimal Strategy for Monopoly and Why It Barely Works* (2019) | expected potential profit; how much of net worth to spend buying, by seat count | obtained |
+| championship play | **no move-by-move records of any world championship game are public.** Final standings, interviews and heuristics only (Tony Shaw: "buy anything you land on", "sometimes you want to stay in jail") | not obtainable — do not go hunting again |
+
+**`tools/landing.js` — the engine is faithful, and it was the constant that was not.**
+
+    node tools/landing.js --games 60 --seed 0    # 13,993 turn-ends, ~1 min
+
+It wraps `land()` (the single funnel every arrival passes through) and flushes at `nextTurn()`, so a card that
+moves you records the square you finish on, and a turn that ends in jail is credited to square 10 — Collins'
+definition, not "squares touched". Two independent 60-game runs read **mae 0.174 and 0.192 pp, corr 0.9667 and
+0.9655** against the published table. The dice, the two decks and the jail rules in `index.html` reproduce real
+Monopoly's landing distribution to within two tenths of a percentage point. The engine was never the problem.
+
+`LANDING` was. The shipped table read **mae 0.369 pp, corr 0.7428** against the same published figure, and
+over-weighted every square that is not for sale: the three Fortune squares carried 6.4 points between them
+against a published 2.8, and Go to Detention carried 2.4 where the published value is 0 — mass taken straight
+out of the properties, with Northgate (Illinois) understated 0.69 pp, about a fifth of its rent stream.
+
+Replacing it with Collins' distribution (corr 0.9988 to the literature, 0.953 to the engine's own play) was
+measured, 384 paired games against `reference.js`, one game per process, seats 0–1:
+
+| table | seed 0 | seed 1 | pooled | trades / six-game set |
+|---|---|---|---|---|
+| shipped | 0.762 | 0.967 | **0.858** | 15 |
+| the published one | 0.721 | 0.750 | **0.735** | 12–13 |
+
+**It is 14% worse.** The deviations in that table are load-bearing. It is not a rounding error to be tidied up;
+it is a tuned table that happens to disagree with the literature in a direction that suits these six, and the
+`personas` suite shows the mechanism — compress the colour values and the seats agree more often, so more deals
+clear. Reverted. What survives is the instrument and the answer, which closes the first half of §6 item 7: the
+Monte Carlo does not need re-running, and any future change to `LANDING` starts from a measured −14%.
+
+**Rodin's index says our trade side is missing a cost term.** A completed monopoly is worth 23.6–28.6× a single
+deed in TI units. Our `setPayoff()` ranks the sets **green > yellow > red > blue** — it puts the most expensive
+colour to develop first, because `setPayoff` is gross rent over `SET_HORIZON` with no development cost in it.
+Green reads $3,194 against orange's $2,250 at three houses while costing $200 a house against orange's $100,
+which is the one order every human source and Rodin's `C*` factor ("the extent of the investment as compared to
+the available money and **potential building costs**") agree is backwards. Note the scope: `buildScore()` already
+divides by `houseCost()`, so *building* is cost-aware. It is only the trade valuation that is not.
+
+**Ding sets the noise floor, from outside this repo.** In a six-player game, spending as much as possible on
+property is the optimum — the 3- and 4-player optima are ½ and ¾ of expected net worth, but the six-player curve
+is monotone. That is independent support for the near-total buying in item 1 of the table above, on this game's
+seat count. And the same paper is the honest answer to "why 96 games": a strategy with a **60% edge** in expected
+profit over buy-everything still loses or ties **39% of the time**. A few points of win rate here are not a signal.
+
+**The harness could exit 0 having measured nothing.** In the `ai` suite, `await offer` and `await decline` waited
+on game promises with no bound. A promise that never settles leaves Node with an empty event loop: the process
+exits **0**, prints nothing, and `all` looks like it ran. It read red or green at random, and it was red when the
+negotiation work landed — the AI now *counters* a refusal, so the test answered one sheet and waited forever for a
+second. Three fixes, all in `tools/harness.js`: a 900 s `realSetTimeout` watchdog that prints a failure and exits
+1 if the run never finishes, bounded `Promise.race` on both awaits, and a refusal loop that answers every counter
+until the offer settles — which is what a player who does not want the deal does. Both tables now pass the `ai`
+suite 4 of 4.
 
 ### The mix bench (sound design)
 
@@ -849,6 +918,8 @@ used to open with are done: the bench dispatches and proves it (§4), consent is
 1. **Close the gap to the reference, one lever at a time.** 0.86× and 45% is the standing number to beat; the
    six candidates are listed in §4 under the reference bench. Take them singly, measure with
    `--reference --paired`, and keep only what moves it — the same discipline that produced 2.29× and 0.40.0.
+   Ding (§4) says the cheapest of them is the one the six have least of: in a six-seat game, buying everything
+   is the published optimum, and `aiWantsBuy` borrowed from the reference was worth 1.254 on its own.
 2. **Close the clearing price, if you want more deals to happen.** The double charge on mutual swaps is fixed and
    measures neutral (§5), so the remaining distance is elsewhere: the seller asks `blockValue` (`SET_PRICE`,
    2.6×) times `1.12 × accept × guardSet` (2.5–2.8 persona values) while the buyer caps at
@@ -868,8 +939,11 @@ used to open with are done: the bench dispatches and proves it (§4), consent is
 6. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
    chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it. With
    negotiation public, this is now observable: a coalition would be visible in the log as it forms.
-7. **Tune `SET_EDGE` and `LANDING` into one model.** Both are constants read off the same Monte Carlo; a
-   single `setWorth(g, houseLevel)` returning expected rent a lap would subsume `propValue`'s colour tiers.
+7. **Give `setPayoff` a build-cost term, and leave `LANDING` alone.** §4 settled the table: `LANDING` is
+   stale against the literature and *still worth 14%* over the correct one, so do not "fix" it. The live
+   question is the other half of the old item — `setPayoff` is gross rent with no development cost, which is
+   why it ranks green above orange. Rodin's `C*` and every human source agree that is backwards. Add the cost
+   side to the trade valuation only, since `buildScore()` already has it.
 
 The six are distinct, both structural bugs are closed, and the measurement exists. Unmeasured ideas worth a
 try: the three-house rush as a *denial* (there is no bank house limit in this game, so it is about cash
@@ -905,8 +979,9 @@ for: measuring whether any of it is *stronger*.
    costs is survival, not points. Frame the fix that way or it will be measured as a regression.
 4. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
    chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it.
-5. **Tune `SET_EDGE` and `LANDING` into one model.** Both are constants read off the same Monte Carlo; a
-   single `setWorth(g, houseLevel)` returning expected rent a lap would subsume `propValue`'s colour tiers.
+5. **Give `setPayoff` a build-cost term** (§4): the set valuation is gross rent with no development cost, so
+   it ranks green over orange, which `buildScore()` already got right. `LANDING` itself needs nothing — it is
+   wrong against the literature by 0.37 pp and worth 14% over the correct table.
 
 Unmeasured ideas worth a try: the three-house rush as a *denial* (there is no bank house limit in this
 game, so it is about cash efficiency, not a shortage), coalition bidding in auctions, and re-testing trade
