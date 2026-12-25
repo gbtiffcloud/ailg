@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.37.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.38.0** (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -24,9 +24,10 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
     node tools/check.mjs                                   # static audit
     node --max-old-space-size=900 tools/harness.js all     # ~20 s, must print ALL SIMULATIONS PASSED
 
-Run the harness **twice**; a silent exit is a failure, not a pass. Single suite while iterating:
+Run the harness **twice**; a silent exit is a failure, not a pass. `personas` is the six-opponent bench and
+plays six seeded six-handed games of computers in about five seconds. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai settings`).
+offer auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai personas settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -549,40 +550,80 @@ drop's pre-limiter peak and the limiter itself, not the object count.
 
 ## 5. How the AI works today
 
-- `propValue()` — one valuation everywhere: set-completing street 2.6× price, partner in the group 1.45×,
-  block 1.15×, stray 0.9×, mortgaged 0.6×; rails compound 0.4× per line held.
-- `blockValue()` — what a player *gives up*: 1.2× (street), 1.35× (rail/utility), 0.6× mortgaged. This
-  asymmetry is the only reason a trade ever clears.
-- `aiTradeIdeas()` / `aiFindTrade()` / `aiTryTrade()` — computers look for the last street or two of a colour
-  group at the start of their turn, offer a spare deed first and cash only from a clear surplus, never with the
-  clear leader, never out of a group with buildings. With two players left they do not trade at all (measured:
-  trading in a duel loses 31/60 against 35/60, 27 bankruptcies against 16). Offers to the human arrive as a
-  `'trade'` sheet; a decline is remembered for eight rounds (`tradeMemory`, reset per game).
-- `aiUnmortgage()` runs before building — computers used to leave mortgages dead all game because
-  `canUnmortgage()` was only reachable from the deed UI.
-- **Buying, building, auctions and cash-raising are still the original greedy logic**, because every measured
-  re-tune was worse: value-weighted buying made them more conservative (6.9 houses per game against 9.8),
-  rent-gain-sorted building likewise, and denying a rival by bidding up at auction scored 23/60. That greedy
-  logic is the incumbent to beat.
+Six opponents, one table. `PERSONAS` in `index.html` holds a row per opponent and every decision reads that
+row through `personaOf(p)`, so a personality is data, not a branch. `players[i].key` names the row; a save
+without one gets a key from the seat on the way in, which is why 0.38.0 is a MINOR version.
+
+| key | who | the one thing it does that the others do not |
+|---|---|---|
+| `broker` | Ava | sells a set-completing street cheapest, keeps the deepest reserve, tops out at three houses |
+| `landlord` | Bo | buys at a $40 reserve and builds at $90, accepts a trade only at 1.74× its loss |
+| `shark` | Cass | prices a rival's near-set at 1.6× to buy the block, demands 2.5× before completing yours |
+| `speculator` | Dev | bids to 95% of cash, bails at $60, mortgages as leverage |
+| `grudge` | Eli | never pays bail, never spends its card, prices a rival's near-set at 1.7×, will not sell a set |
+| `harbourmaster` | Fay | values a transit line at 2.1×, $300 build reserve, stays in Detention late |
+
+- **`LANDING`** is this board's traffic, from a 3.2M-turn Monte Carlo over this file's 32 cards. **`traffic(i)`**
+  is its share. Regenerate it if the board's cards or geometry ever change — the model reads the real card
+  semantics (nearest transit, nearest utility, the ±3 moves, both Detention cards).
+- **`buildScore(i)`** = marginal rent of the next house × `traffic(i)` ÷ `houseCost(i)`. `aiInvest` maximises
+  it (`focus:'roi'`) or takes the cheapest house (`focus:'cheapest'`, Bo only). `raiseCash` sells houses in
+  *ascending* `buildScore`, so it gives up the worst set first, and mortgages idle deeds before it touches
+  a building at all.
+- **`propValue()`** — what a deed is worth to me: **3.6×** price for a street that completes my colour
+  (× `SET_EDGE`), 1.45× if I am part of it, 1.15× × `rivalNearSet()` to block, 0.9× stray, 0.6× mortgaged;
+  rails compound 0.4× per line × `railBias`.
+- **`blockValue()`** — what I want for giving one up: 1.2× (street), 1.35× (rail/utility), 0.6× mortgaged, but
+  **2.6× × `SET_EDGE` when handing it over completes the receiver's colour**. `acceptMargin()` multiplies that
+  by `1.12 × accept × guardSet`. Between 1.2 and 3.6 sits the bargaining range that lets a trade clear at all;
+  flatten those two numbers and either nothing trades or the human buys sets for pocket change (that was the
+  0.37.0 behaviour at 1.34× list).
+- **`gainsColour(p, give, take)`** is the anti-churn guard: no trade may leave the trader holding no more of
+  every colour. Without it two computers shuffle the same two deeds back and forth indefinitely, each
+  "profiting" 3.6 − 2.6 on every pass. Two separate loops like that were live before this rule existed.
+- **`aiTradeIdeas()`** prices both sides of every candidate deal — one to three wanted deeds, one or two
+  offered deeds or none, cash in either direction — against the *partner's* reservation, then keeps the
+  ideas that clear on value, on `gainsColour`, on `cashSpendable`, and on never funding a partner 25% richer.
+  `aiFindTrade()` takes the best and remembers a decline for eight rounds **per proposer and per deed set**
+  (`tradeKey`), so a "no" from one opponent does not gag another and the same ask is not repeated.
+- **`financeFor()`** lets a computer mortgage idle deeds to buy — the last street of a colour used to be
+  refused outright unless the exact cash was in hand. `feedable()` is the list of deeds that are safe to
+  mortgage: no buildings in the group, and not the colour being pursued.
+- **`aiJailChoice()`** weighs `rentPressure`/`setPressure` and `persona.stayLate` rather than a flat $150.
+- **Auctions**: `auctionValue()` = `propValue × auctionMult ÷ 2.6`, capped by `auctionCap × cash`.
+  `auctionStyle` is visible: `stonewall` bids the cap in one move, `nibble` adds 12% a turn, `flat` adds 25%.
+- **All-computer games** are supported end to end: nothing sets a human `pending`, `aiPace()` shortens every
+  computer pause (`SETTINGS.watch()`, `hc.watch`), and `allCpu` is set in `startGame`/`resumeSnapshot`.
+
+### What is still the incumbent
+
+Buying thresholds, `cashReserve()` and the three-house-then-top-out rule are hand-set, not searched. Every
+measured re-tune of these was worse in 0.30.0, so nothing here claims the six are *stronger* than the old
+single brain — only that they are different, that the exploit in `blockValue` is closed and that the churn
+loops are gone. A strength claim still needs the probe in §4.
 
 ## 6. Where to take it next
 
-The game looks right and the computers participate; what they are not is *hard*. Hand-tuned thresholds did not
-beat the incumbent, so the next lever is decision quality, not another constant.
+The six are distinct and the two structural bugs are closed. What has not been done is the thing §4 exists
+for: measuring whether any of it is *stronger*.
 
-1. **Build the bench first** (§4). No strategy work before the instrument exists.
-2. **Search instead of heuristics.** Score each candidate purchase or house by expected rent delta over the next
-   N turns (landing probability × rent increase − cash cost − rent you can no longer cover), pick the best
-   under a liquidity constraint. Target: +10 points over null on 200 seeded duels.
-3. **Endgame awareness.** With a round limit set, `endOnRounds()` ranks on net worth; computers should stop
-   sinking cash into houses they cannot recover near the limit.
-4. **Then difficulty as a product feature**: `SETTINGS.difficulty` of `fair` / `sharp`, persisted like `hc.theme`,
-   surfaced in **Menu** next to **Look**, documented in `rulesScreen()`, `README.md` and `CHANGELOG.md`, with a
-   harness assertion per mode.
+1. **Run the probe.** Per-seat overrides of `aiWantsBuy` / `aiInvest` / `auctionValue` / `raiseCash` /
+   `aiTryTrade` / `aiJailChoice`, 200 seeded games, null control in the same run, seats alternating. Until
+   then every strength statement in `CHANGELOG.md` is deliberately hedged.
+2. **Difficulty as a product feature**, which is now cheap because personality is a table:
+   `SETTINGS.difficulty` of `fair` / `sharp`, persisted like `hc.watch`. `fair` is today's table; `sharp`
+   would add the one-ply expected-rent search §5 does not do and use `cashReserve()` everywhere.
+3. **Endgame awareness.** `state.roundLimit` is still read only by `endOnRounds()`. Note the handover trap:
+   `netWorth()` counts houses at full book value, so building near the limit is *score-neutral*; what it
+   costs is survival, not points. Frame the fix that way or it will be measured as a regression.
+4. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
+   chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it.
+5. **Tune `SET_EDGE` and `LANDING` into one model.** Both are constants read off the same Monte Carlo; a
+   single `setWorth(g, houseLevel)` returning expected rent a lap would subsume `propValue`'s colour tiers.
 
-Unmeasured ideas worth trying: a three-house rush (the 3→4 house rent jump is the big one), jail strategy (pay
-bail when a set is exposed), coalition logic in 3+ games (back whoever is chasing the leader), and re-testing
-trade aggression in multiplayer — the duel result may not transfer.
+Unmeasured ideas worth a try: the three-house rush as a *denial* (there is no bank house limit in this
+game, so it is about cash efficiency, not a shortage), coalition bidding in auctions, and re-testing trade
+aggression in multiplayer — the duel result may not transfer.
 
 ## 7. Don't
 
