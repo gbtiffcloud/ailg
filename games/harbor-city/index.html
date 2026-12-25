@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.39.0">
+<meta name="hc-version" content="0.40.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -4050,6 +4050,18 @@ function groupStatus(p, g){
 
 const LAST_PIECE = 3.6;
 const SET_PRICE = 2.6;
+const SET_HORIZON = 45;
+const SWAP_TAX = 1.5;
+const OPEN_LOW = .72;
+const DEAL_EDGE = .25;
+
+function setPayoff(p, g){
+  const per = personaOf(p);
+  const h = Math.max(1, Math.min(3, per.maxHouse));
+  let perTurn = 0;
+  groupIdx(g).forEach(i => { perTurn += (TILES[i].rent[h] || 0) * traffic(i); });
+  return Math.round(perTurn * SET_HORIZON);
+}
 
 function rivalNearSet(p, i){
   const g = TILES[i].g;
@@ -4084,7 +4096,7 @@ function propValue(p, i){
   let v = tile.price || 0;
   if(tile.t === 'prop'){
     const s = groupStatus(p, tile.g);
-    if(s.mine === s.size - 1) v = tile.price * LAST_PIECE * edge;
+    if(s.mine === s.size - 1) v = Math.max(tile.price * LAST_PIECE, setPayoff(p, tile.g)) * edge;
     else if(s.mine > 0) v = tile.price * 1.45 * edge;
     else if(s.rivals > 0) v = tile.price * 1.15 * Math.max(1, rivalNearSet(p, i)) * edge;
     else v = tile.price * 0.9 * edge;
@@ -4227,9 +4239,9 @@ function bundleValue(p, ids, cash){
   return ids.reduce((s, i) => s + propValue(p, i), 0) + (cash || 0);
 }
 
-function acceptMargin(p, gives){
+function acceptMargin(p, gives, completes){
   const per = personaOf(p);
-  return 1.12 * per.accept * (gives.some(i => feedsRival(p, i)) ? per.guardSet : 1);
+  return 1.12 * per.accept * (gives.some(i => feedsRival(p, i)) && !completes ? per.guardSet : 1);
 }
 
 function tradeAcceptable(p, gets, getsCash, gives, givesCash){
@@ -4237,7 +4249,7 @@ function tradeAcceptable(p, gets, getsCash, gives, givesCash){
   const lose = gives.reduce((s, i) => s + blockValue(p, i), 0) + (givesCash || 0);
   if(lose <= 0) return receive > 0;
   if(givesCash > 0 && p.cash - givesCash < 60) return false;
-  return receive >= lose * acceptMargin(p, gives);
+  return receive >= lose * acceptMargin(p, gives, gets.some(i => wouldComplete(p, i)));
 }
 
 function spareDeeds(p){
@@ -4249,36 +4261,63 @@ function spareDeeds(p){
   });
 }
 
-function tradeableDeed(i){
-  if(state.houses[i] > 0) return false;
-  const g = TILES[i].g;
-  return !g || !groupIdx(g).some(j => state.houses[j] > 0);
+function partnerAsk(o, give, get){
+  const receive = bundleValue(o, give, 0);
+  const lose = get.reduce((s, i) => s + blockValue(o, i), 0);
+  if(lose <= 0) return 0;
+  return Math.max(0, Math.ceil(lose * acceptMargin(o, get, give.some(i => wouldComplete(o, i))) - receive));
 }
 
-function bundleValue(p, ids, cash){
-  return ids.reduce((s, i) => s + propValue(p, i), 0) + (cash || 0);
+function proposerPays(p, deal){
+  if(deal.giveCash > p.cash) return false;
+  if(deal.giveCash > p.cash - cashReserve(p) * .25) return false;
+  if(deal.giveCash > p.cash * personaOf(p).cashCap + 40) return false;
+  const gain = bundleValue(p, deal.get, deal.getCash || 0);
+  const spend = deal.give.reduce((s, i) => s + tradeValue(p, i), 0) + (deal.giveCash || 0);
+  return gain - spend >= Math.max(60, gain * DEAL_EDGE);
 }
 
-function acceptMargin(p, gives){
-  const per = personaOf(p);
-  return 1.12 * per.accept * (gives.some(i => feedsRival(p, i)) ? per.guardSet : 1);
+function counterDeal(partner, deal){
+  const give = deal.give || [], get = deal.get || [];
+  if(!get.length) return null;
+  const proposer = P(deal.from);
+  if(!proposer || proposer.bankrupt) return null;
+  const receive = bundleValue(partner, give, deal.giveCash || 0);
+  const lose = get.reduce((s, i) => s + blockValue(partner, i), 0) + (deal.getCash || 0);
+  const need = Math.ceil(lose * acceptMargin(partner, get, give.some(i => wouldComplete(partner, i))) - receive);
+  if(need <= 0) return null;
+  const ask = Math.ceil(need / 10) * 10;
+  const out = Object.assign({}, deal);
+  out.giveCash = (deal.giveCash || 0) + ask;
+  out.ask = ask;
+  return out;
 }
 
-function tradeAcceptable(p, gets, getsCash, gives, givesCash){
-  const receive = bundleValue(p, gets, getsCash);
-  const lose = gives.reduce((s, i) => s + blockValue(p, i), 0) + (givesCash || 0);
-  if(lose <= 0) return receive > 0;
-  if(givesCash > 0 && p.cash - givesCash < 60) return false;
-  return receive >= lose * acceptMargin(p, gives);
+function declineReason(partner, deal){
+  const set = (deal.get || []).find(i => feedsRival(partner, i));
+  if(set !== undefined) return TILES[set].name + ' holds their colour together';
+  return 'the offer is light';
 }
 
-function spareDeeds(p){
-  return ownedBy(p).filter(i => {
-    if(!tradeableDeed(i)) return false;
-    const g = TILES[i].g;
-    if(!g) return true;
-    return groupStatus(p, g).mine < groupStatus(p, g).size - 1;
-  });
+function completesColour(p, ids){
+  const groups = new Set(ids.map(i => TILES[i].g).filter(Boolean));
+  for(const g of groups){
+    if(groupIdx(g).every(j => ids.indexOf(j) >= 0 || state.owner[j] === p.id)) return g;
+  }
+  return null;
+}
+
+function who(p){
+  return p.human ? 'you' : p.name;
+}
+
+function tradeBasket(ids, cash){
+  return (ids && ids.length ? describeDeeds(ids) : 'nothing') + (cash ? ' + ' + money(cash) : '');
+}
+
+function tradeSets(p, ids, verb){
+  const g = completesColour(p, ids || []);
+  return g ? ' · ' + p.name + ' ' + verb + ' the ' + g + ' set' : '';
 }
 
 function aiTradeIdeas(p){
@@ -4304,22 +4343,25 @@ function aiTradeIdeas(p){
       const get = wants[g];
       const gain = bundleValue(p, get, 0);
       if(gain <= 0) return;
-      const keep = cashReserve(p) + (GROUPS[g] ? GROUPS[g].house : 0);
-      const rich = p.cash > keep * 1.6 + 120;
-      const maxPay = rich ? Math.max(0, Math.min(spendable, 90)) : 0;
+      const maxPay = Math.max(0, Math.min(spendable, Math.round(p.cash * per.cashCap + 40)));
       const bundles = [[]];
       spares.forEach(i => bundles.push([i]));
       bundles.forEach(give => {
-        if(give.some(i => wouldComplete(o, i))) return;
-        const oGets = bundleValue(o, give, 0);
-        const need = Math.ceil(get.reduce((s2, i) => s2 + tradeValue(o, i), 0) * 1.12 - oGets);
-        const cash = Math.max(0, need);
-        if(cash > maxPay) return;
-        const giveVal = bundleValue(p, give, 0);
-        const net = gain - giveVal - cash;
-        if(net < Math.max(60, gain * .25)) return;
+        const arms = give.find(i => wouldComplete(o, i));
+        const windfall = arms === undefined ? 0 :
+          Math.max(0, Math.round((setPayoff(o, TILES[arms].g) - gain) * SWAP_TAX));
+        const price = partnerAsk(o, give, get);
+        const ask = Math.round(price * OPEN_LOW / 10) * 10;
+        if(price > maxPay) return;
+        const offer = {from: p.id, partner: o.id, give: give.slice(), get: get.slice(), giveCash: ask, getCash: 0};
+        if(arms !== undefined) offer.arms = arms;
+        const giveVal = give.reduce((s, i) => s + tradeValue(p, i), 0);
+        const net = gain - giveVal - price - windfall;
+        if(net < Math.max(60, gain * DEAL_EDGE)) return;
         if(per.antiLeader && o.id === leaderId) return;
-        ideas.push({from: p.id, partner: o.id, give: give.slice(), get: get.slice(), giveCash: cash, getCash: 0, net});
+        if(!proposerPays(p, offer)) return;
+        offer.net = net;
+        ideas.push(offer);
       });
     });
   });
@@ -4347,37 +4389,66 @@ function aiFindTrade(p){
 
 async function aiTryTrade(p){
   const my = gen;
-  const deal = aiFindTrade(p);
+  let deal = aiFindTrade(p);
   if(!deal) return;
   const partner = P(deal.partner);
   if(!partner || partner.bankrupt) return;
+  log(who(p) + ' opens on ' + who(partner) + ' · ' + tradeBasket(deal.give, deal.giveCash) + ' for ' +
+    tradeBasket(deal.get, deal.getCash) + tradeSets(p, deal.get, 'wants') + tradeSets(partner, deal.give, 'would complete'));
   if(partner.human){
-    state.pending = 'trade';
-    render();
-    const html = '<p class="note">' + p.name + ', ' + personaOf(p).role + ', wants to make a deal with you.</p>' +
-      '<p style="font-size:13px">' + p.name + ' gives:<br><b>' + describeDeeds(deal.give) + '</b>' +
-      (deal.giveCash ? ' plus ' + money(deal.giveCash) : '') + '</p>' +
-      '<p style="font-size:13px">…for:<br><b>' + describeDeeds(deal.get) + '</b>' +
-      (deal.getCash ? ' plus ' + money(deal.getCash) : '') + '</p>' +
-      '<p class="note">' + p.name + ' keeps ' + money(p.cash - deal.giveCash + deal.getCash) + ' and you keep ' +
-      money(partner.cash + deal.giveCash - deal.getCash) + '.</p>';
-    const answer = await askSheet('Trade offer · ' + p.name, html,
-      [{label:'Accept', value:true, primary:true}, {label:'Decline', value:false}]);
-    if(gen !== my) return;
-    if(answer){
-      executeTrade(p, partner, deal);
-      toast('Traded with ' + p.name);
-      await sleep(480);
-    } else {
+    let sweet = false;
+    for(let pass = 0; pass < 2; pass++){
+      state.pending = 'trade';
+      render();
+      const answer = await askSheet('Trade offer · ' + p.name, tradeOfferHtml(p, deal, sweet),
+        [{label:'Accept', value:true, primary:true}, {label:'Decline', value:false}]);
+      if(gen !== my) return;
+      if(answer){
+        executeTrade(p, partner, deal);
+        toast(sweet ? partner.name + ' took the better offer' : 'Traded with ' + p.name);
+        await sleep(480);
+        return;
+      }
       tradeMemory[tradeKey(deal)] = state.round;
-      log(p.name + ' offered ' + partner.name + ' a trade · declined');
-      toast(partner.name + ' declined ' + p.name + '\'s offer');
+      log(who(partner) + ' turned ' + who(p) + ' down' + tradeSets(p, deal.get, 'wanted'));
+      const better = counterDeal(partner, deal);
+      if(pass || !better || !proposerPays(p, better)){
+        toast(partner.name + ' declined ' + p.name + '\'s offer');
+        return;
+      }
+      log(p.name + ' comes back with ' + money(better.ask) + ' more');
+      deal = better;
+      sweet = true;
     }
     return;
   }
+  const better = counterDeal(partner, deal);
+  if(better) log(who(partner) + ' wants ' + money(better.ask) + ' more · ' + declineReason(partner, deal));
+  if(!tradeAcceptable(partner, deal.give, deal.giveCash, deal.get, deal.getCash)){
+    if(better && proposerPays(p, better)){
+      deal = better;
+      log(who(p) + ' pays the extra ' + money(better.ask) + ' · ' + who(partner) + ' accepts');
+    } else {
+      tradeMemory[tradeKey(deal)] = state.round;
+      log(who(p) + ' walks away' + (better ? ' · ' + who(partner) + ' wanted ' + money(better.ask) + ' more' : ''));
+      await sleep(aiPace(320));
+      return;
+    }
+  }
   executeTrade(p, partner, deal, true);
-  log(p.name + ' traded with ' + partner.name + ' · ' + describeDeeds(deal.give) + (deal.giveCash ? ' + ' + money(deal.giveCash) : '') + ' for ' + describeDeeds(deal.get) + (deal.getCash ? ' + ' + money(deal.getCash) : ''));
   await sleep(aiPace(460));
+}
+
+function tradeOfferHtml(p, deal, sweet){
+  const me = P(deal.partner);
+  return (sweet ? '<p class="note">' + p.name + ' is not done talking.</p>' : '') +
+    '<p class="note">' + p.name + ', ' + personaOf(p).role + ', wants to make a deal with you.</p>' +
+    '<p style="font-size:13px">' + p.name + ' gives:<br><b>' + describeDeeds(deal.give) + '</b>' +
+    (deal.giveCash ? ' plus ' + money(deal.giveCash) : '') + '</p>' +
+    '<p style="font-size:13px">…for:<br><b>' + describeDeeds(deal.get) + '</b>' +
+    (deal.getCash ? ' plus ' + money(deal.getCash) : '') + '</p>' +
+    '<p class="note">' + p.name + ' keeps ' + money(p.cash - deal.giveCash + deal.getCash) + ' and you keep ' +
+    money(me.cash + deal.giveCash - deal.getCash) + '.</p>';
 }
 
 function auctionBidChoices(p, i, minBid){
@@ -5411,6 +5482,7 @@ async function submitTrade(me, partner, t, redraw){
   if(accept){
     executeTrade(me, partner, t);
   } else {
+    log(who(partner) + ' turns ' + who(me) + ' down · ' + declineReason(partner, t));
     toast(partner.name + ' declined the offer');
     redraw();
   }
@@ -5433,7 +5505,8 @@ function executeTrade(me, partner, t, quiet){
   t.give.forEach(i => { state.owner[i] = partner.id; });
   t.get.forEach(i => { state.owner[i] = me.id; });
   log(me.name + ' traded with ' + partner.name + ' · gave ' + describeDeeds(t.give) + (cashGive ? ' + ' + money(cashGive) : '') +
-    ' · got ' + describeDeeds(t.get) + (cashGet ? ' + ' + money(cashGet) : ''));
+    ' · got ' + describeDeeds(t.get) + (cashGet ? ' + ' + money(cashGet) : '') +
+    tradeSets(me, t.get, 'completes') + tradeSets(partner, t.give, 'completes'));
   closeSheet();
   render();
   if(!quiet) toast('Trade done');

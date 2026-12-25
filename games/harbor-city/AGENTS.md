@@ -3,7 +3,7 @@
 Guidance for any agent working on this game. Read this before touching `index.html`; it records the
 release path, the traps, and the measurement method that took a full session to work out.
 
-Status: Harbor City **0.39.0** (check `<meta name="hc-version">` and `git log` for the current head —
+Status: Harbor City **0.40.0**, on a branch only — **0.39.0** is what is served (check `<meta name="hc-version">` and `git log` for the current head —
 never trust a SHA written down in a doc). Live: <https://gbtiffcloud.github.io/ailg/games/harbor-city/>
 
 ## 1. What this is
@@ -107,10 +107,29 @@ conclusions before fixing the method. Do all four:
 4. **Include a null control in the same run** (both seats identical). The tested seat wins **58%** in the null
    case; without it every reading is off by 8 points.
 
-Recipe: temporarily add a `probe` mode to `harness.js` that spreads overrides over
-`globalThis.aiWantsBuy / aiInvest / auctionValue / raiseCash / aiTryTrade` per seat, keeps frozen copies of the
-old implementations, and tallies wins, net-worth margin, sets, houses, bankruptcies and trade count. Run twice
-to confirm identical output, then trust it. Delete it before committing.
+`tools/probe.js` is the committed instrument and it does all four for you:
+
+    cd games/harbor-city
+    node tools/probe.js --ref 0817422 --games 96             # frozen brain on half the seats
+    node tools/probe.js --ref 0817422 --games 96 --control   # seat-bias baseline, same seeds
+
+It lifts `propValue`, `bundleValue`, `spareDeeds`, `aiTradeIdeas`, `aiFindTrade` and `aiTryTrade` out of `git`
+at `--ref`, wraps them per seat, alternates which half runs the frozen brain, and prints net worth, mean
+finishing rank, best-seat wins, trades, sets, rounds, bankruptcies and `hits=old:N,new:M`. A ratio from it is
+evidence only when all of these hold:
+
+- `--control` prints `new:0` and a non-zero `old`; a mixed run prints both non-zero. A run that seats one brain
+  everywhere exits with an error instead of printing a ratio — that guard exists because it once did not.
+- A second invocation reproduces the first to the digit.
+- **The mirror passes**: point `--ref` at the same code the working tree is running and the split run must equal
+  its own `--control` exactly. That is the fidelity test for the extraction, and it is the check that would have
+  caught the 0.78× that was never measured. (A `git stash create` sha works as a ref for uncommitted code.)
+- The ratio is divided by the control at the same `--games` and `--seed`. Seats carry different personas, so the
+  control reads 0.939–0.954, not 1.00; an un-divided ratio measures the persona pair as much as the brain.
+
+One game runs per process. `harness.js` retains ~35 MB per finished game and a leftover turn shifts the next
+game's seeded stream, so `--batch N` changes the answer (2.49 at 8, 1.70 at 1 on eight seeds); it is faster and
+its figures are not comparable.
 
 **Do not claim a gain below +8 points over null on 200+ games.** Parity is parity — say so.
 
@@ -575,8 +594,9 @@ without one gets a key from the seat on the way in, which is why 0.38.0 is a MIN
   rails compound 0.4× per line × `railBias`.
 - **`blockValue()`** — what I want when **someone asks me** for a deed: 1.2× (street), 1.35× (rail/utility),
   0.6× mortgaged, but **2.6× × `SET_EDGE` when handing it over completes the asker's colour**.
-  `acceptMargin()` multiplies that by `1.12 × accept × guardSet`. Measured 2026-12-25: Ava's price for one
-  $60 set-piece is $160, Cass $380, Eli $255.
+  `acceptMargin(p, gives, completes)` multiplies that by `1.12 × accept × guardSet`, and charges `guardSet`
+  only when the seller is *not* completing a colour of its own in the same deal. Measured 2026-12-25: Ava's
+  price for one $60 set-piece is $160, Cass $380, Eli $255.
 - **`tradeValue()`** — what I pay when **I** am the one proposing: a blocking tile at 1.2× list, no set
   premium. These two are deliberately different and the difference is worth ~0.7× of the whole AI. A computer
   that priced its own offers at `blockValue()` refused every deal it could afford and completed no colours:
@@ -584,7 +604,12 @@ without one gets a key from the seat on the way in, which is why 0.38.0 is a MIN
   `tradeAcceptable()` re-check was dropped from `aiTryTrade`. Do not "make the AI's offers honest" by
   pointing them at `blockValue()`. It measures worse.
 - **`acceptMargin()` is one-sided on purpose.** It guards what is offered *to* the AI, which is where the human
-  is, and it is the whole of the 0.37.0 exploit fix (1.34× list → 2.9×+).
+  is, and it is the whole of the 0.37.0 exploit fix (1.34× list → 2.9×+). Since 0.40.0 the third argument
+  `completes` (a set the seller finishes itself) drops the `guardSet` premium, so a mutual swap is not priced
+  as a hostage sale; measured neutral, see §5.
+- **`partnerAsk()` prices a *new* offer** for the proposer: it ignores cash already in the deal, which is why
+  the negotiation lines are narrated from `counterDeal()`'s `ask` and not from `partnerAsk()`. Getting that
+  wrong printed "wants $67 more" beside a $20 payment.
 - **`aiTradeIdeas()`** is the 0.37.0 generator with two changes: it prices the partner's deed with
   `tradeValue()`, and the decline memory (`tradeKey`) is per proposer **and per deed set**. It offers spares
   only, never a deed that completes the partner's colour, caps cash at $90, and refuses to fund a partner 25%
@@ -600,6 +625,87 @@ without one gets a key from the seat on the way in, which is why 0.38.0 is a MIN
   `auctionStyle` is visible: `stonewall` bids the cap in one move, `nibble` adds 12% a turn, `flat` adds 25%.
 - **All-computer games** are supported end to end: nothing sets a human `pending`, `aiPace()` shortens every
   computer pause (`SETTINGS.watch()`, `hc.watch`), and `allCpu` is set in `startGame`/`resumeSnapshot`.
+
+### Consent, not dictation — measured, and it is worth 2.1–2.5× (0.40.0)
+
+Until 0.40.0 a CPU-to-CPU deal never consulted the receiving seat: `aiTryTrade` called
+`executeTrade(p, partner, deal, true)` and the partner had no vote on price or terms. Offers were always
+accepted, which reads as one player moving deeds rather than two players dealing.
+
+0.40.0 gives the partner the vote: `partnerAsk()` is the owner's price, `counterDeal()` names the gap,
+`proposerPays()` decides whether the proposer still wants it, and `OPEN_LOW` starts offers under the ask so
+the haggle is visible. Set-for-set swaps are legal, priced by `setPayoff()` (rent at three houses over
+`SET_HORIZON` turns) with `SWAP_TAX` charged only when the rival's set would out-earn yours.
+
+**Measured, four seats, 96 games per seed, one game per process, §4 instrument, ratio divided by its own
+same-seed control:**
+
+| | seed 0, 96 | seed 1, 96 | seed 0, 192 |
+|---|---|---|---|
+| mixed ratio (0.40.0 ÷ frozen 0.39.0 net worth) | 1.964 | 2.358 | 2.265 |
+| control (seat bias, same seeds) | 0.939 | 0.954 | 0.939 |
+| **corrected** | **2.09×** | **2.47×** | **2.41×** |
+| best seat was a 0.40.0 one | 66/96 (69%) | 71/96 (74%) | 142/192 (74%) |
+| mean rank, new vs old | 2.29 vs 2.71 | 2.25 vs 2.75 | 2.24 vs 2.76 |
+
+Re-run to reproduce: `node tools/probe.js --ref 0817422 --games 96` and the same with `--seed 1` and
+`--games 192`, each against its `--control`.
+
+Read the caveat that belongs to that number: half the gap is that **dictation cannot defend itself**. A seat
+that never refuses is extracted from and extracts in turn; a seat that prices and refuses keeps the offence and
+gains the defence. That is the change, and it is worth stating as such rather than as "consent is 2.2× better
+Monopoly".
+
+An earlier revision of this section reported **0.78×** and said this change measured weaker. That figure was
+withdrawn: `tools/probe.js` never dispatched, so an all-old control and a mixed run printed identical numbers.
+The table statistics that were cited next to it (fewer trades, fewer sets) are still true at the table, but
+they are not a head-to-head result and were never evidence of weakness.
+
+Table statistics, six seats, six games, one brain everywhere, same seeds:
+
+| | 0.39.0 | 0.40.0 |
+|---|---|---|
+| trades per game | 4.5 | 2.2 |
+| peak completed colour groups in a game | 5.8 | 3.7 |
+| rounds per game | 44.2 | 45.8 |
+| bankruptcies over six games | 20 | 13 |
+
+The mechanism worth remembering is the one that made the old number *look* plausible: a dictating brain
+extracts from a consenting one, so a mixed table punishes consent even when every deal is individually rational
+for both sides. The exception is that a dictating seat has nothing to defend with, which is why the measurement
+came out the other way.
+
+### Negotiation is priced, and the price is still too high
+
+`acceptMargin(p, gives, completes)` charges `guardSet` only when the seller hands over a set-completer
+**without** completing a set of its own. Before 0.40.0's patch both sides of a mutual swap paid the hostage
+premium, so those swaps had no clearing price: the seller asked ~5–6× list against a ~3–4× ceiling.
+
+The change is correct and it does not score. Paired on the same 192 four-seat seeds: net-worth ratio 2.319 →
+2.265, best-seat wins 143 → 142, trades 3.2 → 3.3, peak sets 5.9 → 6.0. Mutual swaps are **3 in 12** six-seat
+games, so removing a double charge on them cannot move a table. The clearing-price gap is still open and the
+double charge was not its cause — `SET_PRICE`, the persona `guardSet` values and `LAST_PIECE × SET_EDGE` are the
+real distance, and `SET_HORIZON` (45) is what decides how much the buyer will overpay.
+
+### Every deal is readable by the whole table (0.40.0)
+
+The owner's standing requirement: when any two opponents deal, refuse or swap, every other player can follow it.
+`log()` was already shared; the lines were silent on intent. Now each event is one line naming both seats:
+
+    Fay opens on Ava · North Line + $80 for Juniper Street, Kiln Road · Fay wants the orange set
+    Ava wants $40 more · the offer is light
+    Fay walks away · Ava wanted $40 more
+
+    Eli traded with Dev · gave Bellweather Ave + $330 · got Vantage Point, Crown Harbor · Eli completes the blue set · Dev completes the sky set
+
+`who()` prints `you` for the human seat, `tradeBasket()` renders deeds plus cash, `completesColour()` decides
+whether a side finishes a colour and `tradeSets()` says so. Twelve six-seat games, one process each, measured
+2026-12-25: **42** openings, **40** completed, **32** settled after a named counter, **2** walked away, **3**
+mutual swaps. Every completed trade was preceded by its opening line, so no deed moves in the feed without a
+reason beside it.
+
+Two things the feed now shows that the numbers had hidden: proposers almost always pay the counter (32 of 34),
+and `OPEN_LOW` is therefore close to cosmetic — the haggle is visible, but it is one-sided.
 
 ### Where the strength actually is, measured
 
@@ -622,7 +728,57 @@ Buying thresholds and `cashReserve()` remain hand-set. Cass at −2.0 in a duel 
 3.9× ask means she never completes a colour head-to-head. Fixing her without flattening her character is the
 next experiment, and it needs the probe in §4, not a guess.
 
-## 6. Where to take it next
+### Start here: what 0.40.0 leaves open
+
+State on 2026-12-25: **0.39.0 is live**; 0.40.0 sits in draft PR #100 on
+`vibe/harbor-city-negotiation-bf4fcb` with a green suite and green static checks. The three items this section
+used to open with are done: the bench dispatches and proves it (§4), consent is measured and is **stronger**
+(§5, 2.09–2.47× on two seeds), and every deal is legible to the whole table. In order:
+
+1. **Decide the product question: negotiation or dictation.** Strength no longer decides it — consent wins. What
+   is left is whether the owner wants a table that bargains or a table that is moved. 0.39.0 stays served until
+   the release PR runs, and the changelog for 0.40.0 should not be carried to the live site before that call.
+2. **Close the clearing price, if you want more deals to happen.** The double charge on mutual swaps is fixed and
+   measures neutral (§5), so the remaining distance is elsewhere: the seller asks `blockValue` (`SET_PRICE`,
+   2.6×) times `1.12 × accept × guardSet` (2.5–2.8 persona values) while the buyer caps at
+   `max(LAST_PIECE × list, setPayoff())` — 3.6× and `SET_HORIZON` 45 turns. Move one of those, measure per §4,
+   and treat `SET_HORIZON` as the first suspect: it is what decides whether the buyer overpays, and lowering it
+   makes the ceiling lower, not higher.
+3. **Make the haggle two-sided.** Of 34 named counters, 32 were paid and 2 abandoned: `OPEN_LOW` is close to
+   cosmetic because `proposerPays()` almost always agrees with `counterDeal()`. A second bid step, or a proposer
+   that revises instead of paying or leaving, is the next visible change — and the feed already has the words
+   for it.
+4. **Difficulty as a product feature**, which is now cheap because personality is a table:
+   `SETTINGS.difficulty` of `fair` / `sharp`, persisted like `hc.watch`. `fair` is today's table; `sharp`
+   would add the one-ply expected-rent search §5 does not do and use `cashReserve()` everywhere.
+5. **Endgame awareness.** `state.roundLimit` is still read only by `endOnRounds()`. Note the handover trap:
+   `netWorth()` counts houses at full book value, so building near the limit is *score-neutral*; what it
+   costs is survival, not points. Frame the fix that way or it will be measured as a regression.
+6. **Coalition logic in 3+ games.** `antiLeader` stops a computer funding the leader; nothing yet makes two
+   chasers coordinate, or makes a lost player king-make deliberately. Eli is the natural home for it. With
+   negotiation public, this is now observable: a coalition would be visible in the log as it forms.
+7. **Tune `SET_EDGE` and `LANDING` into one model.** Both are constants read off the same Monte Carlo; a
+   single `setWorth(g, houseLevel)` returning expected rent a lap would subsume `propValue`'s colour tiers.
+
+The six are distinct, both structural bugs are closed, and the measurement exists. Unmeasured ideas worth a
+try: the three-house rush as a *denial* (there is no bank house limit in this game, so it is about cash
+efficiency, not a shortage), coalition bidding in auctions, and re-testing trade aggression in multiplayer —
+the duel result may not transfer.
+
+### Current constants in `index.html` (all measured against the six-seat table bench, not guessed)
+
+| constant | value | what it does |
+|---|---|---|
+| `SET_HORIZON` | 45 | turns of three-house rent that a completed set is worth to the buyer |
+| `SWAP_TAX` | 1.5 | penalty when the rival's set would out-earn the one you complete |
+| `OPEN_LOW` | .72 | fraction of the seller's ask that a proposer opens at |
+| `DEAL_EDGE` | .25 | share of the gain a proposer insists on keeping |
+
+The tension to respect: `OPEN_LOW` and `DEAL_EDGE` decide whether haggling is visible; `SET_HORIZON` decides
+whether the buyer overpays. The measured feed says the first two are weaker levers than they look — 32 of 34
+counters were paid, so `OPEN_LOW` mostly sets the opening number, not the outcome. `SET_HORIZON` at 45 remains
+the strongest suspect for any future regression in the buyer's behaviour.
+
 
 The six are distinct and the two structural bugs are closed. What has not been done is the thing §4 exists
 for: measuring whether any of it is *stronger*.
