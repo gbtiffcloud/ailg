@@ -9,6 +9,25 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.33.0] — 2026-12-25
+
+0.32.0's line art was honest drawing and bad icon design: at 17px a 1.7px stroke flattens every shape,
+and a second screenshot said so — the hat read as a laptop, the boot as a bottle, the dog as a ghost.
+
+### Pieces, modeled on the real objects
+
+- **Filled duotone silhouettes on a 32-grid, no strokes.** Each piece is now the object's own
+  geometry, chunky enough to read at token size: a sedan with brass windows and hubcaps, a tugboat
+  with a banded stack and lit wheelhouse window, a top hat with a wide brim and brass band, a beagle
+  face with floppy ears and a brass muzzle, a work boot with brass laces and sole, a thread spool
+  with brass wraps between its flanges.
+- **Bigger where there is room.** Chip glyphs 17px → 19px, the seat and piece pickers 22px → 25px;
+  on the board token the glyph sits at 76% of the medallion so the brass ring still reads.
+
+The haptics path is byte-identical to 0.30.2 (`git diff` over the whole overhaul shows no change to
+`buzz()`, `SETTINGS.buzz` or `navigator.vibrate`), so a missing vibration is a device or setting
+question, not this release — Menu shows the Haptics state.
+
 ## [0.32.0] — 2026-12-25
 
 0.31.0's drawn pieces were blobby silhouettes and the board barely moved. This is the real pass,
