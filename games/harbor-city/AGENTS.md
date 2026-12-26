@@ -324,6 +324,36 @@ second. Three fixes, all in `tools/harness.js`: a 900 s `realSetTimeout` watchdo
 until the offer settles — which is what a player who does not want the deal does. Both tables now pass the `ai`
 suite 4 of 4.
 
+### The brief's four experiments, measured (2026-12-26)
+
+**First, the ruler: 0.858 does not reproduce here, and that changes what every number below means.** Running the
+shipped instrument on `main` (`fb3acff`, `index.html` untouched by #102) prints **0.686 on seed 0** and **0.778 on
+seed 1**, pooled **0.732**, over 768 paired game-runs (192 seeds × 2 halves × 2 seeds), one game per process,
+never `--batch`. Each of those reproduced to the digit on a second invocation, and the paired control reads exactly
+**1.000** — wins 48/48, rank 2.50/2.50, `new:0`, 96 game-runs — so the seat split is sound and the gap is not the
+split. The bench is byte-identical to the one that recorded 0.858 apart from `--game` (whose default is unchanged),
+and `reference.js` has not been touched since `b3538b8`. The honest read is that the earlier figure does not
+reproduce on this machine and is superseded; **the baseline to beat from here is 0.732 pooled**, and every
+measurement in this subsection is against it. Re-derive it before trusting anything below: one number moved 0.13
+and nothing in the game did.
+
+| experiment | seed 0 | seed 1 | pooled | trades/game | suite | verdict |
+|---|---|---|---|---|---|---|
+| baseline, `main` | 0.686 | 0.778 | **0.732** | 2.2 / 2.4 | green | the ruler |
+| `SET_HORIZON` 45 → 28 | 0.687 | 0.769 | **0.728** | 1.9 / 2.2 | **red** | reverted |
+
+**`SET_HORIZON` 28 is a tie and a red suite.** 192 paired games a seed, 768 game-runs: 0.687 and 0.769, pooled
+0.728 against 0.732 — inside the ±5% that means nothing, and slightly the wrong way. It also turns the `ai` suite
+red with *"cpu found no trade for the deed it needs"*, the same failure that killed the cost-aware `setPayoff`
+(0.818). The mechanism is the floor, not the horizon: `propValue` prices a completer as
+`Math.max(tile.price * LAST_PIECE, setPayoff(p, g))`, so shortening the horizon scales gross rent down until
+**`LAST_PIECE` sets the price for the cheap colours** and the completer's valuation stops responding to the set at
+all. Brown at 45 reads 251; at 28 it reads ~156 against a `LAST_PIECE` floor of ~216 for a $60 deed. Rodin's two
+independent valuations (27 and 31) are therefore right about the *rent stream* and wrong about this *buyer*, whose
+completer term is a floor-dominated mix rather than a pure horizon. Trades fall 2.2 → 1.9, which is the opposite
+of the "lowering the ceiling unsticks deals" prediction in §6. **Closed: `SET_HORIZON` is not the lever it looked
+like, and any future move on it has to lift `LAST_PIECE` with it or it does nothing to cheap sets.**
+
 ### The mix bench (sound design)
 
 Sound has the same problem the AI had — you cannot hear it in this sandbox — so the numbers are the
