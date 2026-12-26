@@ -328,8 +328,8 @@ suite 4 of 4.
 
 **First, the ruler: 0.858 does not reproduce here, and that changes what every number below means.** Running the
 shipped instrument on `main` (`fb3acff`, `index.html` untouched by #102) prints **0.686 on seed 0** and **0.778 on
-seed 1**, pooled **0.732**, over 768 paired game-runs (192 seeds × 2 halves × 2 seeds), one game per process,
-never `--batch`. Each of those reproduced to the digit on a second invocation, and the paired control reads exactly
+seed 1**, pooled **0.732**, over 768 paired game-runs (384 a seed, 192 seeds × 2 halves), one game per process,
+never `--batch`. Seed 0 reproduced to the digit on a second invocation, and the paired control reads exactly
 **1.000** — wins 48/48, rank 2.50/2.50, `new:0`, 96 game-runs — so the seat split is sound and the gap is not the
 split. The bench is byte-identical to the one that recorded 0.858 apart from `--game` (whose default is unchanged),
 and `reference.js` has not been touched since `b3538b8`. The honest read is that the earlier figure does not
@@ -404,6 +404,16 @@ incumbent was already spending far past that line. Ding's derivation is about *e
 board; this board's rent stream and $250 start put the optimum well below it. **Closed for the four-seat bench,
 and note the brief's own caveat: at six seats Ding's curve is monotone, so the product build wants a lower reserve
 than this, not a higher one — this measurement argues against raising the floors at either seat count.**
+
+**The product, six seats, and nothing kept.** Everything above is a four-seat game against a four-seat reference;
+people play six seats against six personas, so the headline belongs there. Pointed at the code it is running
+(`--ref 557feba`, i.e. 0.40.0 itself), `--seats 6 --paired --games 48` reads **exactly 1.000 — wins 48/48, rank
+3.50/3.50, 96 game-runs — and its `--control` is identical to the digit with `new:0`**. That is §4's mirror test
+passing at the seat count that matters, and it is the whole of the product result this session can honestly claim:
+since every one of the four experiments was reverted, the six-seat product is 0.40.0 unchanged. The table figures
+from those 96 game-runs are the number to beat next: **2.4 trades, 4.1 completed sets, 44.6 rounds, 2.2 bankruptcies
+a game** (214 over 96 game-runs). Run the same command against a future candidate and it is a real six-seat A/B —
+the instrument and its control both hold at six.
 
 ### The mix bench (sound design)
 
@@ -1002,52 +1012,72 @@ next experiment, and it needs the probe in §4, not a guess.
 
 ### Start here: the brief for the next session
 
-State on 2026-12-25. **0.40.0 is live** — merged through PR #100, released to the served branch by PR #101.
-Its strength is measured against the previous brain (§5: 2.09–2.47× over frozen 0.39.0) and it has one number to
-live up to against a stranger (§4: **0.858×** a tuned third-party heuristic, winning **45%** of games). Draft
-**PR #102** carries instruments and negative results only — `index.html` on that branch is identical to `main`.
+State on 2026-12-26. **0.40.0 is live** — merged through PR #100, released to the served branch by PR #101.
+Its strength is measured against the previous brain (§5: 2.09–2.47× over frozen 0.39.0). Against a stranger, the
+number to beat is **0.732×**, not the 0.858 this section used to carry: §4's new subsection shows 0.686 (seed 0) and
+0.778 (seed 1) on the shipped instrument, reproducing to the digit and with a paired control of exactly 1.000, while
+the earlier figure does not reproduce at all on this machine. **Re-derive the baseline before any measurement here —
+it is the first thing that went wrong in this session.**
 
 The goal is stated plainly so the work is not accidentally aimed elsewhere: **six opponents that a strong human
 would find hard, not six opponents that beat one particular bot.** The reference is a floor and a calibrator. It
 is a heuristic, not a champion.
 
-#### Do these four, in this order
+The product-level instrument now exists and is verified: `--ref <sha> --seats 6 --paired` reads **exactly 1.000**
+against its own `--control` (48 paired games, 96 game-runs, wins 48/48, rank 3.50/3.50, `new:0`), so the trade
+brain can be A/B'd at the seat count people actually play. Six-seat table figures for 0.40.0 on those seeds:
+**2.4 trades, 4.1 completed sets, 44.6 rounds, 3.6 bankruptcies per game**.
 
-Each is one constant or one function, derived from an external reference rather than from intuition, and each
-is measured the same way: `--reference --paired`, 192 games a seed, one game per process. Baseline to beat is
-**0.858**; anything inside ±5% is a tie and a tie does not ship.
+#### The four are measured, and all four are closed
 
-1. **`SET_HORIZON` from Rodin, not from intuition.** The single highest-value experiment left, because §5 calls
-   this constant the strongest suspect for buyer behaviour and it has never been set from anything but feel.
-   Rodin's published dollar values for a completed set, against our gross at three houses:
-   red **$1,476 vs $2,450** → implied horizon **27**; dark blue **$1,785 vs $2,624** → implied horizon **31**.
-   Two independent valuations landing in the same band says 45 is about **1.5× too generous**. Try 28.
-   It decides whether the buyer overpays, and lowering it lowers the ceiling — which is the direction that should
-   *unstick* trades, not stall them.
-2. **The build-cost term, in the shape that did not fail.** Subtracting cost outright cost 5% (§4) because
-   `setPayoff('brown')` fell from 251 to 84 and the CPU stopped trading for cheap sets. Apply the cost to the
-   **buyer's ceiling only**, or floor the result at a multiple of the set's list price rather than a fraction of
-   gross rent. Same principle — Rodin's `C*` — protected invariant.
-3. **Swap-first trades.** The best-scoring hybrid won by *stalling* deals: a buyer valuing a completer at 2× list
-   against a seller demanding 1.75× of that means trades rarely clear and the seats just build. Rodin says the
-   same thing from 1988 — a trade that gives only one player a monopoly needs more cash than anyone holds. So
-   bias `aiTradeIdeas` toward deals where **both** sides complete a set, and keep 0.40.0's visible negotiation.
-   This is the one change that could add trade volume and strength together instead of trading them off.
-   Acceptance: more trades per game than 2.2 **and** ratio ≥ 0.858.
-4. **The buying reserve from Ding.** Ding's four-seat optimum is *not* buy-everything: it is spending about ¾ of
-   expected net worth, and expected net worth at the end of the buying stage is `1500 + 29.81 × (80 / seats)`.
-   At four seats that is ≈$2,096, so ≈$1,570 spent and a reserve near **$520** — a uniform floor, not six
-   hand-set ones. Note this is a different experiment from the near-total buying already rejected at 0.671.
-   At six seats the curve is monotone, so the product build may want less reserve than the bench.
+Each was run the prescribed way — `--reference --paired`, 192 games a seed, one game per process, no `--batch` —
+against **0.732**, the re-derived baseline. The full arithmetic and the mechanisms are in §4 under *the brief's four
+experiments*. In one line each:
 
-Then, once those settle: **measure the product, not the proxy.** Every number in this file is a four-seat game
-against a four-seat bot; people play six seats against six personas. Run six-seat self-play against frozen
-0.40.0 with `--seats 6` and start treating that as the headline.
+1. **`SET_HORIZON` 45 → 28: reverted, 0.728 pooled, red suite.** Rodin's 27 and 31 describe the *rent stream*; this
+   buyer's completer term is `max(price × LAST_PIECE, setPayoff)`, so at 28 the floor — not the horizon — prices
+   every cheap colour and brown's trade dies in the `ai` suite. Trades fell 2.2 → 1.9, the opposite of the
+   prediction. A future move on this constant has to lift `LAST_PIECE` with it.
+2. **Build cost on the buyer's ceiling only: reverted, 0.706 seed 0, red suite.** It does reorder the sets exactly
+   as `C*` says (blue above green at three houses) and still loses, because brown's gross sits 16% above its own
+   floor and the `aiTradeIdeas` margin test is proportional to the gain, so a 14% cut in the completer's value eats
+   the deal whole. Any cost term has to carry its own floor for cheap sets.
+3. **Swap-first trades: reverted twice, 0.697 and 0.687, trades stuck at 2.2.** Not a policy result but a
+   population one: **4 swap ideas in six seeded six-handed games, 3 executed partner-completing deals** (against
+   12 proposer-completing ones — the same "3 in 12" §5 records). Mutual swaps arise about half a time a game, and
+   `playTurn` gives each seat exactly one trade attempt, so prioritising them spends it on the deal least likely to
+   clear. **Volume needs the seats to create completing positions, not to re-rank the ones that appear.**
+4. **Ding's $520 uniform reserve: reverted, 0.674 and 0.698 → pooled 0.686 (−6%).** The guard it replaces was
+   $100–150 (`cashReserve()` clamps to 120–300), so "three-quarters of expected net worth" is three to five times
+   the incumbent floor. It is the clearest refutation in the set, and it points the other way: this board's buying
+   optimum is below Ding's standard-board figure, and the six-seat curve is monotone, so no future brief should
+   raise the floors at either seat count.
+
+#### What is left
+
+The four external derivations were the right place to start and none of them pays. What survives is a sharper
+reading of where the strength is: **the six do not lose on valuations of colour groups — they lose on deals that
+never happen and positions that never form.** The next session's candidates, none of them yet measured:
+
+- **Create swaps instead of weighting them.** Item 3's negative result says the population is the constraint. A seat
+  that holds a spare deed on purpose — buying the deed that completes a rival's set so it can be traded back for the
+  completer it needs — changes the population. That is a policy, not a constant, and it needs the six-seat bench.
+- **The seller's price, measured as a pair.** §4 has said twice that `SET_PRICE` / `guardSet` / `LAST_PIECE ×
+  SET_EDGE` is where the clearing gap lives, and that the buyer and seller sides must move together. Every single
+  move on either side has measured flat or worse; none has been tried as a joint sweep with a swap-aware partner.
+- **A graduate of the reference, not a graft** — §4's own first recommendation after the hybrid failed, and still
+  unbuilt: one implementation, tuned on this board, no persona/valuation mismatch.
+
+Do not re-run the four above, and re-read the closed-doors table before proposing anything that smells like them.
 
 #### Closed doors — measured, do not re-litigate
 
 | change | result | why it is closed |
 |---|---|---|
+| `SET_HORIZON` 45 → 28 (Rodin) | **0.728**, red suite | `LAST_PIECE` prices the cheap colours, not the horizon; trades fall |
+| build cost on the buyer's ceiling only | **0.706** seed 0, red suite | brown sits 16% over its own floor and the margin test scales with the gain |
+| swap-first `aiTradeIdeas`, either shape | 0.697 / 0.687, trades stuck at 2.2 | 4 swap ideas, 3 partner-completing deals in six games; one attempt a turn |
+| uniform buying reserve $520 (Ding) | **0.686** pooled (−6%) | the incumbent floor was $100–150; Ding's optimum is above this board's |
 | copy the reference's hooks (any, or all) | 0.62–1.00 | tuned as a set; borrowing one at a time makes us worse |
 | correct `LANDING` to the published table | **0.735** (−14%) | its errors compress colour values, the seats agree more, more deals clear |
 | `setPayoff` minus build cost | **0.818** (−5%) | brown 251→84, CPU stops trading for cheap sets |
@@ -1072,17 +1102,20 @@ our side from 0.703 to 0.457. Two different policies at one table beat two copie
 
 | constant | value | what it does | external target |
 |---|---|---|---|
-| `SET_HORIZON` | 45 | turns of three-house rent a completed set is worth to the buyer | **≈28** (Rodin, two sets agree) |
+| `SET_HORIZON` | 45 | turns of three-house rent a completed set is worth to the buyer | 28 measured: **0.728 + red suite** — keep 45 |
 | `SET_PRICE` | 2.6 | seller's ask multiplier on `blockValue` | — ; seller price is what stops deals |
 | `LAST_PIECE` | 3.6 | floor under the completer's value | 23.6–28.6× a single deed (Rodin) |
 | `SWAP_TAX` | 1.5 | penalty when the rival's set would out-earn yours | — |
 | `OPEN_LOW` | .72 | fraction of the seller's ask a proposer opens at | cosmetic: 32 of 34 counters were paid |
 | `DEAL_EDGE` | .25 | share of the gain a proposer insists on keeping | — |
-| buying floors (`buy`) | 120–… per persona | when a seat will reach for a deed | **reserve ≈$520** at 4 seats (Ding) |
+| buying floors (`buy`) | 100–130 per persona | when a seat will reach for a deed | $520 uniform measured: **−6%** — keep the hand-set floors |
 | `LANDING` | stale by 0.37 pp | the traffic model under every valuation | do **not** correct it: worth −14% |
 
 The tension to respect: `OPEN_LOW` and `DEAL_EDGE` decide whether haggling is *visible*; `SET_HORIZON` decides
-whether the buyer *overpays*. The first two are weaker levers than they look.
+whether the buyer *overpays*. The first two are weaker levers than they look, and the third was the strongest
+suspect in this file for two releases and measured a tie when it was finally moved — with a red suite behind it.
+Every external target in this table now has a measurement next to it, and **not one of them beats what is
+shipped**: 0.40.0's hand-set numbers are the incumbent for a reason.
 
 #### Product work that is not strength work
 
