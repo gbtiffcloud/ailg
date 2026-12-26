@@ -344,6 +344,7 @@ and nothing in the game did.
 | build cost on the buyer's ceiling only | 0.706 | not run | — | 1.8 | **red** | reverted |
 | swap-first: mutual deals sorted to the front | 0.697 | not run | — | 2.2 | green | reverted |
 | swap-first: mutual deals clear on $60, not `DEAL_EDGE` | 0.687 | not run | — | 2.2 | green | reverted |
+| uniform buying reserve $520 (Ding) | 0.674 | 0.698 | **0.686** | 2.0 / 2.3 | green | reverted |
 
 **`SET_HORIZON` 28 is a tie and a red suite.** 192 paired games a seed, 768 game-runs: 0.687 and 0.769, pooled
 0.728 against 0.732 — inside the ±5% that means nothing, and slightly the wrong way. It also turns the `ai` suite
@@ -391,6 +392,18 @@ to the front spends that single attempt on it — the priority arm's +0.011 is t
 **Closed: closing the trade gap needs the seats to *create* mutually completing positions — holding a deed to
 complete someone else's set on purpose — not to re-weight the swaps that happen to arise.** Anything that only
 reorders `aiTradeIdeas` is measuring the population, not the policy.
+
+**Ding's $520 reserve is a 6% loss, and it is the sharpest number in the set.** One line —
+`const guard = Math.max(520, Math.round(cashReserve(p) * .5))` in `aiWantsBuy`, replacing the six hand-set
+`per.buy` floors — measured **0.674 (seed 0) and 0.698 (seed 1), pooled 0.686 over 768 game-runs**, against 0.732.
+That is outside the ±5% band on the pooled figure and −10% on seed 1 alone, with best-seat wins 147 → 141 and
+170 → 151, trades 2.2 → 2.0, sets 4.5 → 4.4. The scope is worth being precise about: `cashReserve()` is clamped to
+120–300 and `per.buy` runs 100–130, so the guard it replaced was **$100–150**, and $520 is three to five times the
+actual floor — a deferential reader of "spend three-quarters of expected net worth" would not guess that the
+incumbent was already spending far past that line. Ding's derivation is about *expected profit* on the standard
+board; this board's rent stream and $250 start put the optimum well below it. **Closed for the four-seat bench,
+and note the brief's own caveat: at six seats Ding's curve is monotone, so the product build wants a lower reserve
+than this, not a higher one — this measurement argues against raising the floors at either seat count.**
 
 ### The mix bench (sound design)
 
