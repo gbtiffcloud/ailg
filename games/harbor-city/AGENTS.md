@@ -342,6 +342,8 @@ and nothing in the game did.
 | baseline, `main` | 0.686 | 0.778 | **0.732** | 2.2 / 2.4 | green | the ruler |
 | `SET_HORIZON` 45 → 28 | 0.687 | 0.769 | **0.728** | 1.9 / 2.2 | **red** | reverted |
 | build cost on the buyer's ceiling only | 0.706 | not run | — | 1.8 | **red** | reverted |
+| swap-first: mutual deals sorted to the front | 0.697 | not run | — | 2.2 | green | reverted |
+| swap-first: mutual deals clear on $60, not `DEAL_EDGE` | 0.687 | not run | — | 2.2 | green | reverted |
 
 **`SET_HORIZON` 28 is a tie and a red suite.** 192 paired games a seed, 768 game-runs: 0.687 and 0.769, pooled
 0.728 against 0.732 — inside the ±5% that means nothing, and slightly the wrong way. It also turns the `ai` suite
@@ -372,6 +374,23 @@ suite disqualifies the change on its own, and a tie cannot ship. **Closed as a d
 term that touches the completer's value has to reach the `ai` suite's brown margin, which means the fix has to
 carry its own floor for cheap sets — or the cost belongs somewhere other than the buyer's valuation.** The
 residual 0.706 → 0.732 gap says buyer overpayment for expensive colour is not where the six are losing.
+
+**Swap-first trades cannot add volume, because there are almost no swaps to bias.** Two shapes, each 192 paired
+games on seed 0 (384 game-runs): **priority** — sort mutual-completion deals to the front of `aiFindTrade` *and*
+let them clear on `net >= 60` instead of `gain * DEAL_EDGE` — read **0.697** with 2.2 trades and 4.6 sets a game;
+**margin only** — the same relaxation without the priority — read **0.687** with 2.2 trades and 4.5 sets. Both are
+ties, and trades never rose above the **2.2** the brief set as the bar, which is the outcome to trust: the ratio
+is flat because the generator has nothing to work with, not because the idea is wrong. Counting it directly, with
+the generator and `executeTrade` instrumented across the six seeded six-handed games of `harness.js personas`:
+**4 swap ideas generated, 3 executed deals where the partner completed a set**, against 12 where only the
+proposer did. A true two-way swap — one seat holding the deed that completes the other's set while the other holds
+all of the first's missing deeds — arises about **half a time a game**. Two consequences worth keeping. The 2.2
+trades a game are almost all one-sided cash deals, which is why the reference's 3.2 is a different *kind* of
+volume. And `playTurn` calls `aiTryTrade` exactly **once per turn**, so sorting the rare, least-likely deal class
+to the front spends that single attempt on it — the priority arm's +0.011 is that effect plus noise, not a gain.
+**Closed: closing the trade gap needs the seats to *create* mutually completing positions — holding a deed to
+complete someone else's set on purpose — not to re-weight the swaps that happen to arise.** Anything that only
+reorders `aiTradeIdeas` is measuring the population, not the policy.
 
 ### The mix bench (sound design)
 
