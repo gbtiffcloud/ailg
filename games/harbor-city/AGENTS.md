@@ -341,6 +341,7 @@ and nothing in the game did.
 |---|---|---|---|---|---|---|
 | baseline, `main` | 0.686 | 0.778 | **0.732** | 2.2 / 2.4 | green | the ruler |
 | `SET_HORIZON` 45 → 28 | 0.687 | 0.769 | **0.728** | 1.9 / 2.2 | **red** | reverted |
+| build cost on the buyer's ceiling only | 0.706 | not run | — | 1.8 | **red** | reverted |
 
 **`SET_HORIZON` 28 is a tie and a red suite.** 192 paired games a seed, 768 game-runs: 0.687 and 0.769, pooled
 0.728 against 0.732 — inside the ±5% that means nothing, and slightly the wrong way. It also turns the `ai` suite
@@ -353,6 +354,24 @@ independent valuations (27 and 31) are therefore right about the *rent stream* a
 completer term is a floor-dominated mix rather than a pure horizon. Trades fall 2.2 → 1.9, which is the opposite
 of the "lowering the ceiling unsticks deals" prediction in §6. **Closed: `SET_HORIZON` is not the lever it looked
 like, and any future move on it has to lift `LAST_PIECE` with it or it does nothing to cheap sets.**
+
+**The buyer's-ceiling cost term reorders the sets exactly as Rodin asks and still loses.** This is the shape §6
+prescribed as the one that did not fail: leave `setPayoff` alone, subtract the cost of developing to `h` houses
+from the **completer's valuation in `propValue` only**, and let the existing `LAST_PIECE` floor catch what goes
+negative. It does fix the ranking — at three houses, from this file's own gross figures and `houseCost`:
+blue 2624 − 1200 = **1424** > green 3194 − 1800 = **1394** > orange 2250 − 900 = 1350 > red 2450 − 1350 = 1100,
+so the most expensive colour to develop drops below the blue set, which is the ordering every outside source
+agrees with. It measures **0.706 seed 0, 192 paired games, 384 game-runs** — +2.9% on 0.686, inside the ±5% band,
+a tie — with trades 2.2 → 1.8 and sets formed 4.5 → 4.1, and it turns the `ai` suite **red** on the same brown
+position. The arithmetic of that failure is worth keeping: brown's gross is 251 against a `LAST_PIECE` floor of
+216 ($60 × 3.6), a **16% margin**, and its development cost at three houses is 2 × $50 × 3 = $300, so the ceiling
+lands on the floor at 216. The floor protects brown's price *against its list value* (216 vs $60) but not its
+*deal margin*, because the go/no-go test in `aiTradeIdeas` is `net >= max(60, gain * DEAL_EDGE)` — proportional to
+the gain — so a 14% cut in the completer's value eats the whole of what that deal had. Seed 1 was not run: a red
+suite disqualifies the change on its own, and a tie cannot ship. **Closed as a dead end in this shape: any cost
+term that touches the completer's value has to reach the `ai` suite's brown margin, which means the fix has to
+carry its own floor for cheap sets — or the cost belongs somewhere other than the buyer's valuation.** The
+residual 0.706 → 0.732 gap says buyer overpayment for expensive colour is not where the six are losing.
 
 ### The mix bench (sound design)
 
