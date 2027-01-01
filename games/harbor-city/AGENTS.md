@@ -22,6 +22,7 @@ step, no dependencies, no network, no external assets. Budget 400 KB (currently 
 | Headless harness | `tools/harness.js` |
 | Landing distribution, measured | `tools/landing.js` |
 | Third-party yardstick brain | `tools/reference.js` |
+| Swap population vs policy | `tools/swapdiag.js` — counts mutual-swap positions and what the generator does with them |
 | Release notes | `CHANGELOG.md` — the top `## [x.y.z]` must equal `<meta name="hc-version">` |
 | Player docs | `README.md` |
 | CI | `.github/workflows/games.yml` — runs both checks on any PR touching `games/**` |
@@ -323,6 +324,66 @@ second. Three fixes, all in `tools/harness.js`: a 900 s `realSetTimeout` watchdo
 1 if the run never finishes, bounded `Promise.race` on both awaits, and a refusal loop that answers every counter
 until the offer settles — which is what a player who does not want the deal does. Both tables now pass the `ai`
 suite 4 of 4.
+
+### Swaps: the generator refuses them, and the margin was never the gate (2026-12-26)
+
+Three sessions have now treated trade volume as a queue to be reordered. This one measured the queue itself and
+found it is not where the swaps are lost.
+
+**The ruler first, on a pinned file.** `--reference --paired`, 192 games a seed, one game per process, no
+`--batch`, `--game` pointed at the pristine `main` blob so a mid-run edit cannot contaminate it: seed 0 **0.686**,
+seed 1 **0.778**, pooled **0.731** over 768 game-runs, reproducing to the digit, with a paired `--control` of
+exactly **1.000** (48 paired = 96 game-runs, wins 48/48, rank 2.50/2.50, `new:0`). That is the baseline every
+number below divides by. The pinning is not pedantry: the same run with the working tree edited halfway through
+printed 0.692 on seed 0, and the edited file reads 0.692 on seed 0 legitimately — a 0.9% mistake that looks like
+signal.
+
+**`tools/swapdiag.js` counts the population instead of guessing at it.** It wraps `aiTradeIdeas` across six seeded
+six-handed games and asks two questions per turn: does a *true mutual swap position* exist (this seat holds a deed
+that finishes a rival's colour, and that rival holds the deed that finishes this seat's), and did the generator
+emit an offer naming that rival's completer?
+
+| | six games, 1,544 turns |
+|---|---|
+| turns holding a mutual swap position | **635 (41%)**, 703 seats-with-a-position |
+| offers that name the rival's completer | **0** |
+| offers of any kind | 31 |
+| candidates built where a spare finishes the rival's colour | **141** |
+| …of those, killed by the `net` test | **141** |
+| …that reached `antiLeader`, `proposerPays` or `ideas.push` | **0** |
+
+So mutual positions are not rare — they exist on 41% of turns — and the generator still never offers one. It
+builds 141 candidates per six games and every single one dies at the same line, before any later gate is reached
+(12/12, 38/38, 17/17, 27/27, 29/29, 18/18 per game).
+
+**The gate is value, not margin.** One observed candidate in full: the seat receives a completer it values at
+**639**, gives a spare worth **216**, and pays a `windfall` of **2184** — because the set it would hand over earns
+its rival **≈2,095** over `SET_HORIZON`. Net **−1,761** against a bar of **160**. Across all 141 candidates the
+rival's finished set is worth more than **1.5×** what this seat receives, in **141 of 141**; none is even within
+1.25×. This is why relaxing the margin bar — the two swap-first arms already recorded as ties at 0.697 and 0.687,
+with trades stuck at 2.2 — could not have worked: `net` is negative for a reason that is not the bar.
+
+**The measured variant, and it is a tie.** `mutualSwap`: charge `windfall` at **1.0×** for a genuine two-way swap
+instead of `SWAP_TAX` 1.5×, the mirror of 0.40.0's `acceptMargin(p, gives, completes)` fix on the seller's side.
+192 paired games a seed, 768 game-runs: **0.692 (seed 0) and 0.775 (seed 1), pooled 0.732** against the 0.731
+baseline — **+0.2%, a tie** — with trades 2.2/2.4 and sets 4.5/4.9 unmoved. The `ai` suite stayed green. It was
+reverted for two independent reasons: a tie does not ship, and it is a tie because a *genuine* mutual swap — both
+sides completing, at comparable value — arises **3 times in six games**, half a time a game, which independently
+reproduces the "3 in 12 / 4 swap ideas" count §5 already carries.
+
+**The caveat that belongs to that table.** The imbalance figure compares this seat's valuation of the completer
+(`max(price × LAST_PIECE, setPayoff(p))`) against the rival's finished `setPayoff(o)`, which is a pure rent
+stream. It therefore inherits exactly the floor-versus-horizon asymmetry recorded above for `SET_HORIZON`: a cheap
+colour is priced by the floor, an expensive one by its rent, so "141 of 141 lopsided" describes **the generator's
+own comparison**, not proof that every swap on this board is bad in fact.
+
+**Closed.** Reordering swaps (a queue that is never non-empty *of swaps*), relaxing the margin bar (never the
+binding gate), and waiving the windfall for mutual swaps (half a candidate a game, +0.2%). This also retires item
+3 of §6's brief — "bias `aiTradeIdeas` toward deals where both sides complete" — which the sections above have now
+measured twice from two directions. What the evidence leaves is not a trade-pricing question at all: **a seat only
+has a swap to offer when what it chases is worth what it holds.** Either the seats pursue colour groups comparable
+in value to the chips they hold, or they must pay a premium to hand over a richer set. That is a policy about
+*which colour to chase*, and it belongs in buying and building, not in `aiTradeIdeas`.
 
 ### The mix bench (sound design)
 
