@@ -35,7 +35,7 @@ game promise let the process drain its event loop and exit **0** with no output,
 watchdog now turns that into a printed failure (§4). `personas` is the six-opponent bench and
 plays six seeded six-handed games of computers in about five seconds. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai personas settings`).
+offer command auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai personas settings`).
 
 ## 2. Releasing: two hops, both required
 

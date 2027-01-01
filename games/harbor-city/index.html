@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.40.0">
+<meta name="hc-version" content="0.40.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1160,6 +1160,50 @@ function resolveAction(value){
   closeOfferCard();
   render();
   if(w && w.gen === gen) w.res(value);
+}
+
+const ACTION_VERBS = {
+  roll: ['roll'],
+  again: ['roll', 'end'],
+  endturn: ['end'],
+  buy: ['buy', 'pass'],
+  jail: ['bail', 'usecard', 'roll'],
+  auction: ['bid', 'withdraw'],
+  trade: ['accept', 'decline']
+};
+
+function owedSeat(){
+  if(state.pending === 'auction' && state.auction){
+    const a = state.auction;
+    return a.order[a.turn];
+  }
+  if(state && !state.over && cur()) return cur().id;
+  return null;
+}
+
+function command(name, value, seat){
+  if(!state) return false;
+  const tag = sheetResolve && sheetResolve.cmd;
+  const kind = tag ? tag.kind : state.pending;
+  const verbs = ACTION_VERBS[kind] || [];
+  if(verbs.indexOf(name) < 0) return false;
+  const who = tag ? tag.seat : owedSeat();
+  if(seat !== undefined && seat !== null && seat !== who) return false;
+  if(tag){
+    const r = sheetResolve;
+    sheetResolve = null;
+    state.pending = null;
+    $('#sheet').classList.add('hidden');
+    if(r) r.res(name === 'accept' ? tag.yes : tag.no);
+    return true;
+  }
+  if(name === 'bid' || name === 'withdraw'){
+    closeSheet();
+    resolveAction(name === 'bid' ? {bid: value} : 'withdraw');
+    return true;
+  }
+  resolveAction(name);
+  return true;
 }
 
 function tileGridPos(i){
@@ -4401,7 +4445,8 @@ async function aiTryTrade(p){
       state.pending = 'trade';
       render();
       const answer = await askSheet('Trade offer · ' + p.name, tradeOfferHtml(p, deal, sweet),
-        [{label:'Accept', value:true, primary:true}, {label:'Decline', value:false}]);
+        [{label:'Accept', value:true, primary:true, cmd:'accept'}, {label:'Decline', value:false, cmd:'decline'}],
+        {kind:'trade', seat: partner.id, yes:true, no:false});
       if(gen !== my) return;
       if(answer){
         executeTrade(p, partner, deal);
@@ -4493,13 +4538,13 @@ function auctionPanel(p, i, a){
     const b = document.createElement('button');
     b.className = 'act ' + (amount === minBid ? 'primary' : 'ghost');
     b.textContent = 'Bid ' + money(amount);
-    b.onclick = () => { SND.click(); closeSheet(); resolveAction({bid: amount}); };
+    b.onclick = () => { SND.click(); command('bid', amount); };
     wrap.appendChild(b);
   });
   const out = document.createElement('button');
   out.className = 'act ghost';
   out.textContent = a.leader === null ? 'No bid' : 'Withdraw';
-  out.onclick = () => { SND.click(); closeSheet(); resolveAction('withdraw'); };
+  out.onclick = () => { SND.click(); command('withdraw'); };
   wrap.appendChild(out);
 }
 
@@ -5024,7 +5069,9 @@ function renderSheet(title, html, options){
     b.textContent = o.label;
     b.onclick = () => {
       if(o.keepOpen) { if(o.onclick) o.onclick(); return; }
+      const tagged = !!(sheetResolve && sheetResolve.cmd);
       if(o.onclick) o.onclick();
+      if(tagged && o.cmd){ command(o.cmd); return; }
       const r = sheetResolve;
       sheetResolve = null;
       $('#sheet').classList.add('hidden');
@@ -5034,10 +5081,10 @@ function renderSheet(title, html, options){
   });
 }
 
-function askSheet(title, html, options){
+function askSheet(title, html, options, cmd){
   return new Promise(res => {
     const my = gen;
-    sheetResolve = {res: v => { if(my === gen) res(v); }, gen: my};
+    sheetResolve = {res: v => { if(my === gen) res(v); }, gen: my, cmd: cmd || null};
     renderSheet(title, html, options);
   });
 }
@@ -5473,7 +5520,8 @@ async function submitTrade(me, partner, t, redraw){
     const html = '<p style="font-size:13px">' + me.name + ' offers:<br><b>' + describeDeeds(t.give) + '</b>' +
       (t.giveCash ? ' plus ' + money(t.giveCash) : '') + '</p>' +
       '<p style="font-size:13px">…for:<br><b>' + describeDeeds(t.get) + '</b>' + (t.getCash ? ' plus ' + money(t.getCash) : '') + '</p>';
-    const answer = await askSheet('Trade offer', html, [{label:'Accept', value:'yes', primary:true}, {label:'Decline', value:'no'}]);
+    const answer = await askSheet('Trade offer', html, [{label:'Accept', value:'yes', primary:true, cmd:'accept'}, {label:'Decline', value:'no', cmd:'decline'}],
+      {kind:'trade', seat: partner.id, yes:'yes', no:'no'});
     if(answer === 'yes') executeTrade(me, partner, t);
     else toast(partner.name + ' declined');
     return;
@@ -5541,19 +5589,12 @@ window.addEventListener('focus', () => SND.repair());
 window.addEventListener('pageshow', () => SND.repair());
 
 function act(a){
-  const k = state ? state.pending : null;
-  if(a === 'roll'){
-    if(k === 'roll' || k === 'jail' || k === 'again') return resolveAction('roll');
-    return;
-  }
-  if(a === 'end'){
-    if(k === 'endturn' || k === 'again') return resolveAction('end');
-    return;
-  }
-  if(a === 'buy'){ if(k === 'buy') return resolveAction('buy'); return; }
-  if(a === 'pass'){ if(k === 'buy') return resolveAction('pass'); return; }
-  if(a === 'bail'){ if(k === 'jail') return resolveAction('bail'); return; }
-  if(a === 'usecard'){ if(k === 'jail') return resolveAction('usecard'); return; }
+  if(a === 'roll') return command('roll');
+  if(a === 'end') return command('end');
+  if(a === 'buy') return command('buy');
+  if(a === 'pass') return command('pass');
+  if(a === 'bail') return command('bail');
+  if(a === 'usecard') return command('usecard');
   if(a === 'manage'){
     if(!state) return setupScreen();
     if(!state.over && !cur().human) return toast('Your turn comes around again soon');

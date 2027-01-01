@@ -9,6 +9,33 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.40.1] — 2027-01-01
+
+**No player-facing change.** Every human action now enters the game through one validated function, so the
+same call can later arrive from a socket instead of a finger.
+
+### What moved
+
+- **`command(name, value, seat)`** is the only way a human action reaches the state machine. `act()`'s verb
+  branches, the auction buttons and both trade-offer sheets call it instead of `resolveAction()` and
+  `renderSheet()` directly. `ACTION_VERBS` is the table: `roll` · `again` · `endturn` · `buy` · `jail` ·
+  `auction` · `trade`.
+- **It refuses what the game would have ignored anyway.** A verb that does not belong to the pending prompt
+  returns `false` without touching state, and so does a command carrying the wrong seat. `owedSeat()` names the
+  seat that owes the answer: the current bidder during an auction, the partner while a trade sheet is open,
+  otherwise the player whose turn it is.
+- **Trade sheets carry a tag** (`{kind, seat, yes, no}`) so `accept`/`decline` can be validated and answered
+  through the lane, including the sheet where the human proposes and the partner answers.
+- **`harness.js command`** is the new suite. It proves the refusals — a buy while a roll is owed, a bid with no
+  auction, a roll from the wrong seat, none of which may move cash or the prompt — and then plays two seeded
+  three-handed games driving **only** `command`.
+
+### Why
+
+This is the seam online multiplayer needs and the only part of it that is backend-agnostic: a network transport
+must not be able to invent a move, and it must be able to send one. Nothing here changes how the game plays —
+offline play is untouched and the `all` suite is unchanged.
+
 ## [0.40.0] — 2026-12-25
 
 **Not published.** This release makes the six *negotiate* instead of dictating deals, repairs the bench that was
