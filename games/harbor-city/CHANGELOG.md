@@ -9,6 +9,18 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.41.1] — 2027-01-01
+
+**Online play actually had no door.** 0.41.0 added the screens but left the entry point behind a menu that
+only draws its buttons once a match exists, so a fresh page showed no way in — and starting a local game to find
+the entry would then be thrown away by the online game.
+
+- **The setup sheet carries "Play online"** next to "All computer" and "Watch 6", which is where a player who has
+  not started anything can actually reach it.
+- **The menu carries it unconditionally**, so it stays reachable mid-match as well.
+
+Caught before release rather than by the first person who tried it on a phone.
+
 ## [0.41.0] — 2027-01-01
 
 **Play online, two devices, no server.** One player hosts and sends a code, the other pastes it and sends a
