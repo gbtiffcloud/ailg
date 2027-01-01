@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.41.0">
+<meta name="hc-version" content="0.41.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -5177,7 +5177,8 @@ function setupScreen(){
     '</div><h3>Round limit</h3><div class="chips">' +
     [[0,'No limit'],[50,'50'],[100,'100'],[200,'200']].map(o => '<button class="chip ' + (setupRounds === o[0] ? 'on' : '') + '" data-setup="rounds" data-n="' + o[0] + '">' + o[1] + '</button>').join('') +
     '</div><h3>Seats</h3><div class="row"><span></span><button class="chip" data-setup="allcpu">All computer</button>' +
-      '<button class="chip" data-setup="watch">Watch 6</button></div>' + rows,
+      '<button class="chip" data-setup="watch">Watch 6</button>' +
+      '<button class="chip" data-setup="online">Play online</button></div>' + rows,
     [{label:'Start game', value:'start', primary:true, onclick:() => startGame(setupCfg)}]
       .concat(hasSave ? [{label:'Resume', value:'resume', onclick:() => resumeGame()}] : []));
 }
@@ -5187,6 +5188,7 @@ $('#sheet').addEventListener('click', e => {
   if(!el) return;
   const mode = el.dataset.setup;
   const cfg = setupCfg;
+  if(mode === 'online'){ onlineScreen(); return; }
   if(mode === 'count'){
     const n = Number(el.dataset.n);
     while(cfg.length < n) cfg.push({name:'', human:false, piece:PIECES[cfg.length % PIECES.length]});
@@ -5989,7 +5991,7 @@ function startOnlineGame(n){
 
 function menuScreen(){
   const lines = state ? state.log.slice(-14).map(l => '<div class="row"><span>' + l + '</span></div>').join('') : '';
-  const acts = state ? [
+  const acts = (state ? [
     {label:'Change piece', onclick:() => changePieceScreen()},
     {label:'Sound: ' + (SND.on() ? 'on' : 'off'), onclick:() => { toggleSound(); menuScreen(); }},
     {label:'Music: ' + (SND.musicOn() ? 'on' : 'off'), onclick: () => { toggleMusic(); menuScreen(); }},
@@ -5999,11 +6001,10 @@ function menuScreen(){
     {label:'Test vibration', onclick:() => { testHaptics(); menuScreen(); }},
     {label:'Artwork: ' + SETTINGS.quality(), onclick:() => { toggleQuality(); menuScreen(); }},
     {label:'Watch speed: ' + SETTINGS.watchLabel(), onclick:() => { SETTINGS.cycleWatch(); menuScreen(); }},
-    {label:'Play online', onclick:() => onlineScreen()},
     {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},
     {label:'New game', onclick:() => setupScreen()}
-  ] : [];
+  ] : []).concat([{label:'Play online', onclick:() => onlineScreen()}]);
   openPanel('Menu', () => mixerHTML() + '<h3>Recent moves</h3>' + (lines || '<p class="note">Nothing yet.</p>') +
     '<h3>Notes</h3><p class="note">Harbor City is an original property trading game. Progress is saved automatically at the start of each turn and again whenever you close or leave the page, so the Autosave is always the last state of the match.</p>' +
     '<h3>Look</h3><p class="note">The board follows your device light or dark setting until you pick one here, then it keeps your choice.</p>' +
