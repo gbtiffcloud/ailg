@@ -221,7 +221,7 @@ that the size stays inside budget, and that the version matches the changelog.
 `tools/harness.js` boots the real game inside a stubbed DOM and Web Audio context. Modes:
 `all`, `ui`, `fit`, `houses`, `fx`, `doubles`, `cpu`, `human`, `deeds`, `offer`, `auction`, `slots`,
 `money`, `sound`, `mix`, `dance`, `timbre`, `perf`, `frame`, `jail`, `haptics`, `paint`, `cards`, `look`, `ai`,
-`personas`, `settings`, `command`.
+`personas`, `settings`, `command`, `online`.
 
 `mix` is the audio bench. The stub records every gain automation and the graph between nodes, so
 the harness can add up the voices that sound at the same instant and report each effect's level at
@@ -339,6 +339,25 @@ haptic cues (each one firing from its own event, at a duration a motor can rende
 the animation API and the board's geometry taken away), the cards (both of them flipping in and out, neither
 leaving the screen before its exit has run, and both still fading rather than popping when motion is calm) and the
 settings gates (motion, haptics, wake lock, and the light/dark look with its `theme-color` sync).
+
+## Online
+
+Two people, two devices, no server and no account.
+
+**Menu → Play online.** One player taps **Host a table** and sends the code it shows to the other. The other taps
+**Join a table**, pastes it, and sends back the reply code. When the host pastes that reply and taps **Connect**,
+the table is ready: choose 2, 3, 4 or 6 seats, and computers take every seat the two of you do not.
+
+The two browsers link to each other directly and encrypted — nothing is uploaded, and there is nothing to sign up
+for. The cost of that is the two codes: they are long, so they travel through whatever chat you already use, and
+there is no room list to browse.
+
+The host's device runs the match, so the table ends if the host leaves. The guest's moves are checked on the host
+exactly as your own taps are, so a broken or hostile connection cannot move a deed that is not its to move.
+
+Two caveats worth knowing before you plan an evening around it. Some networks — locked-down offices, some mobile
+carriers — block the direct connection, and no amount of software here can fix that without a relay server
+somebody has to own. And this has been proven against a simulated transport, not yet on two real phones.
 
 ## Releases
 

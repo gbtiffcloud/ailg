@@ -334,6 +334,7 @@ fxJailLand = function(){
   fxCounts: () => Object.assign({}, globalThis.__fx),
   moveAndLand, sendToJail, drawCard,
   act, command, owedSeat, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
+  NET, netOnMessage, wireState, packCode, unpackCode,
   getState: () => state,
   isRunning: () => running,
   render: () => render(),
@@ -2301,6 +2302,79 @@ async function runFromStartButton(tag, maxTicks) {
   return pump(tag, maxTicks);
 }
 
+async function onlineTest() {
+  const sdp = 'v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\n' +
+    'a=candidate:1 1 udp 2130706431 192.168.1.5 54321 typ host generation 0\r\n'.repeat(40);
+  const packed = await h.packCode(sdp);
+  const back = await h.unpackCode(packed);
+  if (back !== sdp) failures.push('online: a pairing code did not round-trip');
+  if (packed.length >= sdp.length) failures.push('online: a pairing code did not compress (' + packed.length + ' of ' + sdp.length + ')');
+  if (/[^A-Za-z0-9_-]/.test(packed)) failures.push('online: a pairing code carries characters that a share sheet would break');
+
+  h.startGame([{ name: 'You', human: true }, { name: 'Guest', human: true }, { name: 'Cpu', human: false }]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const st = h.getState();
+
+  const sent = [];
+  h.NET.close();
+  h.NET.role = 'host';
+  h.NET.peerSeat = 1;
+  h.NET.ready = true;
+  h.NET.ch = { readyState: 'open', send: d => { sent.push(JSON.parse(d)); }, close() {} };
+
+  let ticks = 0;
+  while (st.pending !== 'roll' && ticks++ < 600) await new Promise(r => setImmediate(r));
+  if (st.pending !== 'roll') { failures.push('online: host never reached a roll prompt'); return null; }
+  if (h.owedSeat() !== 0) { failures.push('online: the first prompt should belong to the host seat'); return null; }
+
+  const turnBefore = st.turn;
+  h.netOnMessage(JSON.stringify({ t: 'cmd', n: 'roll' }));
+  await new Promise(r => realSetTimeout(r, 30));
+  if (st.turn !== turnBefore || st.pending !== 'roll') {
+    failures.push('online: the host acted on a command that belonged to the guest seat');
+  }
+
+  ticks = 0;
+  while (ticks++ < 600) {
+    await new Promise(r => setImmediate(r));
+    if (h.owedSeat() === 1 && st.pending === 'roll') break;
+    if (st.pending === 'roll') h.command('roll');
+    else if (st.pending === 'buy') h.command('pass');
+    else if (st.pending === 'endturn') h.command('end');
+    else if (st.pending === 'again') h.command('end');
+    else if (st.pending === 'jail') h.command('roll');
+    else if (st.pending === 'auction') h.command('withdraw');
+    if (h.getSheet()) h.answerSheet(false);
+  }
+  if (h.owedSeat() !== 1 || st.pending !== 'roll') { failures.push('online: never reached a roll owed to the guest seat'); return null; }
+
+  const snap = h.wireState();
+  if (typeof snap.pending !== 'string') failures.push('online: a wire snapshot lost the pending prompt');
+  if (JSON.stringify(JSON.parse(JSON.stringify(snap))) !== JSON.stringify(snap)) failures.push('online: a wire snapshot is not JSON-clean');
+  sent.length = 0;
+  h.netOnMessage(JSON.stringify({ t: 'cmd', n: 'roll', v: undefined }));
+  await new Promise(r => realSetTimeout(r, 40));
+  if (h.owedSeat() === 1 && st.pending === 'roll') failures.push('online: the host ignored a legal command from the guest seat');
+
+  h.NET.close();
+  h.NET.role = 'guest';
+  h.NET.seat = 1;
+  h.NET.ready = true;
+  const out = [];
+  h.NET.ch = { readyState: 'open', send: d => { out.push(JSON.parse(d)); }, close() {} };
+  h.netOnMessage(JSON.stringify({ t: 'snap', s: snap }));
+  await new Promise(r => realSetTimeout(r, 20));
+
+  if (h.command('buy')) failures.push('online: the guest sent a verb its prompt does not allow');
+  if (out.length) failures.push('online: the guest transmitted a refused verb');
+  const mine = h.command('roll');
+  if (!mine) failures.push('online: the guest refused its own legal roll');
+  if (!out.length || out[0].t !== 'cmd' || out[0].n !== 'roll') failures.push('online: the guest did not put its roll on the wire');
+
+  h.NET.close();
+  return 'pairing code ' + packed.length + ' chars from ' + sdp.length + ', host applied a guest move, guest sent its own';
+}
+
 async function commandTest() {
   h.startGame([{ name: 'You', human: true }, { name: 'Cpu', human: false }]);
   await new Promise(r => realSetTimeout(r, 40));
@@ -2984,6 +3058,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'command') {
     const out = await commandTest();
     if (out) console.log('command: ' + out);
+  }
+  if (mode === 'all' || mode === 'online') {
+    const out = await onlineTest();
+    if (out) console.log('online: ' + out);
   }
   if (mode === 'all' || mode === 'auction') {
     const out = await auctionTest();
