@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.40.0">
+<meta name="hc-version" content="0.41.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1116,6 +1116,7 @@ function deleteSlot(id){
 }
 
 function saveGame(){
+  if(NET.isGuest()) return;
   if(!state || state.over) return false;
   return saveSlot('auto', 'Autosave');
 }
@@ -1160,6 +1161,208 @@ function resolveAction(value){
   closeOfferCard();
   render();
   if(w && w.gen === gen) w.res(value);
+}
+
+const NET = {
+  role: null,
+  seat: null,
+  peerSeat: null,
+  pc: null,
+  ch: null,
+  ready: false,
+  isHost(){ return this.role === 'host' && this.ready; },
+  isGuest(){ return this.role === 'guest' && this.ready; },
+  send(msg){
+    if(!this.ch || this.ch.readyState !== 'open') return false;
+    try{ this.ch.send(JSON.stringify(msg)); return true; }catch(e){ return false; }
+  },
+  close(){
+    try{ if(this.ch) this.ch.close(); }catch(e){}
+    try{ if(this.pc) this.pc.close(); }catch(e){}
+    this.role = null; this.ready = false; this.ch = null; this.pc = null;
+    this.seat = null; this.peerSeat = null;
+  }
+};
+
+const NET_ICE = [{urls: 'stun:stun.l.google.com:19302'}, {urls: 'stun:stun1.l.google.com:19302'}];
+
+async function packCode(text){
+  const bytes = new TextEncoder().encode(text);
+  const cs = new CompressionStream('deflate-raw');
+  const writer = cs.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  const raw = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  let bin = '';
+  for(let i = 0; i < raw.length; i++) bin += String.fromCharCode(raw[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function unpackCode(code){
+  const bin = atob(code.trim().replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());
+}
+
+function iceSettled(pc){
+  return new Promise(res => {
+    if(pc.iceGatheringState === 'complete') return res();
+    const done = () => { if(pc.iceGatheringState === 'complete'){ clearTimeout(timer); res(); } };
+    const timer = setTimeout(() => res(), 4000);
+    pc.addEventListener('icegatheringstatechange', done);
+  });
+}
+
+function wireState(){
+  return JSON.parse(JSON.stringify(state));
+}
+
+let netPushQueued = false;
+function netPush(){
+  if(!NET.isHost() || !state || netPushQueued) return;
+  netPushQueued = true;
+  setTimeout(() => {
+    netPushQueued = false;
+    if(NET.isHost() && state) NET.send({t: 'snap', s: wireState()});
+  }, 30);
+}
+
+function netOnMessage(raw){
+  let m = null;
+  try{ m = JSON.parse(typeof raw === 'string' ? raw : String(raw)); }catch(e){ return; }
+  if(!m || !m.t) return;
+  if(NET.isHost()){
+    if(m.t === 'hello'){ NET.send({t: 'seat', id: NET.peerSeat}); netPush(); }
+    else if(m.t === 'cmd'){ command(m.n, m.v, NET.peerSeat); }
+    else if(m.t === 'bye'){ netDrop('The other player left'); }
+    return;
+  }
+  if(m.t === 'seat'){ NET.seat = m.id; renderOnlineStatus(); }
+  else if(m.t === 'ask'){
+    state.pending = 'trade';
+    openPanel(m.title, () => m.html, [
+      {label: 'Accept', primary: true, onclick: () => { command('accept'); closeSheet(); }},
+      {label: 'Decline', onclick: () => { command('decline'); closeSheet(); }}
+    ]);
+  }
+  else if(m.t === 'snap'){
+    const first = !state;
+    state = m.s;
+    if(first){ buildBoard(); closeSheet(); }
+    render();
+  }
+  else if(m.t === 'bye'){ netDrop('The host left'); }
+}
+
+function netWire(ch){
+  NET.ch = ch;
+  ch.onopen = () => {
+    NET.ready = true;
+    if(NET.isHost()){ NET.send({t: 'seat', id: NET.peerSeat}); netPush(); }
+    else NET.send({t: 'hello'});
+    renderOnlineStatus();
+  };
+  ch.onclose = () => { NET.ready = false; netDrop('The connection closed'); };
+  ch.onmessage = e => netOnMessage(e.data);
+}
+
+function netDrop(reason){
+  NET.ready = false;
+  if(typeof toast === 'function') toast(reason);
+  renderOnlineStatus();
+}
+
+async function netHostOffer(){
+  NET.close();
+  NET.role = 'host';
+  NET.peerSeat = 1;
+  const pc = new RTCPeerConnection({iceServers: NET_ICE});
+  NET.pc = pc;
+  netWire(pc.createDataChannel('harborcity'));
+  await pc.setLocalDescription(await pc.createOffer());
+  await iceSettled(pc);
+  return packCode(pc.localDescription.sdp);
+}
+
+async function netGuestReply(hostCode){
+  NET.close();
+  NET.role = 'guest';
+  const pc = new RTCPeerConnection({iceServers: NET_ICE});
+  NET.pc = pc;
+  pc.ondatachannel = e => netWire(e.channel);
+  await pc.setRemoteDescription({type: 'offer', sdp: await unpackCode(hostCode)});
+  await pc.setLocalDescription(await pc.createAnswer());
+  await iceSettled(pc);
+  return packCode(pc.localDescription.sdp);
+}
+
+async function netHostAccept(guestCode){
+  await NET.pc.setRemoteDescription({type: 'answer', sdp: await unpackCode(guestCode)});
+}
+
+function renderOnlineStatus(){
+  const el = document.getElementById('onlinestatus');
+  if(!el) return;
+  el.textContent = NET.role === null ? 'Not connected'
+    : (NET.ready ? 'Connected · ' + NET.role
+      : (NET.role === 'host' ? 'Waiting for the reply code' : 'Waiting for the host'));
+}
+
+const ACTION_VERBS = {
+  roll: ['roll'],
+  again: ['roll', 'end'],
+  endturn: ['end'],
+  buy: ['buy', 'pass'],
+  jail: ['bail', 'usecard', 'roll'],
+  auction: ['bid', 'withdraw'],
+  trade: ['accept', 'decline']
+};
+
+function owedSeat(){
+  if(state.pending === 'auction' && state.auction){
+    const a = state.auction;
+    return a.order[a.turn];
+  }
+  if(state.pending === 'trade' && NET.role === 'guest') return NET.seat;
+  if(state && !state.over && cur()) return cur().id;
+  return null;
+}
+
+function command(name, value, seat){
+  if(!state) return false;
+  if(NET.isGuest()){
+    const verbs = ACTION_VERBS[state.pending] || [];
+    if(verbs.indexOf(name) < 0) return false;
+    if(owedSeat() !== NET.seat) return false;
+    if(seat !== undefined && seat !== null && seat !== NET.seat) return false;
+    return NET.send({t: 'cmd', n: name, v: value});
+  }
+  const tag = sheetResolve && sheetResolve.cmd;
+  const kind = tag ? tag.kind : state.pending;
+  const verbs = ACTION_VERBS[kind] || [];
+  if(verbs.indexOf(name) < 0) return false;
+  const who = tag ? tag.seat : owedSeat();
+  if(seat !== undefined && seat !== null && seat !== who) return false;
+  if(tag){
+    const r = sheetResolve;
+    sheetResolve = null;
+    state.pending = null;
+    $('#sheet').classList.add('hidden');
+    if(r) r.res(name === 'accept' ? tag.yes : tag.no);
+    return true;
+  }
+  if(name === 'bid' || name === 'withdraw'){
+    closeSheet();
+    resolveAction(name === 'bid' ? {bid: value} : 'withdraw');
+    return true;
+  }
+  resolveAction(name);
+  return true;
 }
 
 function tileGridPos(i){
@@ -1587,6 +1790,7 @@ function render(){
   positionTokens(false, geo);
   const dice = $('#dice');
   if(dice) dice.classList.toggle('live', state.pending === 'roll');
+  netPush();
 }
 
 function renderPips(el, v){
@@ -4401,7 +4605,8 @@ async function aiTryTrade(p){
       state.pending = 'trade';
       render();
       const answer = await askSheet('Trade offer · ' + p.name, tradeOfferHtml(p, deal, sweet),
-        [{label:'Accept', value:true, primary:true}, {label:'Decline', value:false}]);
+        [{label:'Accept', value:true, primary:true, cmd:'accept'}, {label:'Decline', value:false, cmd:'decline'}],
+        {kind:'trade', seat: partner.id, yes:true, no:false});
       if(gen !== my) return;
       if(answer){
         executeTrade(p, partner, deal);
@@ -4493,13 +4698,13 @@ function auctionPanel(p, i, a){
     const b = document.createElement('button');
     b.className = 'act ' + (amount === minBid ? 'primary' : 'ghost');
     b.textContent = 'Bid ' + money(amount);
-    b.onclick = () => { SND.click(); closeSheet(); resolveAction({bid: amount}); };
+    b.onclick = () => { SND.click(); command('bid', amount); };
     wrap.appendChild(b);
   });
   const out = document.createElement('button');
   out.className = 'act ghost';
   out.textContent = a.leader === null ? 'No bid' : 'Withdraw';
-  out.onclick = () => { SND.click(); closeSheet(); resolveAction('withdraw'); };
+  out.onclick = () => { SND.click(); command('withdraw'); };
   wrap.appendChild(out);
 }
 
@@ -5024,7 +5229,9 @@ function renderSheet(title, html, options){
     b.textContent = o.label;
     b.onclick = () => {
       if(o.keepOpen) { if(o.onclick) o.onclick(); return; }
+      const tagged = !!(sheetResolve && sheetResolve.cmd);
       if(o.onclick) o.onclick();
+      if(tagged && o.cmd){ command(o.cmd); return; }
       const r = sheetResolve;
       sheetResolve = null;
       $('#sheet').classList.add('hidden');
@@ -5034,10 +5241,14 @@ function renderSheet(title, html, options){
   });
 }
 
-function askSheet(title, html, options){
+function askSheet(title, html, options, cmd){
   return new Promise(res => {
     const my = gen;
-    sheetResolve = {res: v => { if(my === gen) res(v); }, gen: my};
+    sheetResolve = {res: v => { if(my === gen) res(v); }, gen: my, cmd: cmd || null};
+    if(NET.isHost() && cmd && cmd.seat === NET.peerSeat){
+      NET.send({t: 'ask', title: title, html: html});
+      return;
+    }
     renderSheet(title, html, options);
   });
 }
@@ -5473,7 +5684,8 @@ async function submitTrade(me, partner, t, redraw){
     const html = '<p style="font-size:13px">' + me.name + ' offers:<br><b>' + describeDeeds(t.give) + '</b>' +
       (t.giveCash ? ' plus ' + money(t.giveCash) : '') + '</p>' +
       '<p style="font-size:13px">…for:<br><b>' + describeDeeds(t.get) + '</b>' + (t.getCash ? ' plus ' + money(t.getCash) : '') + '</p>';
-    const answer = await askSheet('Trade offer', html, [{label:'Accept', value:'yes', primary:true}, {label:'Decline', value:'no'}]);
+    const answer = await askSheet('Trade offer', html, [{label:'Accept', value:'yes', primary:true, cmd:'accept'}, {label:'Decline', value:'no', cmd:'decline'}],
+      {kind:'trade', seat: partner.id, yes:'yes', no:'no'});
     if(answer === 'yes') executeTrade(me, partner, t);
     else toast(partner.name + ' declined');
     return;
@@ -5541,19 +5753,12 @@ window.addEventListener('focus', () => SND.repair());
 window.addEventListener('pageshow', () => SND.repair());
 
 function act(a){
-  const k = state ? state.pending : null;
-  if(a === 'roll'){
-    if(k === 'roll' || k === 'jail' || k === 'again') return resolveAction('roll');
-    return;
-  }
-  if(a === 'end'){
-    if(k === 'endturn' || k === 'again') return resolveAction('end');
-    return;
-  }
-  if(a === 'buy'){ if(k === 'buy') return resolveAction('buy'); return; }
-  if(a === 'pass'){ if(k === 'buy') return resolveAction('pass'); return; }
-  if(a === 'bail'){ if(k === 'jail') return resolveAction('bail'); return; }
-  if(a === 'usecard'){ if(k === 'jail') return resolveAction('usecard'); return; }
+  if(a === 'roll') return command('roll');
+  if(a === 'end') return command('end');
+  if(a === 'buy') return command('buy');
+  if(a === 'pass') return command('pass');
+  if(a === 'bail') return command('bail');
+  if(a === 'usecard') return command('usecard');
   if(a === 'manage'){
     if(!state) return setupScreen();
     if(!state.over && !cur().human) return toast('Your turn comes around again soon');
@@ -5695,6 +5900,93 @@ function mixInput(el){
   if(out) out.textContent = Math.round(v * 100) + '%';
 }
 
+function copyText(text){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text); return true; }
+  }catch(e){}
+  return false;
+}
+
+function onlineScreen(){
+  openPanel('Play online',
+    () => '<p class="note">Two devices, one table, no server. The two browsers link to each other directly and encrypted — nothing passes through anybody else.</p>' +
+      '<p class="note">One player hosts and sends a code; the other pastes it and sends a reply code back. Computers fill every seat you two do not take.</p>' +
+      '<p class="note" id="onlinestatus">' + (NET.ready ? 'Connected · ' + NET.role : 'Not connected') + '</p>',
+    [{label: 'Host a table', primary: true, onclick: () => onlineHostScreen()},
+     {label: 'Join a table', onclick: () => onlineJoinScreen()},
+     {label: 'Cancel', onclick: () => closeSheet()}]);
+}
+
+async function onlineHostScreen(){
+  openPanel('Host a table', () => '<p class="note">Building the invite code…</p>',
+    [{label: 'Cancel', onclick: () => { NET.close(); closeSheet(); }}]);
+  let code;
+  try{ code = await netHostOffer(); }
+  catch(e){
+    openPanel('Host a table', () => '<p class="note">This browser could not open a connection.</p>',
+      [{label: 'Back', onclick: () => onlineScreen()}]);
+    return;
+  }
+  openPanel('Host a table',
+    () => '<p class="note">Send this code to the other player.</p>' +
+      '<textarea id="hcout" rows="4" readonly style="width:100%;font-size:11px">' + code + '</textarea>' +
+      '<p class="note">Then paste the reply code they send back.</p>' +
+      '<textarea id="hcin" rows="4" style="width:100%;font-size:11px" placeholder="reply code"></textarea>' +
+      '<p class="note" id="onlinestatus">' + (NET.ready ? 'Connected' : 'Waiting for the reply code') + '</p>',
+    [{label: 'Connect', primary: true, onclick: () => {
+        const v = (document.getElementById('hcin').value || '').trim();
+        if(!v) return toast('Paste the reply code first');
+        netHostAccept(v).then(() => onlineLobbyScreen()).catch(() => toast('That reply code did not work'));
+      }},
+     {label: 'Copy my code', onclick: () => { copyText(code); toast('Invite code copied'); }},
+     {label: 'Cancel', onclick: () => { NET.close(); closeSheet(); }}]);
+}
+
+function onlineJoinScreen(){
+  openPanel('Join a table',
+    () => '<p class="note">Paste the code the host sent you. You will get a reply code to send back.</p>' +
+      '<textarea id="jcin" rows="4" style="width:100%;font-size:11px" placeholder="host code"></textarea>',
+    [{label: 'Continue', primary: true, onclick: () => {
+        const v = (document.getElementById('jcin').value || '').trim();
+        if(!v) return toast('Paste the host code first');
+        onlineJoinReply(v);
+      }},
+     {label: 'Back', onclick: () => onlineScreen()}]);
+}
+
+async function onlineJoinReply(hostCode){
+  openPanel('Join a table', () => '<p class="note">Building your reply code…</p>',
+    [{label: 'Cancel', onclick: () => { NET.close(); closeSheet(); }}]);
+  let code;
+  try{ code = await netGuestReply(hostCode); }
+  catch(e){
+    openPanel('Join a table', () => '<p class="note">That host code did not work.</p>',
+      [{label: 'Back', onclick: () => onlineJoinScreen()}]);
+    return;
+  }
+  openPanel('Join a table',
+    () => '<p class="note">Send this reply code back to the host. The table opens as soon as they connect.</p>' +
+      '<textarea id="jcout" rows="4" readonly style="width:100%;font-size:11px">' + code + '</textarea>' +
+      '<p class="note" id="onlinestatus">' + (NET.ready ? 'Connected' : 'Waiting for the host') + '</p>',
+    [{label: 'Copy my reply', onclick: () => { copyText(code); toast('Reply code copied'); }},
+     {label: 'Cancel', onclick: () => { NET.close(); closeSheet(); }}]);
+}
+
+function onlineLobbyScreen(){
+  openPanel('Table ready',
+    () => '<p class="note">Connected. You are hosting. Choose the table size — you and your friend take the first two seats and computers take the rest.</p>' +
+      '<p class="note" id="onlinestatus">' + (NET.ready ? 'Connected · host' : 'Waiting for the other player') + '</p>',
+    [2, 3, 4, 6].map(n => ({label: n + ' seats', primary: n === 4, onclick: () => startOnlineGame(n)})));
+}
+
+function startOnlineGame(n){
+  const cfg = [];
+  for(let i = 0; i < n; i++) cfg.push({human: i < 2, name: i === 0 ? 'You' : (i === 1 ? 'Guest' : '')});
+  closeSheet();
+  startGame(cfg);
+  log('Online table · ' + n + ' seats, ' + Math.min(2, n) + ' human');
+}
+
 function menuScreen(){
   const lines = state ? state.log.slice(-14).map(l => '<div class="row"><span>' + l + '</span></div>').join('') : '';
   const acts = state ? [
@@ -5707,6 +5999,7 @@ function menuScreen(){
     {label:'Test vibration', onclick:() => { testHaptics(); menuScreen(); }},
     {label:'Artwork: ' + SETTINGS.quality(), onclick:() => { toggleQuality(); menuScreen(); }},
     {label:'Watch speed: ' + SETTINGS.watchLabel(), onclick:() => { SETTINGS.cycleWatch(); menuScreen(); }},
+    {label:'Play online', onclick:() => onlineScreen()},
     {label:'Saves', onclick:() => savesScreen()},
     {label:'Rules', onclick:() => rulesScreen()},
     {label:'New game', onclick:() => setupScreen()}
