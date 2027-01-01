@@ -333,7 +333,7 @@ fxJailLand = function(){
 ;globalThis.__h = {
   fxCounts: () => Object.assign({}, globalThis.__fx),
   moveAndLand, sendToJail, drawCard,
-  act, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
+  act, command, owedSeat, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
   getState: () => state,
   isRunning: () => running,
   render: () => render(),
@@ -2301,6 +2301,76 @@ async function runFromStartButton(tag, maxTicks) {
   return pump(tag, maxTicks);
 }
 
+async function commandTest() {
+  h.startGame([{ name: 'You', human: true }, { name: 'Cpu', human: false }]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const st = h.getState();
+  let waited = 0;
+  while (st.pending !== 'roll' && waited < 400) { await new Promise(r => realSetTimeout(r, 5)); waited += 5; }
+  if (st.pending !== 'roll') { failures.push('command: never reached a roll prompt (pending ' + st.pending + ')'); return null; }
+
+  const me = st.players[0];
+  const other = st.players[1].id;
+  const cashBefore = me.cash;
+
+  if (h.command('buy')) failures.push('command: accepted a buy while a roll was owed');
+  if (h.command('bid', 10)) failures.push('command: accepted a bid while a roll was owed');
+  if (h.command('accept')) failures.push('command: accepted a trade with no offer open');
+  if (h.command('roll', undefined, other)) failures.push('command: accepted a roll from the wrong seat');
+  if (st.pending !== 'roll') failures.push('command: a refused command changed the prompt to ' + st.pending);
+  if (me.cash !== cashBefore) failures.push('command: a refused command moved cash');
+  if (h.owedSeat() !== me.id) failures.push('command: owed seat reads ' + h.owedSeat() + ', expected ' + me.id);
+
+  if (!h.command('roll')) failures.push('command: refused a legal roll');
+  await new Promise(r => realSetTimeout(r, 30));
+
+  let games = 0, moves = 0;
+  for (let g = 0; g < 2; g++) {
+    const cfg = mk(3);
+    cfg[0].human = true;
+    h.startGame(cfg);
+    const t0 = Date.now();
+    while (Date.now() - t0 < 30000) {
+      await new Promise(r => setImmediate(r));
+      const live = h.getState();
+      if (!live || live.over) break;
+      if (h.fundsOpen()) {
+        const fi = h.fundsInfo();
+        const holder = live.players[fi.p];
+        if (holder.cash >= fi.need) h.fundPay();
+        else {
+          const opts = h.fundOptions();
+          if (opts.length) h.fundApply(opts[0].kind, opts[0].i);
+          else h.fundGiveUp();
+        }
+        continue;
+      }
+      if (h.getSheet()) { if (h.command('accept')) moves++; continue; }
+      if (live.pending === 'auction') {
+        const v = h.auctionView();
+        if (!v) { failures.push('command: auction pending with no auction state'); break; }
+        const bidder = live.players.find(x => x.id === v.turn);
+        const acted = bidder && bidder.cash >= v.minBid && Math.random() < 0.55
+          ? h.command('bid', v.minBid) : h.command('withdraw');
+        if (acted) moves++; else failures.push('command: refused an auction command');
+        continue;
+      }
+      const verb = live.pending === 'roll' ? 'roll'
+        : live.pending === 'endturn' ? 'end'
+        : live.pending === 'again' ? 'end'
+        : live.pending === 'buy' ? 'pass'
+        : live.pending === 'jail' ? 'roll' : null;
+      if (!verb) continue;
+      if (h.command(verb)) moves++;
+      else failures.push('command: refused ' + verb + ' while pending was ' + live.pending);
+    }
+    const fin = h.getState();
+    if (!fin || !fin.over) failures.push('command: game ' + g + ' did not finish under the command lane');
+    games++;
+  }
+  return games + ' games and ' + moves + ' commands, refusals held';
+}
+
 async function aiTest() {
   const wait = ms => new Promise(r => realSetTimeout(r, ms));
   const reset = st => { for (let i = 0; i < 40; i++) { st.owner[i] = null; st.houses[i] = 0; st.mortgaged[i] = false; } };
@@ -2910,6 +2980,10 @@ const mode = process.argv[2] || 'all';
   if (mode === 'all' || mode === 'offer') {
     const out = await offerTest();
     if (out) console.log('offer: ' + out);
+  }
+  if (mode === 'all' || mode === 'command') {
+    const out = await commandTest();
+    if (out) console.log('command: ' + out);
   }
   if (mode === 'all' || mode === 'auction') {
     const out = await auctionTest();
