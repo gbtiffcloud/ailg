@@ -333,7 +333,8 @@ fxJailLand = function(){
 ;globalThis.__h = {
   fxCounts: () => Object.assign({}, globalThis.__fx),
   moveAndLand, sendToJail, drawCard,
-  act, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
+  act, command, owedSeat, startGame, newState, TILES, CARDS, rentOf, netWorth, groupIdx, PIP: PIPS,
+  NET, netOnMessage, wireState, packCode, unpackCode,
   getState: () => state,
   isRunning: () => running,
   render: () => render(),
@@ -2301,6 +2302,149 @@ async function runFromStartButton(tag, maxTicks) {
   return pump(tag, maxTicks);
 }
 
+async function onlineTest() {
+  const sdp = 'v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\n' +
+    'a=candidate:1 1 udp 2130706431 192.168.1.5 54321 typ host generation 0\r\n'.repeat(40);
+  const packed = await h.packCode(sdp);
+  const back = await h.unpackCode(packed);
+  if (back !== sdp) failures.push('online: a pairing code did not round-trip');
+  if (packed.length >= sdp.length) failures.push('online: a pairing code did not compress (' + packed.length + ' of ' + sdp.length + ')');
+  if (/[^A-Za-z0-9_-]/.test(packed)) failures.push('online: a pairing code carries characters that a share sheet would break');
+
+  h.startGame([{ name: 'You', human: true }, { name: 'Guest', human: true }, { name: 'Cpu', human: false }]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const st = h.getState();
+
+  const sent = [];
+  h.NET.close();
+  h.NET.role = 'host';
+  h.NET.peerSeat = 1;
+  h.NET.ready = true;
+  h.NET.ch = { readyState: 'open', send: d => { sent.push(JSON.parse(d)); }, close() {} };
+
+  let ticks = 0;
+  while (st.pending !== 'roll' && ticks++ < 600) await new Promise(r => setImmediate(r));
+  if (st.pending !== 'roll') { failures.push('online: host never reached a roll prompt'); return null; }
+  if (h.owedSeat() !== 0) { failures.push('online: the first prompt should belong to the host seat'); return null; }
+
+  const turnBefore = st.turn;
+  h.netOnMessage(JSON.stringify({ t: 'cmd', n: 'roll' }));
+  await new Promise(r => realSetTimeout(r, 30));
+  if (st.turn !== turnBefore || st.pending !== 'roll') {
+    failures.push('online: the host acted on a command that belonged to the guest seat');
+  }
+
+  ticks = 0;
+  while (ticks++ < 600) {
+    await new Promise(r => setImmediate(r));
+    if (h.owedSeat() === 1 && st.pending === 'roll') break;
+    if (st.pending === 'roll') h.command('roll');
+    else if (st.pending === 'buy') h.command('pass');
+    else if (st.pending === 'endturn') h.command('end');
+    else if (st.pending === 'again') h.command('end');
+    else if (st.pending === 'jail') h.command('roll');
+    else if (st.pending === 'auction') h.command('withdraw');
+    if (h.getSheet()) h.answerSheet(false);
+  }
+  if (h.owedSeat() !== 1 || st.pending !== 'roll') { failures.push('online: never reached a roll owed to the guest seat'); return null; }
+
+  const snap = h.wireState();
+  if (typeof snap.pending !== 'string') failures.push('online: a wire snapshot lost the pending prompt');
+  if (JSON.stringify(JSON.parse(JSON.stringify(snap))) !== JSON.stringify(snap)) failures.push('online: a wire snapshot is not JSON-clean');
+  sent.length = 0;
+  h.netOnMessage(JSON.stringify({ t: 'cmd', n: 'roll', v: undefined }));
+  await new Promise(r => realSetTimeout(r, 40));
+  if (h.owedSeat() === 1 && st.pending === 'roll') failures.push('online: the host ignored a legal command from the guest seat');
+
+  h.NET.close();
+  h.NET.role = 'guest';
+  h.NET.seat = 1;
+  h.NET.ready = true;
+  const out = [];
+  h.NET.ch = { readyState: 'open', send: d => { out.push(JSON.parse(d)); }, close() {} };
+  h.netOnMessage(JSON.stringify({ t: 'snap', s: snap }));
+  await new Promise(r => realSetTimeout(r, 20));
+
+  if (h.command('buy')) failures.push('online: the guest sent a verb its prompt does not allow');
+  if (out.length) failures.push('online: the guest transmitted a refused verb');
+  const mine = h.command('roll');
+  if (!mine) failures.push('online: the guest refused its own legal roll');
+  if (!out.length || out[0].t !== 'cmd' || out[0].n !== 'roll') failures.push('online: the guest did not put its roll on the wire');
+
+  h.NET.close();
+  return 'pairing code ' + packed.length + ' chars from ' + sdp.length + ', host applied a guest move, guest sent its own';
+}
+
+async function commandTest() {
+  h.startGame([{ name: 'You', human: true }, { name: 'Cpu', human: false }]);
+  await new Promise(r => realSetTimeout(r, 40));
+  const st = h.getState();
+  let waited = 0;
+  while (st.pending !== 'roll' && waited < 400) { await new Promise(r => realSetTimeout(r, 5)); waited += 5; }
+  if (st.pending !== 'roll') { failures.push('command: never reached a roll prompt (pending ' + st.pending + ')'); return null; }
+
+  const me = st.players[0];
+  const other = st.players[1].id;
+  const cashBefore = me.cash;
+
+  if (h.command('buy')) failures.push('command: accepted a buy while a roll was owed');
+  if (h.command('bid', 10)) failures.push('command: accepted a bid while a roll was owed');
+  if (h.command('accept')) failures.push('command: accepted a trade with no offer open');
+  if (h.command('roll', undefined, other)) failures.push('command: accepted a roll from the wrong seat');
+  if (st.pending !== 'roll') failures.push('command: a refused command changed the prompt to ' + st.pending);
+  if (me.cash !== cashBefore) failures.push('command: a refused command moved cash');
+  if (h.owedSeat() !== me.id) failures.push('command: owed seat reads ' + h.owedSeat() + ', expected ' + me.id);
+
+  if (!h.command('roll')) failures.push('command: refused a legal roll');
+  await new Promise(r => realSetTimeout(r, 30));
+
+  let games = 0, moves = 0;
+  for (let g = 0; g < 2; g++) {
+    const cfg = mk(3);
+    cfg[0].human = true;
+    h.startGame(cfg);
+    const t0 = Date.now();
+    while (Date.now() - t0 < 30000) {
+      await new Promise(r => setImmediate(r));
+      const live = h.getState();
+      if (!live || live.over) break;
+      if (h.fundsOpen()) {
+        const fi = h.fundsInfo();
+        const holder = live.players[fi.p];
+        if (holder.cash >= fi.need) h.fundPay();
+        else {
+          const opts = h.fundOptions();
+          if (opts.length) h.fundApply(opts[0].kind, opts[0].i);
+          else h.fundGiveUp();
+        }
+        continue;
+      }
+      if (h.getSheet()) { if (h.command('accept')) moves++; continue; }
+      if (live.pending === 'auction') {
+        const v = h.auctionView();
+        if (!v) { failures.push('command: auction pending with no auction state'); break; }
+        const bidder = live.players.find(x => x.id === v.turn);
+        const acted = bidder && bidder.cash >= v.minBid && Math.random() < 0.55
+          ? h.command('bid', v.minBid) : h.command('withdraw');
+        if (acted) moves++; else failures.push('command: refused an auction command');
+        continue;
+      }
+      const verb = live.pending === 'roll' ? 'roll'
+        : live.pending === 'endturn' ? 'end'
+        : live.pending === 'again' ? 'end'
+        : live.pending === 'buy' ? 'pass'
+        : live.pending === 'jail' ? 'roll' : null;
+      if (!verb) continue;
+      if (h.command(verb)) moves++;
+      else failures.push('command: refused ' + verb + ' while pending was ' + live.pending);
+    }
+    const fin = h.getState();
+    if (!fin || !fin.over) failures.push('command: game ' + g + ' did not finish under the command lane');
+    games++;
+  }
+  return games + ' games and ' + moves + ' commands, refusals held';
+}
+
 async function aiTest() {
   const wait = ms => new Promise(r => realSetTimeout(r, ms));
   const reset = st => { for (let i = 0; i < 40; i++) { st.owner[i] = null; st.houses[i] = 0; st.mortgaged[i] = false; } };
@@ -2412,7 +2556,9 @@ async function aiTest() {
     if (!/Trade offer/.test(h.sheetBody() + ' ') && !h.sheetButtons().length) failures.push('ai: the trade sheet has no answer buttons');
     h.answerSheet(true);
   }
-  await offer;
+  if (await Promise.race([offer.then(() => 'settled'), wait(5000).then(() => 'timeout')]) === 'timeout') {
+    failures.push('ai: the offer promise never settled after the human answered · a bare await here exits 0 and silent');
+  }
   if (offered && st.owner[e] !== cpu.id) failures.push('ai: accepting the offer did not complete the trade');
 
   reset(st);
@@ -2432,9 +2578,15 @@ async function aiTest() {
   }
   const keys0 = h.tradeKeys().length;
   const decline = h.aiTryTrade(cpu);
-  for (let k = 0; k < 400 && !h.getSheet(); k++) await wait(3);
-  if (h.getSheet()) h.answerSheet(false);
-  await decline;
+  let refusals = 0;
+  let settled = null;
+  for (let k = 0; k < 1200 && settled === null; k++) {
+    if (h.getSheet()) { h.answerSheet(false); refusals++; }
+    settled = await Promise.race([decline.then(() => 'settled'), wait(2).then(() => null)]);
+  }
+  if (settled !== 'settled') {
+    failures.push('ai: a declined offer never settled after refusing ' + refusals + ' sheet(s) · it counts as silent');
+  }
   if (h.tradeKeys().length <= keys0) failures.push('ai: a declined offer was not remembered');
   if (h.aiFindTrade(cpu)) failures.push('ai: cpu re-proposed a trade the human just declined');
 
@@ -2806,6 +2958,10 @@ const mode = process.argv[2] || 'all';
 
 (async () => {
   let s = null;
+  const watchdog = realSetTimeout(() => {
+    console.log('FAILURES:\nthe run never finished · an awaited game promise never settled, which exits 0 and silent otherwise');
+    process.exit(1);
+  }, 900000);
   if (mode === 'all' || mode === 'ui') {
     s = await runFromStartButton('ui-start', 100000);
   }
@@ -2899,6 +3055,14 @@ const mode = process.argv[2] || 'all';
     const out = await offerTest();
     if (out) console.log('offer: ' + out);
   }
+  if (mode === 'all' || mode === 'command') {
+    const out = await commandTest();
+    if (out) console.log('command: ' + out);
+  }
+  if (mode === 'all' || mode === 'online') {
+    const out = await onlineTest();
+    if (out) console.log('online: ' + out);
+  }
   if (mode === 'all' || mode === 'auction') {
     const out = await auctionTest();
     if (out) console.log('auction: ' + out);
@@ -2916,6 +3080,7 @@ const mode = process.argv[2] || 'all';
     }
   }
   if (s) console.log('last game: survivors=' + s.players.filter(p => !p.bankrupt).length + ' round=' + s.round);
+  clearTimeout(watchdog);
   console.log(failures.length ? 'FAILURES:\n' + [...new Set(failures)].slice(0, 20).join('\n') : 'ALL SIMULATIONS PASSED');
   process.exit(failures.length ? 1 : 0);
 })();

@@ -9,6 +9,77 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.41.0] — 2027-01-01
+
+**Play online, two devices, no server.** One player hosts and sends a code, the other pastes it and sends a
+reply back, and the two browsers link to each other directly. Nothing is deployed, no account exists, and no
+data passes through a third party.
+
+### How the table works
+
+- **Host authority.** The host's browser runs the real game. The guest is a viewer with a voice: it receives a
+  snapshot of the state after every change and renders the same board, and its only way to affect the match is
+  `command()`, which puts an intent on the wire instead of mutating state. The host validates that intent against
+  the seat that owes the answer — the same check a local tap passes through — and applies it.
+- **Pairing is two codes, not a lobby.** `netHostOffer()` builds an offer, waits for ICE gathering to settle,
+  compresses the SDP with `deflate-raw` and writes it as base64url. A 2,929-character SDP becomes a
+  **168-character** code, short enough to send in a message. The guest answers the same way and the host accepts
+  the reply.
+- **Computers fill the table.** Pick 2, 3, 4 or 6 seats and the first two are the humans; the rest are the six
+  personas. A two-player lobby is still a two-seat game with nobody to trade with, so four is the default.
+- **Trade offers reach the far seat.** When the host opens a trade sheet addressed to the guest, the sheet is
+  sent over the wire instead of drawn, and the host's `askSheet` promise settles when the guest's accept or
+  decline comes back through `command()`.
+- **The guest never autosaves.** `saveGame()` returns early on a guest, so a viewer cannot overwrite the
+  autosave of its own single-device game.
+
+### What it does not do, on purpose
+
+- **No TURN server, so no guaranteed reach.** Two browsers behind strict symmetric NAT or a corporate firewall
+  will fail to connect, and no code in this file can fix that without infrastructure somebody has to own. Public
+  STUN only discovers addresses.
+- **Pairing is copy-paste.** A six-character room code needs a rendezvous server; this design has none, so the
+  code is long and travels by whatever chat the two players already use. That is the honest cost of needing no
+  account and no deploy.
+- **A guest cannot start a new game**, and the table ends if the host leaves.
+- **Verified headlessly, not on two phones.** The `online` suite proves code round-trip and compaction, that the
+  host applies a legal guest command, that it ignores one for the wrong seat, and that the guest both sends and
+  refuses correctly — all over a fake transport. It cannot prove real NAT traversal; that needs two devices and
+  two people.
+
+### Why `check.mjs` is untouched
+
+The rule is "no `fetch`, no `XMLHttpRequest`, no external URLs". None of this uses them: `RTCPeerConnection` is
+not a fetch, `CompressionStream` is in the platform, and the STUN entries are `stun:` URIs, which the absolute-URL
+rule does not match. The offline game still runs from a download folder with the radio off.
+
+## [0.40.1] — 2027-01-01
+
+**No player-facing change.** Every human action now enters the game through one validated function, so the
+same call can later arrive from a socket instead of a finger.
+
+### What moved
+
+- **`command(name, value, seat)`** is the only way a human action reaches the state machine. `act()`'s verb
+  branches, the auction buttons and both trade-offer sheets call it instead of `resolveAction()` and
+  `renderSheet()` directly. `ACTION_VERBS` is the table: `roll` · `again` · `endturn` · `buy` · `jail` ·
+  `auction` · `trade`.
+- **It refuses what the game would have ignored anyway.** A verb that does not belong to the pending prompt
+  returns `false` without touching state, and so does a command carrying the wrong seat. `owedSeat()` names the
+  seat that owes the answer: the current bidder during an auction, the partner while a trade sheet is open,
+  otherwise the player whose turn it is.
+- **Trade sheets carry a tag** (`{kind, seat, yes, no}`) so `accept`/`decline` can be validated and answered
+  through the lane, including the sheet where the human proposes and the partner answers.
+- **`harness.js command`** is the new suite. It proves the refusals — a buy while a roll is owed, a bid with no
+  auction, a roll from the wrong seat, none of which may move cash or the prompt — and then plays two seeded
+  three-handed games driving **only** `command`.
+
+### Why
+
+This is the seam online multiplayer needs and the only part of it that is backend-agnostic: a network transport
+must not be able to invent a move, and it must be able to send one. Nothing here changes how the game plays —
+offline play is untouched and the `all` suite is unchanged.
+
 ## [0.40.0] — 2026-12-25
 
 **Not published.** This release makes the six *negotiate* instead of dictating deals, repairs the bench that was
