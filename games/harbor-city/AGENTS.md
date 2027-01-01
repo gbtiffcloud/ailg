@@ -35,7 +35,7 @@ game promise let the process drain its event loop and exit **0** with no output,
 watchdog now turns that into a printed failure (§4). `personas` is the six-opponent bench and
 plays six seeded six-handed games of computers in about five seconds. Single suite while iterating:
 `node --max-old-space-size=900 tools/harness.js fit` (modes: `all ui fit houses fx doubles cpu human deeds
-offer command auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai personas settings`).
+offer command online auction slots money sound mix dance timbre perf frame jail haptics paint cards look ai personas settings`).
 
 ## 2. Releasing: two hops, both required
 
@@ -1012,6 +1012,41 @@ whether the buyer *overpays*. The first two are weaker levers than they look.
 - **Coalition logic in 3+ seats.** `antiLeader` stops a computer funding the leader; nothing makes two chasers
   coordinate or a lost player king-make. Eli is the natural home. Negotiation is public, so a coalition would be
   visible in the log as it forms.
+
+## 6. Online play (0.41.0)
+
+Two devices, no server, no account, no deploy. Read this before changing anything under `NET`.
+
+| Piece | Where |
+|---|---|
+| Transport, pairing, protocol | `NET`, `netHostOffer`, `netGuestReply`, `netHostAccept`, `netWire`, `netOnMessage` |
+| The guest's only voice | `command()` — it sends `{t:'cmd'}` instead of mutating state |
+| Wire snapshot | `wireState()` — a JSON copy of `state`, `pending` and `auction` included |
+| Screens | `onlineScreen`, `onlineHostScreen`, `onlineJoinScreen`, `onlineLobbyScreen` |
+| Test | `node tools/harness.js online` |
+
+**Host authority, one direction.** The host runs the real game and pushes a snapshot from `render()` through
+`netPush()` (30 ms coalesced). The guest never runs `startGame`; on the first snapshot it calls `buildBoard()`
+and then only `render()`. Every guest action is an intent that `command()` puts on the wire, and the host applies
+it with `command(n, v, NET.peerSeat)`, so the same `ACTION_VERBS`/`owedSeat()` validation a local tap meets also
+meets a remote one. A transport therefore cannot invent a move, and that is the whole reason the lane exists.
+
+**Pairing is two copy-paste codes.** `netHostOffer()` creates the peer connection and the data channel, waits for
+ICE gathering to settle (4 s cap), then `packCode()` compresses the SDP with `deflate-raw` and base64url-encodes
+it — 2,929 characters of SDP become about **168**. The guest mirrors it and the host applies the reply. There is
+no rendezvous service, which is why the code is long: a six-character room code needs a server and this design
+has none, deliberately.
+
+**`check.mjs` is not relaxed, and should not be.** None of this is `fetch`, `XMLHttpRequest`, a dynamic import or
+an absolute URL — `RTCPeerConnection`, `CompressionStream` and `stun:` URIs all pass the existing rules. If a
+future change wants to reach the network *some other way*, that is the moment to argue about the invariant, not
+this one.
+
+**Limits that are real, not TODO.** No TURN server, so symmetric NAT and corporate firewalls will fail to
+connect; public STUN only discovers addresses and no code here can change that. The guest cannot start a game.
+The table dies with the host. And the `online` suite proves the protocol over a fake transport — code round-trip,
+compaction, host-applies-a-legal-command, host-ignores-a-wrong-seat, guest-sends-and-refuses — but it **cannot**
+prove real NAT traversal. Nobody has played this across two devices yet; say so rather than implying otherwise.
 
 ## 7. Don't
 

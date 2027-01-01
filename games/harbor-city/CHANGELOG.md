@@ -9,6 +9,50 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.41.0] — 2027-01-01
+
+**Play online, two devices, no server.** One player hosts and sends a code, the other pastes it and sends a
+reply back, and the two browsers link to each other directly. Nothing is deployed, no account exists, and no
+data passes through a third party.
+
+### How the table works
+
+- **Host authority.** The host's browser runs the real game. The guest is a viewer with a voice: it receives a
+  snapshot of the state after every change and renders the same board, and its only way to affect the match is
+  `command()`, which puts an intent on the wire instead of mutating state. The host validates that intent against
+  the seat that owes the answer — the same check a local tap passes through — and applies it.
+- **Pairing is two codes, not a lobby.** `netHostOffer()` builds an offer, waits for ICE gathering to settle,
+  compresses the SDP with `deflate-raw` and writes it as base64url. A 2,929-character SDP becomes a
+  **168-character** code, short enough to send in a message. The guest answers the same way and the host accepts
+  the reply.
+- **Computers fill the table.** Pick 2, 3, 4 or 6 seats and the first two are the humans; the rest are the six
+  personas. A two-player lobby is still a two-seat game with nobody to trade with, so four is the default.
+- **Trade offers reach the far seat.** When the host opens a trade sheet addressed to the guest, the sheet is
+  sent over the wire instead of drawn, and the host's `askSheet` promise settles when the guest's accept or
+  decline comes back through `command()`.
+- **The guest never autosaves.** `saveGame()` returns early on a guest, so a viewer cannot overwrite the
+  autosave of its own single-device game.
+
+### What it does not do, on purpose
+
+- **No TURN server, so no guaranteed reach.** Two browsers behind strict symmetric NAT or a corporate firewall
+  will fail to connect, and no code in this file can fix that without infrastructure somebody has to own. Public
+  STUN only discovers addresses.
+- **Pairing is copy-paste.** A six-character room code needs a rendezvous server; this design has none, so the
+  code is long and travels by whatever chat the two players already use. That is the honest cost of needing no
+  account and no deploy.
+- **A guest cannot start a new game**, and the table ends if the host leaves.
+- **Verified headlessly, not on two phones.** The `online` suite proves code round-trip and compaction, that the
+  host applies a legal guest command, that it ignores one for the wrong seat, and that the guest both sends and
+  refuses correctly — all over a fake transport. It cannot prove real NAT traversal; that needs two devices and
+  two people.
+
+### Why `check.mjs` is untouched
+
+The rule is "no `fetch`, no `XMLHttpRequest`, no external URLs". None of this uses them: `RTCPeerConnection` is
+not a fetch, `CompressionStream` is in the platform, and the STUN entries are `stun:` URIs, which the absolute-URL
+rule does not match. The offline game still runs from a download folder with the radio off.
+
 ## [0.40.1] — 2027-01-01
 
 **No player-facing change.** Every human action now enters the game through one validated function, so the
