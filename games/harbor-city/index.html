@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.45.0">
+<meta name="hc-version" content="0.46.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -74,11 +74,12 @@ body{display:flex;justify-content:center;
 #boardwrap{flex:1 0 auto;display:flex;justify-content:center;align-items:center;min-height:0;padding:11px 6px;
   background:radial-gradient(ellipse 74% 34% at 50% 106%,var(--sea-wash),transparent 68%),
     radial-gradient(ellipse at 50% -8%,var(--sea-wash),transparent 72%)}
-#feed{flex:0 0 auto;display:flex;flex-direction:column;gap:3px;padding:9px 13px;border-radius:14px;
-  background:var(--surface);box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);overflow:hidden}
+#feed{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-radius:9px;
+  background:var(--glass);box-shadow:0 1px 4px rgba(20,50,36,.12);overflow:hidden}
 #feed:empty{display:none}
-#feed span{font-size:12.5px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#feed span:last-child{font-size:14.5px;font-weight:900;color:var(--ink)}
+#feed span{font-size:12px;font-weight:800;color:var(--sea);opacity:.62;text-shadow:0 1px 0 var(--emboss);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#feed span:last-child{font-size:13.5px;opacity:1}
 #board{position:relative;width:min(100%,62dvh);aspect-ratio:1;display:grid;gap:1px;
   background:linear-gradient(180deg,var(--frame-3),var(--frame-4));
   grid-template-columns:1.4fr repeat(9,1fr) 1.4fr;grid-template-rows:1.4fr repeat(9,1fr) 1.4fr;
@@ -227,10 +228,6 @@ html[data-theme="dark"] .tile.corner>.cico{background:
   box-shadow:inset 0 2px 2px rgba(0,0,0,.5),inset 0 -1px 1px rgba(255,255,255,.32),0 1px 0 rgba(255,255,255,.55)}
 .die.rolling{animation:roll .3s linear infinite}
 @keyframes roll{0%{transform:rotate(-9deg) scale(.97)}50%{transform:rotate(9deg) scale(1.05)}100%{transform:rotate(-9deg) scale(.97)}}
-#status{position:relative;z-index:2;font-size:clamp(9px,2.6vw,12px);color:var(--sea);font-weight:800;
-  line-height:1.25;max-height:3.6em;overflow:hidden;padding:3px 7px;border-radius:9px;
-  background:var(--glass);box-shadow:0 1px 4px rgba(20,50,36,.12);
-  text-shadow:0 1px 0 var(--emboss)}
 #players{display:flex;gap:6px;overflow-x:auto;flex:0 0 auto;padding:2px 1px 3px;scrollbar-width:none}
 #players::-webkit-scrollbar{display:none}
 .pchip{position:relative;flex:0 0 auto;border-radius:16px;padding:9px 13px 9px 10px;background:var(--surface);display:flex;
@@ -1012,7 +1009,6 @@ function renderFeed(){
 function log(msg){
   state.log.push(msg);
   if(state.log.length > 120) state.log.shift();
-  $('#status').textContent = msg;
   renderFeed();
 }
 
@@ -1481,7 +1477,7 @@ function buildBoard(){
     '<div id="dice" data-act="roll">' +
     '<div class="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
     '<div class="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
-    '</div><div id="status"></div>';
+    '</div>';
   board.appendChild(center);
   const layer = document.createElement('div');
   layer.id = 'tokens';

@@ -9,6 +9,22 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.46.0] — 2027-01-02
+
+**One feed, in the old feed's clothes.** 0.45.0 put the activity below the board but left the board-centre
+status line in place, so every event showed twice, and the new panel wore the player chips' surface style
+instead of the status line's glass.
+
+- **The board-centre `#status` line is gone** — element, CSS and the `log()` write. The centre keeps its
+  medal, dice and water; nothing else wrote to it, and no tool references it.
+- **The feed wears the old line's material**: the same `--glass` background, sea-green ink, emboss
+  text-shadow and 9px radius the status line had, in both themes — only bigger (newest line 13.5px, the
+  two before it 12px at reduced opacity instead of a grey ink).
+- Still writes only on change, still hidden until the first roll, still restored from a save's own log.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `frame` still
+reports zero idle writes. Not seen on a rendered phone (AGENTS.md trap 7).
+
 ## [0.45.0] — 2027-01-02
 
 **The activity feed lives below the board now, big enough to read.** The game has always kept a full log
