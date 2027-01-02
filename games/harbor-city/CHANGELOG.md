@@ -9,6 +9,24 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.47.0] — 2027-01-02
+
+**Crowds stay on their square.** A fan of pieces on one tile used to spread by 88% of a token each, so
+three or more walked off their tile and onto the neighbours — six on one square ran half-way across the
+row. The fan now compresses to fit the tile.
+
+- **The step is bounded by the tile**: `min(0.88×size, (92% of tile − size) ÷ (crowd − 1))`, floored at 3px.
+  A pair on a phone's edge tile overlaps by about two thirds; six pack into the same tile with every
+  medallion's rim still showing. Corners, being 1.4fr, compress less.
+- **A vertical stagger** alternates each piece ±10% of a token up and down when a tile is shared, so
+  overlapping pieces read as a stack of medallions rather than one blob.
+- **The active piece sits on top** of its crowd: a guarded per-token z-index (10+idx for the seat whose
+  turn it is, 1+idx otherwise), written only when it changes, keeping the frame bench's token-step count
+  untouched.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `frame` still
+reports the same per-step write counts. Not seen on a rendered phone (AGENTS.md trap 7).
+
 ## [0.46.0] — 2027-01-02
 
 **One feed, in the old feed's clothes.** 0.45.0 put the activity below the board but left the board-centre
