@@ -2593,7 +2593,12 @@ async function aiTest() {
   reset(st);
   const before = h.trades();
   let houses = 0;
-  await runGame('ai-trades', mk(4), 100000, () => { const m = h.maxHouses(); if (m > houses) houses = m; });
+  const realRandom = Math.random;
+  let seed = 48271;
+  Math.random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  try {
+    await runGame('ai-trades', mk(4), 100000, () => { const m = h.maxHouses(); if (m > houses) houses = m; });
+  } finally { Math.random = realRandom; }
   const traded = h.trades() - before;
   if (traded < 1) failures.push('ai: four computers played a whole game without one trade');
   return 'set-completing deeds valued up, reserve kept, ' + built + ' houses built on a full set, ' +
