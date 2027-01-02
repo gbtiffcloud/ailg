@@ -9,6 +9,29 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.43.0] — 2027-01-02
+
+**The reclaimed space carries content, not background.** 0.42.0 gave the leftover height to the board's
+region, but on a phone it read as one more soft-grey band. The panels now stretch to claim the width and
+the centre's dice grew, so the space is spent on things you look at.
+
+- **Player chips share the full row.** `flex:0 0 auto` → `flex:1 1 0; min-width:96px`: two to four players
+  divide the row evenly with no leftover strip, five or six keep the horizontal scroll. Avatar 31→38px with
+  the piece glyph 17→21px, name 13→13.5px, cash 14→15px, sub 11.5→12px, padding 9/13→11/12, and every chip
+  line now ellipsises instead of overflowing its share.
+- **The dice grew into the board's empty centre.** Die 28–38px → 34–46px, tray padding and radius up — the
+  most-watched object in the centre is the biggest thing in it.
+- **Buttons read as one row.** Action buttons 60→66px tall at 16px, and `.act.ghost` (Trade) now flexes like
+  its neighbours instead of sitting small. The mute button 42→50px wide at 18px.
+- **The board itself gained width.** App side padding 5→3px and the board wrap's 6→3px hand the board the
+  gutters it wasn't using.
+- **Still no new paint and no new colours** — sizes, radii and flex only; the 43 tokens on both themes and
+  the paint bench are untouched.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `fit` still caps every
+tile label inside its tile and `look` passes on both themes. Claimed from the harness, not a rendered phone
+(AGENTS.md trap 7).
+
 ## [0.42.0] — 2027-01-02
 
 **The screen is used edge to edge.** On a tall phone the board was already at its width limit, so the whole
