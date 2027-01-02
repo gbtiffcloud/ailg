@@ -9,7 +9,21 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.8] — 2027-01-02
+
+**Loud water, loud birds.** Two rounds of "still too weak" ended in a bigger canvas for both.
+
+- **Splash v3**: the fish SVG grows to a `viewBox 0 0 30 26` and 6.5% of the centre's width. The splash
+  is now a double foam patch at the waterline, a 3-stroke cup arc with a 1.8 echo under it, a two-line
+  spout, and five droplets up to 1.4 units — nearly triple the ink of v2.
+- **Gulls bigger and darker**: the near gull grows 9.5% → 13% of the centre's width, the banking one
+  7% → 10%, the high one 5.5% → 8%; the three detailed gulls switch to `--ink-2` (the darker ink) at
+  .85–.9 opacity, the distant pair grows to 5.5%/5% and lifts to .5/.45.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.7] — 2027-01-02
+
 
 **A splash you can read from across the table.** The 0.49.6 splash was two thin hairline arcs — at board
 scale it vanished. It is rebuilt to be unambiguous.
