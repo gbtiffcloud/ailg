@@ -16,6 +16,7 @@
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAILGOnLessonStudied, FString, LessonId);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAILGOnLessonCompleted, FString, LessonId);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAILGOnInsightChanged, int32, InsightPoints);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FAILGOnStreakChanged, int32, Streak);
 
 UCLASS()
 class AILG_API UProgressionSubsystem : public UGameInstanceSubsystem
@@ -33,6 +34,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FAILGOnInsightChanged OnInsightChanged;
+
+	/** Fired when the flawless streak changes (pass, break, or reset). */
+	UPROPERTY(BlueprintAssignable)
+	FAILGOnStreakChanged OnStreakChanged;
 
 	// USubsystem interface
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -55,6 +60,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "AILG|Progression")
 	int32 GetInsightPoints() const { return InsightPoints; }
 
+	/** Gates passed in a row with no wrong answer. */
+	UFUNCTION(BlueprintPure, Category = "AILG|Progression")
+	int32 GetCurrentStreak() const { return CurrentStreak; }
+
+	/** Best streak ever reached. */
+	UFUNCTION(BlueprintPure, Category = "AILG|Progression")
+	int32 GetBestStreak() const { return BestStreak; }
+
 	UFUNCTION(BlueprintPure, Category = "AILG|Progression")
 	const TArray<FString>& GetStudiedLessons() const { return StudiedLessons; }
 
@@ -75,13 +88,35 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
 	bool CompleteLesson(const FString& LessonId);
 
+	/**
+	 * Record how a gate was cleared. A flawless run extends the streak and
+	 * pays a bonus on the next CompleteLesson; a wrong answer resets it.
+	 * Call this immediately BEFORE CompleteLesson for the same lesson.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
+	void NoteGateResult(bool bFlawless);
+
+	/** Reset the streak without completing anything (injected instructions). */
+	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
+	void BreakStreak();
+
 	/** Wipe all progress and save. (Console: AILGReset) */
 	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
 	void ResetProgress();
 
+	/**
+	 * Write the current state to disk now and report whether it worked.
+	 *
+	 * Every state change already autosaves; this exists so a basecamp shrine can
+	 * give the player a deliberate "I am stopping here" moment, and so the caller
+	 * can tell them whether the write actually landed instead of assuming it did.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "AILG|Progression")
+	bool SaveNow();
+
 private:
 	void LoadFromDisk();
-	void SaveToDisk();
+	bool SaveToDisk();
 
 	UPROPERTY()
 	TArray<FString> StudiedLessons;
@@ -91,5 +126,15 @@ private:
 
 	int32 InsightPoints = 0;
 
+	/** Consecutive flawless gate passes. Persisted, because chasing it is fun. */
+	UPROPERTY()
+	int32 CurrentStreak = 0;
+
+	UPROPERTY()
+	int32 BestStreak = 0;
+
 	static constexpr const TCHAR* SlotName = TEXT("AILGSlot");
+
+	/** Bumped in lockstep with UAILGSaveGame::SchemaVersion. */
+	static constexpr int32 SaveSchemaVersion = 2;
 };

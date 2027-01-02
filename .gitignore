@@ -8,6 +8,9 @@ Saved/
 .vs/
 .idea/
 *.sln
+*.slnx
+.vsconfig
+UpgradeLog.htm
 *.suo
 *.opensdf
 *.sdf

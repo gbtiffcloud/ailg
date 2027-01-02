@@ -6,6 +6,7 @@
 #include "Curriculum/CurriculumSubsystem.h"
 #include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/AILGPlayerController.h"
 #include "Progression/ProgressionSubsystem.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -106,6 +107,20 @@ void AKnowledgeFragment::Interact_Implementation(APlayerController* Controller)
 	}
 
 	const bool bAlreadyStudied = Progression->IsStudied(LessonId);
+
+	// Learning something new costs focus; reviewing something old does not.
+	// That asymmetry is the incentive: re-read rather than hoard.
+	if (!bAlreadyStudied)
+	{
+		if (AAILGPlayerController* PC = Cast<AAILGPlayerController>(Controller))
+		{
+			if (!PC->SpendAttention(StudyAttentionCost))
+			{
+				return;
+			}
+		}
+	}
+
 	if (Progression->MarkStudied(LessonId))
 	{
 		OnFragmentStudied.Broadcast(Lesson);
