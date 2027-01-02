@@ -9,6 +9,23 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.4] — 2027-01-02
+
+**The flock grows, and something jumps.** Two bare two-arc gulls become five with detail to match,
+and a fish breaks the surface by the dice tray.
+
+- **Three detailed gulls**: each carries a second, lighter inner wing line (the feather echo under the
+  primaries), a filled body, a head, and a small beak — one large and near, one mid-size banking the
+  other way (`scaleX(-1)`), one high and small. Strokes are heavier in the viewBox so the detail reads
+  at board scale.
+- **Two distant gulls**: the old simple two-arc mark stays, smaller and fainter, for depth — a flock of
+  five spread across the sky above the skyline.
+- **A leaping fish**: a new `.hc-fish` inline SVG at the third wave row beside the dice tray — filled
+  body, forked tail, side fin, a contrast eye, and two droplets trailing the arc of its jump, in
+  `--sea` at three-quarters opacity.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.3] — 2027-01-02
 
 **Bigger skyline, proportional waves.** From the live 0.49.2 board: the skyline strip still read as a
