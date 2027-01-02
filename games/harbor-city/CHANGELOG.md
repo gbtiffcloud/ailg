@@ -9,6 +9,27 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.48.0] — 2027-01-02
+
+**Depth on the flat parts, from the theme's own palette.** The phone showed a flat grey backdrop, flat
+tiles, and a big empty cream centre. Everything added is drawn from tokens that already exist — sea wash,
+brass, the tiles' own blues — in both themes.
+
+- **Tiles get an age vignette** — one new radial gradient per tile darkening its edges (`.tile` 10→11 paint
+  ops, the bench's 550→592 against its 600 ceiling), and the brass keyline inset deepens .14→.22 so each
+  face reads as a printed card rather than a flat fill.
+- **The sea around the board gets waves**: `#boardwrap` now repeats the same wave hatch the centre's water
+  uses (`--sea-wash`), so the board floats on harbour water instead of soft grey (+2 paint).
+- **The page gets a vignette** (`body`, one bottom-edge darkening in `--paper-2`) and **the centre gets
+  ruled paper** matching the tiles, under its existing brass glow.
+- **Honest about the bench**: `body` and `#center` are single elements outside the paint bench's element
+  list, so their layers cost real but one-time paint the bench cannot see; the per-tile growth — the kind
+  that made phones choppy — is the +40, and it is counted and inside budget.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` reports
+592/600 full with light at 222 (63% cheaper than full, under the 45% share), `look` passes on both themes. Not seen
+on a rendered phone (AGENTS.md trap 7).
+
 ## [0.47.0] — 2027-01-02
 
 **Crowds stay on their square.** A fan of pieces on one tile used to spread by 88% of a token each, so
