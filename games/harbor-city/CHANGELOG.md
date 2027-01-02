@@ -9,6 +9,29 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.0] — 2027-01-02
+
+**The centre becomes a harbour.** The empty cream field behind the logo now carries the game's own nautical
+language: a brass compass rose, a skyline on the waterline, and two gulls above it — and the water itself,
+in the centre and around the board, stopped being half-circle hatch and became stacked swell arcs.
+
+- **Compass rose**: `.hc-rose`, a 16-point rose (eight long rays, eight short) in the two brass tones at
+  very low alpha, radially masked so it fades before the compass ring. Behind the medallion, pointer-dead.
+- **Skyline**: `.hc-skyline`, twelve gradient blocks on the waterline — rooftops of varying heights, two
+  masts — in a new `--sky` token (deep navy on the light centre, near-black on the dark one, both blocks).
+- **Gulls**: two small inline-SVG gulls (the audio track already cried for two; now the picture matches),
+  in `--ink-3` at half opacity, one smaller and higher than the other.
+- **Waves redrawn**: the scallop hatch — filled half-circles — became outlined arcs of overlapping swells,
+  the vintage-chart wave, in both `.hc-water` and the sea around the board. The boardwrap keeps exactly four
+  gradient operators, so the paint bench does not move.
+- **Rivets were asked for and deferred**: brass corner rivets on every tile would cost +40 a layer against
+  8 points of headroom in the 600-layer budget, so they wait for a deliberate budget decision.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` still reads
+592/600 with light at 222, `look` passes on both themes with the new token paired. The rose, skyline and
+gulls are centre-only elements outside the bench's list — one-time paint, noted honestly. Not seen on a
+rendered phone (AGENTS.md trap 7).
+
 ## [0.48.0] — 2027-01-02
 
 **Depth on the flat parts, from the theme's own palette.** The phone showed a flat grey backdrop, flat
