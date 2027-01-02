@@ -9,6 +9,18 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.5] — 2027-01-02
+
+**Scale check.** The flock and the fish shrank into the scenery on the live 0.49.4 board; every one of
+them grows.
+
+- Gulls: the near detailed gull goes 6% → 9.5% of the centre's width, the banking one 4.5% → 7%, the
+  high one 3.5% → 5.5%; the two distant marks grow to 4% and 3.5% and stay faint.
+- Fish: the leaping fish grows 3.5% → 5.5%, still breaking the third wave row beside the dice tray.
+- Positions nudged so the larger shapes keep their spread across the sky.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.4] — 2027-01-02
 
 **The flock grows, and something jumps.** Two bare two-arc gulls become five with detail to match,
