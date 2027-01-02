@@ -9,6 +9,26 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.42.0] — 2027-01-02
+
+**The screen is used edge to edge.** On a tall phone the board was already at its width limit, so the whole
+bottom third of the screen was an empty band under the Roll button. The leftover height now belongs to the
+board's region and the panels around it, instead of pooling at the bottom.
+
+- **`#boardwrap` grows (`flex:1 0 auto`, grow-only, never shrinks).** Whatever height the top bar, the player
+  row and the action bar leave unused goes to the board's region, and the board centers itself in it — the
+  sea-wash behind the board stretches to fill the gap. Short screens are untouched: with no leftover the
+  wrapper is content-sized and the column overflows exactly as before, and the `62dvh` board cap is unchanged.
+- **The player chips carry the space instead of the background.** Avatar 27→31px, padding 6/10→9/13,
+  name 12→13px, cash 12.5→14px, sub 11→11.5px — the row reads as a panel, not a strip.
+- **Action buttons 52→60px tall**, font 14.5→15.5px; the primary's pulse ring follows the new 16px radius.
+  Top-bar minis 36→40px. The status line's clamp ceiling 11→12px.
+- **No new paint.** Every change is size, spacing and radius; no colour was added, so the 43 tokens on both
+  themes are untouched.
+
+Verified headlessly: `check.mjs` passes and the full `harness.js all` suite passes twice. Claimed from the
+harness and hand-measured geometry, not from a rendered phone — AGENTS.md trap 7.
+
 ## [0.41.1] — 2027-01-01
 
 **Online play actually had no door.** 0.41.0 added the screens but left the entry point behind a menu that
