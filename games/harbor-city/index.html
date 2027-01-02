@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.49.1">
+<meta name="hc-version" content="0.49.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -26,7 +26,7 @@
   --center:#fbfdf7;--center-2:#e8f1e9;--center-3:#d0e0d6;
   --frame-3:#17334d;--frame-4:#0a1420;
   --glass:rgba(255,255,255,.64);--scrim:rgba(16,32,48,.46);
-  --sky:rgba(23,51,77,.58);
+  --sky:rgba(23,51,77,.92);--sky-win:rgba(248,246,236,.95);
   --emboss:rgba(255,255,255,.9);
   --sh-1:0 2px 6px rgba(18,42,60,.12),0 0 0 1px rgba(18,42,60,.05);
   --sh-2:0 5px 16px rgba(18,42,60,.16);
@@ -49,7 +49,7 @@ html[data-theme="dark"]{
   --center:#122a36;--center-2:#0f2430;--center-3:#0a1b24;
   --frame-3:#112d3a;--frame-4:#050e14;
   --glass:rgba(21,42,55,.74);--scrim:rgba(3,9,14,.66);
-  --sky:rgba(2,10,16,.68);
+  --sky:rgba(2,10,16,.88);--sky-win:rgba(227,187,107,.85);
   --emboss:rgba(0,0,0,.55);
   --sh-1:0 2px 6px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);
   --sh-2:0 5px 16px rgba(0,0,0,.5);
@@ -204,8 +204,9 @@ html[data-theme="dark"] .tile.corner>.cico{background:
     repeating-conic-gradient(from 22.5deg at 50% 50%,rgba(141,106,37,.11) 0 3deg,transparent 3deg 45deg);
   -webkit-mask:radial-gradient(circle at 50% 50%,#000 30%,rgba(0,0,0,.65) 60%,transparent 76%);
   mask:radial-gradient(circle at 50% 50%,#000 30%,rgba(0,0,0,.65) 60%,transparent 76%)}
-.hc-skyline{position:absolute;left:3%;right:3%;bottom:26%;height:14%;width:94%;pointer-events:none;opacity:.9;display:block}
+.hc-skyline{position:absolute;left:3%;right:3%;bottom:26%;height:16%;width:94%;pointer-events:none;display:block}
 .hc-skyline path{fill:var(--sky)}
+.hc-skyline .win{fill:var(--sky-win)}
 .hc-skyline .rig{fill:none;stroke:var(--sky);stroke-width:2.2;stroke-linecap:round}
 .hc-gull{position:absolute;color:var(--ink-3);opacity:.5;pointer-events:none;z-index:1}
 .hc-medal{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:.35em;margin-top:1%}
@@ -1485,23 +1486,21 @@ function buildBoard(){
   center.innerHTML =
     '<i class="hc-rose"></i><i class="hc-rings"></i>' +
     '<svg class="hc-water" aria-hidden="true"><defs>' +
-      '<pattern id="hcswell" width="78" height="26" patternUnits="userSpaceOnUse">' +
-        '<path class="well" d="M-39 20 Q -19.5 3 0 20 T 39 20 T 78 20 T 117 20"/></pattern>' +
-      '<pattern id="hcswell2" width="78" height="26" patternUnits="userSpaceOnUse" patternTransform="translate(-39 0)">' +
-        '<path class="well" d="M-39 20 Q -19.5 3 0 20 T 39 20 T 78 20 T 117 20"/></pattern>' +
+      '<pattern id="hcswell" width="78" height="52" patternUnits="userSpaceOnUse">' +
+        '<path class="well" d="M-39 20 Q -19.5 3 0 20 T 39 20 T 78 20 T 117 20"/>' +
+        '<path class="well" d="M-58.5 46 Q -39 29 -19.5 46 T 19.5 46 T 58.5 46 T 97.5 46"/></pattern>' +
       '<linearGradient id="hcwash" x1="0" y1="0" x2="0" y2="1">' +
         '<stop offset="0" stop-color="var(--sea-wash)" stop-opacity="0"/>' +
         '<stop offset=".6" stop-color="var(--sea-wash)"/>' +
         '<stop offset="1" stop-color="var(--sea-line)" stop-opacity=".5"/></linearGradient>' +
     '</defs>' +
     '<rect width="100%" height="100%" fill="url(#hcwash)"/>' +
-    '<rect y="12" width="100%" height="26" fill="url(#hcswell)" opacity=".9"/>' +
-    '<rect y="46" width="100%" height="26" fill="url(#hcswell2)" opacity=".6"/>' +
-    '<rect y="80" width="100%" height="26" fill="url(#hcswell)" opacity=".35"/></svg>' +
-    '<svg class="hc-skyline" viewBox="0 0 440 64" preserveAspectRatio="none" aria-hidden="true">' +
-      '<path d="M0 64 V42 H24 V32 H40 V46 H64 V26 H84 V20 H88 V46 H116 V36 H150 V46 H188 V28 H210 V46 H236 V40 H270 V46 H306 V16 H310 V46 H322 V30 H356 V46 H374 V38 H440 V64 Z"/>' +
-      '<path class="rig" d="M160 6 H194 M166 6 V46 M166 19 H152"/>' +
-      '<path class="rig" d="M222 10 V46 M222 10 H231 V15 H222"/></svg>' +
+    '<rect width="100%" height="100%" fill="url(#hcswell)"/></svg>' +
+    '<svg class="hc-skyline" viewBox="0 0 480 72" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path d="M0 72 V44 H36 V30 H48 V38 H78 V20 H90 V34 H118 V48 H152 V26 H170 V40 H206 V52 H236 V12 H258 V44 H292 V36 H316 V52 H348 V22 H366 V42 H402 V54 H430 V28 H452 V46 H480 V72 Z"/>' +
+      '<path class="win" d="M4 50h3v4h-3zM12 50h3v4h-3zM20 50h3v4h-3zM28 50h3v4h-3zM52 44h3v4h-3zM60 44h3v4h-3zM68 44h3v4h-3zM94 40h3v4h-3zM102 40h3v4h-3zM110 40h3v4h-3zM94 49h3v4h-3zM102 49h3v4h-3zM110 49h3v4h-3zM122 54h3v4h-3zM130 54h3v4h-3zM138 54h3v4h-3zM146 54h3v4h-3zM156 32h3v4h-3zM164 32h3v4h-3zM156 41h3v4h-3zM164 41h3v4h-3zM174 46h3v4h-3zM182 46h3v4h-3zM190 46h3v4h-3zM198 46h3v4h-3zM240 18h3v4h-3zM248 18h3v4h-3zM240 27h3v4h-3zM248 27h3v4h-3zM262 50h3v4h-3zM270 50h3v4h-3zM278 50h3v4h-3zM286 50h3v4h-3zM296 42h3v4h-3zM304 42h3v4h-3zM296 51h3v4h-3zM304 51h3v4h-3zM352 28h3v4h-3zM360 28h3v4h-3zM352 37h3v4h-3zM360 37h3v4h-3zM370 48h3v4h-3zM378 48h3v4h-3zM386 48h3v4h-3zM394 48h3v4h-3zM434 34h3v4h-3zM442 34h3v4h-3zM434 43h3v4h-3zM442 43h3v4h-3zM456 52h3v4h-3zM464 52h3v4h-3zM472 52h3v4h-3z"/>' +
+      '<path class="rig" d="M150 4 H184 M156 4 V46 M156 17 H142"/>' +
+      '<path class="rig" d="M296 12 V36 M296 12 H305 V17 H296 M100 16 V34 M100 16 H108 V21 H100"/></svg>' +
     '<svg class="hc-gull" style="left:22%;top:13%;width:5.5%" viewBox="0 0 24 10"><path d="M1 8 C5 2.5 8.5 2.5 12 6.5 C15.5 2.5 19 2.5 23 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
     '<svg class="hc-gull" style="left:68%;top:19%;width:4%" viewBox="0 0 24 10"><path d="M1 8 C5 2.5 8.5 2.5 12 6.5 C15.5 2.5 19 2.5 23 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
     '<div class="hc-medal"><span class="hc-badge">⚓</span>' +
