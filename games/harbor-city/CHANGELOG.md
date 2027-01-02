@@ -9,7 +9,21 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.7] — 2027-01-02
+
+**A splash you can read from across the table.** The 0.49.6 splash was two thin hairline arcs — at board
+scale it vanished. It is rebuilt to be unambiguous.
+
+- **Splash v2**: a wide foam ellipse sits at the waterline where the fish breaks the third wave row; two
+  thick cup arcs (2.2/1.5 stroke) rise out of it, a two-line spout climbs under the fish's tail, and five
+  droplets of varied size scatter around the crest. The fish is re-anchored (`bottom:16%`) so the splash
+  lands exactly on the wave row instead of floating below it.
+- Everything else about the fish and the flock is unchanged.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.6] — 2027-01-02
+
 
 **Feathers and spray.** The gulls were flat arcs with a blob; the fish jumped out of nothing.
 
