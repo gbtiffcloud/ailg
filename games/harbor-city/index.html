@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.44.0">
+<meta name="hc-version" content="0.45.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -74,6 +74,11 @@ body{display:flex;justify-content:center;
 #boardwrap{flex:1 0 auto;display:flex;justify-content:center;align-items:center;min-height:0;padding:11px 6px;
   background:radial-gradient(ellipse 74% 34% at 50% 106%,var(--sea-wash),transparent 68%),
     radial-gradient(ellipse at 50% -8%,var(--sea-wash),transparent 72%)}
+#feed{flex:0 0 auto;display:flex;flex-direction:column;gap:3px;padding:9px 13px;border-radius:14px;
+  background:var(--surface);box-shadow:var(--sh-1),inset 0 1px 0 var(--tile-sheen);overflow:hidden}
+#feed:empty{display:none}
+#feed span{font-size:12.5px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#feed span:last-child{font-size:14.5px;font-weight:900;color:var(--ink)}
 #board{position:relative;width:min(100%,62dvh);aspect-ratio:1;display:grid;gap:1px;
   background:linear-gradient(180deg,var(--frame-3),var(--frame-4));
   grid-template-columns:1.4fr repeat(9,1fr) 1.4fr;grid-template-rows:1.4fr repeat(9,1fr) 1.4fr;
@@ -581,6 +586,7 @@ html[data-quality="light"] #dice{background:var(--surface-2);backdrop-filter:non
     <button class="mini" id="sfxbtn" data-act="sfx">🔊</button>
   </div>
   <div id="boardwrap"><div id="board"></div></div>
+  <div id="feed" aria-live="polite"></div>
   <div id="players"></div>
   <div id="actionbar"></div>
 </div>
@@ -995,10 +1001,19 @@ const ownedBy = p => [...Array(40).keys()].filter(i => state.owner[i] === p.id);
 const groupIdx = g => [...Array(40).keys()].filter(i => TILES[i].g === g);
 const houseCost = i => GROUPS[TILES[i].g].house;
 
+let feedHtml = '';
+function renderFeed(){
+  const f = $('#feed');
+  if(!f || !state) return;
+  const html = (state.log || []).slice(-3).map(l => '<span>' + l + '</span>').join('');
+  if(html !== feedHtml){ feedHtml = html; f.innerHTML = html; }
+}
+
 function log(msg){
   state.log.push(msg);
   if(state.log.length > 120) state.log.shift();
   $('#status').textContent = msg;
+  renderFeed();
 }
 
 function toast(msg){
@@ -1786,6 +1801,7 @@ function render(){
   const geo = tokenGeometry();
   renderBoard();
   renderPlayers();
+  renderFeed();
   renderActions();
   positionTokens(false, geo);
   const dice = $('#dice');
