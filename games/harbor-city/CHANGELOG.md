@@ -9,6 +9,23 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.1] — 2027-01-02
+
+**The skyline and the waves get their eyesight back.** Shipped from the live 0.49.0 board: the skyline's
+twelve gradient blocks read as a washed-out grey strip, and the water's gradient arcs were too thin and
+too faint to survive contact with a screen.
+
+- **Skyline redrawn as SVG**: `.hc-skyline` is no longer twelve flat gradient rectangles but one inline-SVG
+  silhouette — stepped rooftops of varied heights, a dock crane with a jib and counterweight, a mast with
+  a pennant — in `--sky`, raised from .34/.50 to .58/.68 so it reads as a silhouette, not a smudge.
+- **Waves redrawn as SVG**: `.hc-water`'s sub-pixel gradient hatch became an SVG pattern of stroked swell
+  arcs (`stroke-width:2.4`), three staggered rows fading with depth over a soft wash. `--sea-line` was
+  raised from .36/.40 to .52/.58, which also restores the arcs around the board.
+- Paint bench unmoved: the centre's art classes are outside the counted element set, and the boardwrap
+  keeps its four gradient operators.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.0] — 2027-01-02
 
 **The centre becomes a harbour.** The empty cream field behind the logo now carries the game's own nautical
