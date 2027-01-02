@@ -9,6 +9,25 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.44.0] — 2027-01-02
+
+**The playing pieces grew up, and 0.43.0's panel changes went away.** The request behind 0.43.0 was about the
+little brass pieces that travel the board, not the player cards — and its chips truncated every cash line to
+"$…", so `index.html` is restored to its 0.42.0 state and the pieces get the size instead.
+
+- **Tokens are half as big again.** `positionTokens` capped a piece at 15px (18 on a corner) and 44% of its
+  tile; the caps are now 22px (26 on a corner) and 62% of the tile, so a piece reads at a glance on a phone.
+  The font that carries the piece glyph scales with the token (0.8×), so the medallions grow with it.
+- **Reverted from 0.43.0:** player chips back to `flex:0 0 auto` at their 0.42.0 sizes (no ellipsis, no
+  truncation), dice back to 28–38px, action buttons back to 60px with Trade as a fixed-width ghost, mute
+  button back to 42px, app and board-wrap padding back to 5px/6px. The 0.42.0 board-region layout stays.
+- **Token paint unchanged:** the piece is the same brass medallion, just bigger; no new colours, no new
+  shadow layers, so the paint bench and both themes' 43 tokens are untouched.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `fit` still caps every
+tile label inside its tile. Crowding is the honest trade-off: six pieces on one tile spread wider than the
+tile, as they already did — say so on a phone before shipping more (AGENTS.md trap 7).
+
 ## [0.43.0] — 2027-01-02
 
 **The reclaimed space carries content, not background.** 0.42.0 gave the leftover height to the board's
