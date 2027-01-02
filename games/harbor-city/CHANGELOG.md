@@ -9,7 +9,21 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.6] — 2027-01-02
+
+**Feathers and spray.** The gulls were flat arcs with a blob; the fish jumped out of nothing.
+
+- **Gulls v2**: each detailed gull now carries notched primary feather tips at both wingtips, a visible
+  far wing behind the near one, a small fan tail, a clearer head and beak — and they sit at .75 opacity
+  instead of .5 so they hold their presence against the centre. The two distant marks stay simple.
+- **Fish splash**: two stroked splash-cup arcs rise from the waterline where the fish breaks the third
+  wave row, with two flung droplets beside them; the fish's own spray droplets stay at the nose. The
+  viewBox grows to hold the splash without shrinking the fish.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.5] — 2027-01-02
+
 
 **Scale check.** The flock and the fish shrank into the scenery on the live 0.49.4 board; every one of
 them grows.
