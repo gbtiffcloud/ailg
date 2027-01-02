@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.48.0">
+<meta name="hc-version" content="0.49.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -26,6 +26,7 @@
   --center:#fbfdf7;--center-2:#e8f1e9;--center-3:#d0e0d6;
   --frame-3:#17334d;--frame-4:#0a1420;
   --glass:rgba(255,255,255,.64);--scrim:rgba(16,32,48,.46);
+  --sky:rgba(23,51,77,.34);
   --emboss:rgba(255,255,255,.9);
   --sh-1:0 2px 6px rgba(18,42,60,.12),0 0 0 1px rgba(18,42,60,.05);
   --sh-2:0 5px 16px rgba(18,42,60,.16);
@@ -48,6 +49,7 @@ html[data-theme="dark"]{
   --center:#122a36;--center-2:#0f2430;--center-3:#0a1b24;
   --frame-3:#112d3a;--frame-4:#050e14;
   --glass:rgba(21,42,55,.74);--scrim:rgba(3,9,14,.66);
+  --sky:rgba(2,10,16,.50);
   --emboss:rgba(0,0,0,.55);
   --sh-1:0 2px 6px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);
   --sh-2:0 5px 16px rgba(0,0,0,.5);
@@ -74,8 +76,8 @@ body{display:flex;justify-content:center;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #boardwrap{flex:1 0 auto;display:flex;justify-content:center;align-items:center;min-height:0;padding:11px 6px;
   background:
-    radial-gradient(58% 104% at 50% 4%,var(--sea-wash) 0 34%,transparent 36%) 0 10px/30px 15px repeat-x,
-    radial-gradient(58% 104% at 50% 4%,var(--sea-wash) 0 34%,transparent 36%) 15px 26px/30px 15px repeat-x,
+    radial-gradient(120% 190% at 50% 0%,transparent 64%,var(--sea-wash) 65%,var(--sea-wash) 72%,transparent 75%) 0 6px/46px 15px repeat-x,
+    radial-gradient(120% 190% at 50% 0%,transparent 64%,var(--sea-wash) 65%,var(--sea-wash) 72%,transparent 75%) 23px 13px/46px 15px repeat-x,
     radial-gradient(ellipse 74% 34% at 50% 106%,var(--sea-wash),transparent 68%),
     radial-gradient(ellipse at 50% -8%,var(--sea-wash),transparent 72%)}
 #feed{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-radius:9px;
@@ -196,10 +198,31 @@ html[data-theme="dark"] .tile.corner>.cico{background:
     radial-gradient(circle at 50% 50%,transparent 47%,rgba(46,110,74,.13) 47.4%,transparent 48.2%)}
 .hc-water{position:absolute;left:0;right:0;bottom:0;height:28%;pointer-events:none;
   background:
-    radial-gradient(58% 104% at 50% 4%,var(--sea-line) 0 34%,transparent 36%) 0 9px/17px 9px repeat-x,
-    radial-gradient(58% 104% at 50% 4%,var(--sea-line) 0 34%,transparent 36%) 9px 17px/17px 9px repeat-x,
-    radial-gradient(58% 104% at 50% 4%,var(--sea-wash) 0 34%,transparent 40%) 4px 25px/17px 9px repeat-x,
+    radial-gradient(120% 190% at 50% 0%,transparent 66%,var(--sea-line) 67%,var(--sea-line) 73%,transparent 75%) 0 2px/44px 15px repeat-x,
+    radial-gradient(120% 190% at 50% 0%,transparent 66%,var(--sea-wash) 67%,var(--sea-wash) 73%,transparent 78%) 22px 9px/44px 15px repeat-x,
+    radial-gradient(120% 190% at 50% 0%,transparent 66%,var(--sea-wash) 67%,var(--sea-wash) 73%,transparent 78%) 8px 16px/44px 15px repeat-x,
     linear-gradient(180deg,transparent 0%,var(--sea-wash) 34%,var(--sea-line) 100%)}
+.hc-rose{position:absolute;left:50%;top:46%;width:76%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 50%,rgba(194,148,60,.14) 0 6deg,transparent 6deg 45deg),
+    repeating-conic-gradient(from 22.5deg at 50% 50%,rgba(141,106,37,.11) 0 3deg,transparent 3deg 45deg);
+  -webkit-mask:radial-gradient(circle at 50% 50%,#000 30%,rgba(0,0,0,.65) 60%,transparent 76%);
+  mask:radial-gradient(circle at 50% 50%,#000 30%,rgba(0,0,0,.65) 60%,transparent 76%)}
+.hc-skyline{position:absolute;left:3%;right:3%;bottom:26%;height:14%;pointer-events:none;opacity:.9;
+  background:
+    linear-gradient(var(--sky),var(--sky)) 4% 100%/8% 30% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 13% 100%/6% 52% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 20% 100%/4.5% 40% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 26% 100%/7% 64% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 27.4% 36%/1.2% 28% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 38% 100%/5% 46% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 47% 100%/9% 34% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 52% 34%/1.2% 26% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 58% 100%/6% 56% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 68% 100%/7.5% 38% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 76% 100%/5% 60% no-repeat,
+    linear-gradient(var(--sky),var(--sky)) 83% 100%/8% 32% no-repeat}
+.hc-gull{position:absolute;color:var(--ink-3);opacity:.5;pointer-events:none;z-index:1}
 .hc-medal{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:.35em;margin-top:1%}
 .hc-badge{width:clamp(24px,7vw,38px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;
   background:conic-gradient(from 210deg,rgba(255,255,255,0),rgba(255,255,255,.32) 22%,rgba(255,255,255,0) 42%,
@@ -1475,7 +1498,9 @@ function buildBoard(){
   const center = document.createElement('div');
   center.id = 'center';
   center.innerHTML =
-    '<i class="hc-rings"></i><i class="hc-water"></i>' +
+    '<i class="hc-rose"></i><i class="hc-rings"></i><i class="hc-water"></i><i class="hc-skyline"></i>' +
+    '<svg class="hc-gull" style="left:22%;top:13%;width:5.5%" viewBox="0 0 24 10"><path d="M1 8 C5 2.5 8.5 2.5 12 6.5 C15.5 2.5 19 2.5 23 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+    '<svg class="hc-gull" style="left:68%;top:19%;width:4%" viewBox="0 0 24 10"><path d="M1 8 C5 2.5 8.5 2.5 12 6.5 C15.5 2.5 19 2.5 23 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
     '<div class="hc-medal"><span class="hc-badge">⚓</span>' +
     '<span class="hc-name">HARBOR CITY</span>' +
     '<span class="hc-sub">Property Trading</span>' +
