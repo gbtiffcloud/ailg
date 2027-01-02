@@ -9,7 +9,20 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.50.0] — 2027-01-02
+
+**Buying feels good too.** The player chip already played its happy `chipGain` motion when rent arrived;
+buying a property only played the money flying out to the bank — the purchase itself passed in silence.
+
+- **The gain motion now follows the purchase**: when a player buys a deed, their chip plays the same
+  happy `gain` animation rent uses, timed at the same 560 ms beat — the cash flies to the bank, then
+  the card bounces green with the gain ring. One line in `offerPurchase`, reusing `fxChip`, so calm
+  mode and the animation preferences govern it exactly as they govern rent.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.8] — 2027-01-02
+
 
 **Loud water, loud birds.** Two rounds of "still too weak" ended in a bigger canvas for both.
 
