@@ -9,6 +9,25 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.45.0] — 2027-01-02
+
+**The activity feed lives below the board now, big enough to read.** The game has always kept a full log
+(`state.log`, 120 entries) but surfaced it as one tiny line inside the board centre and a sheet buried in
+the menu. The last three entries now sit in their own panel between the board and the player cards — the
+band 0.42.0 reclaimed — with the newest line at 14.5px in full ink and the two before it at 12.5px dimmed.
+
+- **`#feed`** is a flex column in the app's flow (`flex:0 0 auto`), so it takes its height before the
+  board's wrapper absorbs any leftover, and it hides itself entirely (`#feed:empty`) until the first roll
+  is logged.
+- **`renderFeed()`** follows the player-chips pattern: build a string, compare, write only on change, so
+  `render()` stays free of idle DOM writes and the frame bench is untouched. It runs from `log()` and the
+  central `render()`, so loading a save restores the feed from that save's own log.
+- **No new colours and no new paint layers beyond the panel's own two** (surface + the shared
+  `--sh-1`/sheen tokens); the paint bench's element list is untouched and both themes' 43 tokens hold.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `frame` still
+reports zero idle writes. Not seen on a rendered phone (AGENTS.md trap 7).
+
 ## [0.44.0] — 2027-01-02
 
 **The playing pieces grew up, and 0.43.0's panel changes went away.** The request behind 0.43.0 was about the
