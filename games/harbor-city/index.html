@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.50.0">
+<meta name="hc-version" content="0.50.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -3416,13 +3416,13 @@ function fxChip(id, kind){
   setTimeout(() => el.classList.remove(kind), 1000);
 }
 
-function fxMoney(fromId, toId, amount){
+function fxMoney(fromId, toId, amount, fromKind){
   const layer = fxLayer();
   if(!layer) return;
   const from = fxPoint(fromId);
   const to = fxPoint(toId);
   if(!from || !to) return;
-  fxChip(fromId, 'loss');
+  fxChip(fromId, fromKind || 'loss');
   SND.coins(panOf(to));
   fxRing(from, fromId === 'bank' ? '#f6d423' : '#e5392f', 30, 520);
   const count = Math.min(38, Math.max(16, Math.round(amount / 30) + 12));
@@ -4453,8 +4453,7 @@ async function offerPurchase(p, i){
     log(p.name + ' bought ' + tile.name + ' for ' + money(tile.price));
     render();
     fxSale(i);
-    fxMoney(p.id, 'bank', tile.price);
-    setTimeout(() => fxChip(p.id, 'gain'), 560);
+    fxMoney(p.id, 'bank', tile.price, 'gain');
     await sleep(aiPace(720));
     return;
   }
