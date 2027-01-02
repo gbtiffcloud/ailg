@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf7">
-<meta name="hc-version" content="0.46.0">
+<meta name="hc-version" content="0.47.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Harbor City</title>
@@ -1637,10 +1637,10 @@ function positionTokens(instant, geo){
     const idx = crowd.indexOf(p);
     const n = crowd.length;
     const size = Math.max(11, Math.min(corner ? 26 : 22, tr.width * 0.62));
-    const step = size * 0.88;
-    const spread = n > 1 ? step * (n - 1) : 0;
+    const step = Math.max(3, Math.min(size * 0.88, (tr.width * 0.92 - size) / Math.max(1, n - 1)));
+    const spread = step * (n - 1);
     const cx = tr.left - br.left + tr.width / 2 - spread / 2 + idx * step;
-    const cy = tr.top - br.top + tr.height * (corner ? 0.5 : 0.62);
+    const cy = tr.top - br.top + tr.height * (corner ? 0.5 : 0.62) + (n > 1 ? (idx % 2 ? 1 : -1) * size * 0.10 : 0);
     const noAnim = instant || state.instantToken;
     if(noAnim && el.style.transition !== 'none') el.style.transition = 'none';
     const px = size + 'px';
@@ -1650,6 +1650,8 @@ function positionTokens(instant, geo){
     if(el.style.fontSize !== fpx) el.style.fontSize = fpx;
     const tf = 'translate(' + (cx - size / 2) + 'px,' + (cy - size / 2) + 'px)';
     if(el.style.transform !== tf) el.style.transform = tf;
+    const z = String((p.id === state.turn && !state.over ? 10 : 1) + idx);
+    if(el.style.zIndex !== z) el.style.zIndex = z;
     if(noAnim){
       const self = el;
       setTimeout(() => { self.style.transition = ''; }, 60);
