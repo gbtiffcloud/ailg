@@ -9,7 +9,20 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.50.1] — 2027-01-02
+
+**Fixed: buying still shook the card no.** The 0.50.0 gain fired at 560 ms — but `fxMoney` had already
+shaken the buyer's chip `loss` at 0 ms, and the next render cut the gain's bounce short at ~720 ms. All
+that registered was the shake.
+
+- `fxMoney` now takes the payer chip's kind (`fromKind`, default `'loss'`), and the purchase passes
+  `'gain'`: the buyer's card plays the happy gain bounce from the first frame — no shake at all, money
+  flying to the bank over a celebrating card, matching the rent experience exactly.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.50.0] — 2027-01-02
+
 
 **Buying feels good too.** The player chip already played its happy `chipGain` motion when rent arrived;
 buying a property only played the money flying out to the bank — the purchase itself passed in silence.
