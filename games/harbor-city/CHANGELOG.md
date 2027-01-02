@@ -9,6 +9,21 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.3] — 2027-01-02
+
+**Bigger skyline, proportional waves.** From the live 0.49.2 board: the skyline strip still read as a
+short low band, and the wave pattern — fixed 78×52 pixel tiles in user space — landed differently on
+every screen size, clipping rows mid-arc at the band edges.
+
+- **Skyline enlarged**: the band grows from 16% to 22% of the centre's height, scaling the whole
+  silhouette — buildings, windows, crane, masts — up ~40%.
+- **Waves rebuilt to scale with the board**: `.hc-water` now draws in a `viewBox 0 0 480 160` stretched
+  to the band, so the four swell rows are evenly spaced and fully inside the band at every screen size —
+  no clipped rows, no drift. Strokes are thicker in proportion (`3.2` units) and the rows fade gently
+  with depth (.85/.7/.55/.4) over the wash.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.2] — 2027-01-02
 
 **Cleaner water, higher-definition skyline.** Two refinements from the live 0.49.1 board: the wave rows
