@@ -9,6 +9,23 @@ The version below is duplicated in the page's `<meta name="hc-version">` tag and
 Versioning is [semver](https://semver.org/): breaking changes to the save format bump MAJOR,
 new player-facing behaviour bumps MINOR, fixes bump PATCH.
 
+## [0.49.2] — 2027-01-02
+
+**Cleaner water, higher-definition skyline.** Two refinements from the live 0.49.1 board: the wave rows
+read as patchy bands (three staggered rects with gaps between them), and the silhouette was too low and
+too flat to read as a city.
+
+- **Waves continuous**: the swell pattern tile now carries two staggered arc rows inside one 78×52 tile,
+  and a single rect fills the whole water band — no rows, no gaps, no fading steps, just an even field of
+  swells over the soft wash gradient.
+- **Skyline higher definition**: eighteen buildings spanning the full width edge to edge, with much wider
+  height variation (warehouse lows to a mid-board tower), plus **lit windows** — a new `--sky-win` token,
+  cream daylight glass on the light theme, warm brass-lit windows on the dark one. `--sky` itself is now
+  near-opaque (.92/.88) so the silhouette is crisp. The dock crane and both masts with pennants stay.
+- The band is taller (14% → 16%) so the taller towers have room.
+
+Verified headlessly: `check.mjs` passes, the full `harness.js all` suite passes twice, `paint` unchanged.
+
 ## [0.49.1] — 2027-01-02
 
 **The skyline and the waves get their eyesight back.** Shipped from the live 0.49.0 board: the skyline's
